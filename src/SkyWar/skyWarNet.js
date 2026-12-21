@@ -6,7 +6,8 @@
    - request(type, data) → Promise câu trả lời { ok, err, ... }
    - on(type, fn)        → nghe một loại tin, trả về hàm huỷ
    - serverNow()         → giờ theo đồng hồ máy chủ (đo bằng ping)
-   - setToken(token)     → báo máy chủ tab này đang đăng nhập tài khoản nào (null = khách)
+   - setToken(token, force) → báo máy chủ tab này đang đăng nhập tài khoản nào (null = chưa có phi công);
+                          force: gửi lại dù vé không đổi (vừa đổi ảnh đại diện)
    - httpBase()          → địa chỉ HTTP của cùng máy chủ (API tài khoản)
 
    Địa chỉ máy chủ: VITE_SKYWAR_SERVER (vd. wss://sky-war-server.onrender.com/ws).
@@ -137,8 +138,8 @@ export function on(type, fn) {
 }
 
 /** Đổi tài khoản: lần kết nối sau tự gửi kèm; đang kết nối thì báo ngay */
-export function setToken(next) {
-  if (next === token) return;
+export function setToken(next, force = false) {
+  if (next === token && !force) return;
   token = next || null;
   if (open) ws.send(JSON.stringify({ t: "auth", token }));
 }

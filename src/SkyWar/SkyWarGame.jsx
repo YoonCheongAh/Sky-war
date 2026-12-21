@@ -17,13 +17,13 @@ import { makeCrashBook, shieldedAt } from "./skyWarCrash";
 import { MISSILE_SPEED, MISSILE_R, pickLock, closerTarget, steerMissile, catchUp } from "./skyWarMissile";
 import { newTally, recordDeath } from "./skyWarStats";
 import { makeReplay, record, markDeath, startReplay, replayState, drawReplay } from "./skyWarReplay";
-import { EMOTES, EMOTE_KEYS, EMOTE_COLORS, EMOTE_GAP_MS } from "./skyWarEmotes";
+import { EMOTE_KEYS, EMOTE_GAP_MS } from "./skyWarEmotes";
 import { zoneAt, zonePlace, outsideZone } from "./skyWarZone";
 import { loadSprites, spritesReady } from "./skyWarSprites";
 import PixelSprite from "./PixelSprite";
 import ItemIcon from "./ItemIcon";
 import MatchStats, { WinPips, RestartWipe } from "./MatchStats";
-import { BitIcon, TrophyIcon, SpeakerIcon, PilotIcon, YouIcon } from "./SkyWarArt";
+import { TrophyIcon, SpeakerIcon, PilotIcon, YouIcon } from "./SkyWarArt";
 import { DEFAULT_CFG, normCfg, resetCfg, ammoCap, loadSavedCfg, saveCfgLocal, saveShipLocal } from "./skyWarConfig";
 import SkyWarSettings from "./SkyWarSettings";
 import PlanePicker from "./PlanePicker";
@@ -31,6 +31,8 @@ import { voteRematch, notAgreed, backToLobby, serverNow, COUNTDOWN_MS } from "./
 import { sfx, isMuted, setMuted } from "./skyWarSound";
 import { playMusic, tuneMusic, refreshMusic } from "./skyWarMusic";
 import MusicButton from "./MusicButton";
+import Modal from "./hub/Modal";
+import { ControlsHelp } from "./room/ControlsHelp";
 
 const NO_AVATAR = "/none.png"; // ảnh mặc định của web (AuthContext) → thay bằng đầu phi công
 const SEND_HZ = 20;
@@ -120,9 +122,17 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
   const [lockOn, setLockOn] = useState(() => { try { return localStorage.getItem(LOCK_KEY) === "1"; } catch { return false; } });
   const [locked, setLocked] = useState(false);
   const lockRef = useRef({ on: lockOn, freed: false }); // freed: người chơi tự bấm Esc → đừng tự khoá lại, chờ họ bấm vào màn hình
+  // mới: menu trong trận (Esc). Đang mở thì phím/chuột không điều khiển máy bay
+  const [menu, setMenu] = useState(null); // null | "main" | "help" | "plane" | "cfg"
+  const menuRef = useRef(false);
+  const [leaveAsk, setLeaveAsk] = useState(false);
 
   useEffect(() => { metaRef.current = meta; }, [meta]);
   useEffect(() => { infAmmoRef.current = infAmmo; }, [infAmmo]);
+  useEffect(() => {
+    menuRef.current = !!menu;
+    if (menu) { keysRef.current = {}; mouseRef.current.down = mouseRef.current.fire2 = false; }
+  }, [menu]);
 
   /* ── Tin từ máy chủ trong trận (chỉ khi chơi online) ── */
   useEffect(() => {
@@ -169,6 +179,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
     lockRef.current.byCode = true;
     document.exitPointerLock();
   };
+  const openMenu = () => { freeMouse(); setLeaveAsk(false); setMenu("main"); };
 
   /* ── Bàn phím (di chuyển) + chuột (ngắm, bắn) ── */
   useEffect(() => {
@@ -176,6 +187,11 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
     const canvas = canvasRef.current;
     const down = e => {
       const el = e.target;
+      if (e.key === "Escape") { if (!menuRef.current && !e.repeat) {
+        if (document.pointerLockElement) { lockRef.current.byCode = true; document.exitPointerLock(); }
+        setLeaveAsk(false); setMenu("main");
+      } return; } // mới
+      if (menuRef.current) return; // mới: đang mở menu
       const drop = practice && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && DROP_KEYS[e.code];
       if (drop && !(el?.tagName === "INPUT" && TYPING.has(el.type))) { dropRef.current?.(drop); return; }
       const typing = el?.tagName === "TEXTAREA" || (el?.tagName === "INPUT" && TYPING.has(el.type));
@@ -202,6 +218,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
     };
     const pDown = e => {
       if (e.button !== 0 && e.button !== 2) return;
+      if (menuRef.current) return;
       e.preventDefault();
       toWorld(e);
       mouseRef.current[e.button ? "fire2" : "down"] = true;
@@ -284,7 +301,9 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       claimed: new Set(), deadSent: new Set(), lastBeep: null, emptyAt: 0, kills: 0,
       targets: [], mapId: null, shake: 0, shaking: false, crashes: makeCrashBook(), replay: makeReplay(), ended: false, replayShown: null, tally: newTally(null), hurtBy: new Set(), hitAt: -1,
       fireSeq: 0, missileAt: 0, // số lần bóp cò đã gửi (máy chủ trả lại số đã xử lý để tính đạn còn lại); lúc vừa phóng tên lửa
+      lastHit: {}, killN: 0, killT: -9, // mới: lần cuối mình bắn trúng từng người → báo "HẠ GỤC!" khi họ rơi ngay sau đó
     };
+    const killFx = () => { s.killN += 1; s.killT = performance.now() / 1000; sfx.star(); };
     // rung màn hình khi có vụ nổ — càng gần máy bay của mình càng rung mạnh
     const shakeAt = (x, y, amt) => {
       if (calm) return;
@@ -318,6 +337,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       s.round = sky.round;
       if (s.tally.mid !== (sky.mid ?? null)) s.tally = newTally(sky.mid ?? null); // trận mới
       s.hurtBy = new Set();
+      s.lastHit = {};
       mouseRef.current.fire2 = keysRef.current.KeyE = false;
       // ván mới: lấy lại bàn phím và chuột, trừ khi đang gõ vào ô nhập
       const el = document.activeElement;
@@ -664,6 +684,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         d.flash = Math.max(0, d.flash - dt * 5);
         const aliveNow = L.al === 1 && sky.alive[role] !== false;
         if (d.alive && !aliveNow) {
+          if (t - (s.lastHit[role] ?? -9) < 2.5 && !sameTeam(sky, myRole, role)) killFx(); // mới: mình vừa bắn trúng người này
           markDeath(s.replay, t, d.x, d.y);
           d.trail = [];
           explode(s.parts, d.x, d.y, 1.3);
@@ -780,7 +801,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         if (k >= 0) s.bullets.splice(k, 1);
         hitSparks(s.parts, h.x, h.y);
         if (h.m) { explode(s.parts, h.x, h.y, 0.5); shakeAt(h.x, h.y, 4); sfx.bump(); }
-        if (h.r === myRole && !sameTeam(sky, myRole, h.v)) markHit();
+        if (h.r === myRole && !sameTeam(sky, myRole, h.v)) { markHit(); s.lastHit[h.v] = t; }
         if (h.v === myRole) {
           sfx.hit();
           if (me.shieldHp > 0) burst(s.parts, me.x, me.y, 6, ["#2cc5f6", "#b5ebff"], 120, 2);
@@ -846,6 +867,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
             hitSparks(s.parts, x1, y1);
             if (b.r === myRole) markHit();
             hitTarget(d, dmg);
+            if (!d.alive && b.r === myRole) killFx(); // mới
             break;
           }
         }
@@ -954,8 +976,11 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         setHud({
           hp, alive, now, ended: s.ended ? round : 0, replay: replayState(s.replay, t), ammo: me.ammo, chased, unfocused: !document.hasFocus(),
           zone: fighting && zone ? { ...zone, out: inStorm } : null,
-          underTop: me.alive && me.y < 130 && Math.abs(me.x - W / 2) < 260,
-          underHud: me.alive && me.y > H - 120 && me.x < 420, underFeed: me.alive && me.y < 190 && me.x > W - 420, kills: s.kills, unlimited,
+          // mới: HUD mờ đi khi máy bay của mình bay xuống dưới nó (dải trên cùng, bảng góc dưới trái, tin góc phải)
+          underStrip: me.alive && me.y < 120,
+          underTop: me.alive && me.y < 230 && Math.abs(me.x - W / 2) < 260,
+          underHud: me.alive && me.y > H - 105 && me.x < 470, underFeed: me.alive && me.y > 90 && me.y < 260 && me.x > W - 420, kills: s.kills, unlimited,
+          killN: s.killN, killPop: t - s.killT < 1.2,
           eff: {
             rapid: Math.max(0, Math.ceil((me.rapidUntil - now) / 1000)),
             triple: Math.max(0, Math.ceil((me.tripleUntil - now) / 1000)),
@@ -1043,6 +1068,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         rows: (teams ? SLOTS.filter(r => teams[r] === side) : [side]).map(r => ({ role: r, name: nameOf(r), color: lookIn(sky, players, r).body })),
       }))} />
   );
+  /* đổi: thẻ người chơi gọn, nằm trên dải trên cùng. Bị hạ thì có chữ "BỊ HẠ" (không chỉ làm mờ) */
   const playerCard = r => {
     const maxHp = shipCfg(cfg, shipIn(sky, players, r)).hp;
     const hp = Math.max(0, Math.round(hud.hp[r] ?? maxHp));
@@ -1052,7 +1078,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
     const look = lookIn(sky, players, r);
     const avatar = players?.[r]?.avatar;
     const photo = avatar === NO_AVATAR ? "" : avatar;
-    const showWins = !practice && !teams; // chia phe thì ván thắng ghi ở đầu cột của phe
+    const showWins = !practice && !teams; // chia phe thì ván thắng ghi ở đầu khối của phe
     return (
       <div key={r} role="listitem" className={`sw-pcard${dead ? " dead" : ""}${r === myRole ? " me" : ""}`}
         style={{ "--pc": look.body }}
@@ -1060,203 +1086,301 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         {photo ? <UserAvatar name={nameOf(r)} avatar={photo} className="sw-av" />
           : <span className="sw-av sw-pilot"><PilotIcon look={look} /></span>}
         <div className="sw-pinfo" aria-hidden="true">
-          <div className="sw-pname">{r === myRole && <YouIcon />}<span>{nameOf(r)}</span>{offline && <span className="sw-off">offline</span>}</div>
+          <div className="sw-pname">{r === myRole && <YouIcon />}<span>{nameOf(r)}</span>{offline && <span className="sw-off">mất mạng</span>}</div>
           <div className="sw-hp"><div className="sw-hp-fill" style={{ transform: `scaleX(${dead ? 0 : Math.min(1, hp / maxHp)})` }} /></div>
           {showWins && pips(r)}
         </div>
+        {dead && <span className="sw-pcard-dead" aria-hidden="true">BỊ HẠ</span>}
       </div>
     );
   };
 
+  /* mới: dải trên chia hai bên. Chia phe: phe mình bên trái. Đấu đơn: mình đứng đầu bên trái */
+  const ordered = roles.includes(myRole) ? [myRole, ...roles.filter(r => r !== myRole)] : roles;
+  const half = Math.ceil(ordered.length / 2);
+  const homeSide = teams ? (mySide ?? TEAM_IDS[0]) : null;
+  const sideBox = id => (
+    <section key={id} className="sw-team" style={{ "--tc": teamInfo(cfg, id).body, "--pc": teamInfo(cfg, id).body }}
+      aria-label={`${teamInfo(cfg, id).name}${id === mySide ? " (phe bạn)" : ""}, thắng ${sky.wins?.[id] ?? 0}/${winsNeed} ván`}>
+      <div className="sw-team-head" aria-hidden="true">
+        {id === mySide && <YouIcon />}<span>{teamInfo(cfg, id).name}</span>
+        {pips(id)}
+      </div>
+      <div className="sw-team-cards" role="list">{roles.filter(r => teams[r] === id).map(playerCard)}</div>
+    </section>
+  );
+  const strip = (side, list) => (teams
+    ? sideBox(side)
+    : list.length > 0 && <div className="sw-strip-cards" role="list" aria-label="Người chơi">{list.map(playerCard)}</div>);
+
+  /* mới: bảng của mình ở góc dưới trái — máu có số, đổi màu VÀ có chữ khi thấp */
+  const myHp = Math.max(0, Math.round(hud.hp[myRole] ?? myCfg.hp));
+  const myDead = hud.alive[myRole] === false;
+  const hpFrac = myDead ? 0 : Math.min(1, myHp / myCfg.hp);
+  const hpLevel = hpFrac < LOW_HP ? " low" : hpFrac < 0.5 ? " mid" : "";
+
+  /* mới: dải phím cơ bản cho người mới — ván đầu (lúc đếm ngược + 7 giây đầu), phòng tập thì tới khi hạ mục tiêu đầu tiên */
+  const ctrlStrip = (
+    <div className="sw-ctrls" aria-hidden="true">
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>Bay</span>
+      <span><kbd>Rê chuột</kbd>Ngắm</span>
+      <span><kbd>Chuột trái</kbd>Bắn</span>
+      <span><kbd>Chuột phải</kbd>/<kbd>E</kbd>Tên lửa</span>
+      <span><kbd>Esc</kbd>Menu</span>
+    </div>
+  );
+  const firstRound = practice || roundNo === 1;
+  const showCtrls = !menu && sky?.phase === "fight" && !countdown && !meDead
+    && (practice ? hud.kills === 0 : roundNo === 1 && now - sky.startAt < 7000);
+  const won = sky?.matchWinner ? sky.matchWinner === mySide : sky?.roundWinner === mySide;
+
+  const muteToggle = (
+    <button className="sw-icon-btn" onClick={() => { const v = !muted; setMuted(v); setMutedState(v); refreshMusic(); }}
+      title={muted ? "Bật âm thanh" : "Tắt hết âm thanh, cả nhạc"} aria-label={muted ? "Bật âm thanh" : "Tắt hết âm thanh"} aria-pressed={muted}>
+      <SpeakerIcon muted={muted} />
+    </button>
+  );
+
   return (
-    <div className={`sw-game${teams ? " teams" : ""}`}>
-      <div className="sw-scorebar" role={teams ? undefined : "list"} aria-label={teams ? undefined : "Người chơi"}>
-        {teams ? TEAM_IDS.map(id => (
-          <section key={id} className="sw-team" style={{ "--tc": teamInfo(cfg, id).body, "--pc": teamInfo(cfg, id).body }}
-            aria-label={`${teamInfo(cfg, id).name}${id === mySide ? " (phe bạn)" : ""}, thắng ${sky.wins?.[id] ?? 0}/${winsNeed} ván`}>
-            <div className="sw-team-head" aria-hidden="true">
-              {id === mySide && <YouIcon />}<span>{teamInfo(cfg, id).name}</span>
-              {pips(id)}
+    <div className={`sw-game${teams ? " teams" : ""}${replaying ? " replay" : ""}`}>
+      <canvas ref={canvasRef} className="sw-canvas" role="img" tabIndex={-1} onContextMenu={e => e.preventDefault()}
+        aria-label="Chiến trường Sky War nhìn từ trên cao. WASD hoặc mũi tên để bay, rê chuột để ngắm, chuột trái để bắn, chuột phải hoặc E để phóng tên lửa, Esc mở menu." />
+
+      {/* ── mới: dải trên — người chơi hai bên, giữa là ván / bo ── */}
+      <header className={`sw-strip${hud.underStrip ? " under" : ""}`}>
+        <div className="sw-strip-side">{strip(homeSide, ordered.slice(0, half))}</div>
+        <div className="sw-strip-mid">
+          {practice ? (
+            <>
+              <b className="sw-strip-round">PHÒNG TẬP</b>
+              <span className="sw-strip-sub" role="status">Đã hạ <strong>{hud.kills}</strong> mục tiêu</span>
+            </>
+          ) : (
+            <>
+              <b className="sw-strip-round">VÁN {roundNo}</b>
+              <span className="sw-strip-sub">Thắng {winsNeed} ván là vô địch</span>
+            </>
+          )}
+          {sky?.phase === "fight" && !countdown && zone && (
+            <div className={`sw-zone ${zone.phase}`} role="timer" aria-label={zone.phase === "closed" ? "Bo đã đóng" : `${zone.phase === "shrink" ? "Bo đóng hết sau" : "Bo thu sau"} ${mmss(zone.left)}`}>
+              <span>{zone.phase === "closed" ? "Bo đã đóng" : zone.phase === "shrink" ? "Bo đang thu" : "Bo thu sau"}</span>
+              {zone.phase !== "closed" && <b>{mmss(zone.left)}</b>}
             </div>
-            <div className="sw-team-cards" role="list">{roles.filter(r => teams[r] === id).map(playerCard)}</div>
-          </section>
-        )) : roles.map(playerCard)}
-        {practice && (
-          <>
-            <div className="sw-chip" role="status">Đã hạ <strong>{hud.kills}</strong> mục tiêu</div>
-            <button className="sw-btn" aria-pressed={infAmmo} onClick={() => setInfAmmo(v => !v)}>
-              Đạn vô hạn: {infAmmo ? "Bật" : "Tắt"}
-            </button>
-            <button className="sw-btn" disabled={!!sky.zoneAt}
-              onClick={() => setLocalRef.current?.(m => ({ ...m, sky: { ...m.sky, zoneAt: Date.now() + 5000 } }))}>
-              Thử bo
-            </button>
-            <button className="sw-btn sw-btn-ghost" onClick={onLeave}>Thoát phòng tập</button>
-          </>
-        )}
-        {canLock && (
-          <button className="sw-btn sw-btn-sm" aria-pressed={lockOn} title="Giữ chuột trong khung game. Bấm Esc để nhả."
-            onClick={() => { const v = !lockOn; setLockOn(v); try { localStorage.setItem(LOCK_KEY, v ? "1" : "0"); } catch { /* ignore */ } }}>
-            Khoá chuột: {lockOn ? "Bật" : "Tắt"}
-          </button>
-        )}
-        <MusicButton />
-        <button className="sw-icon-btn" onClick={() => { const v = !muted; setMuted(v); setMutedState(v); refreshMusic(); }}
-          title={muted ? "Bật âm thanh" : "Tắt hết âm thanh, cả nhạc"} aria-label={muted ? "Bật âm thanh" : "Tắt hết âm thanh"} aria-pressed={muted}>
-          <SpeakerIcon muted={muted} />
+          )}
+        </div>
+        <div className="sw-strip-side right">{strip(teams ? TEAM_IDS.find(id => id !== homeSide) : null, ordered.slice(half))}</div>
+      </header>
+
+      <div className={`sw-feed${hud.underFeed ? " under" : ""}`} aria-live="polite">
+        {recentFeed.map(f => <div key={f.id} className="sw-feed-row">{f.text}</div>)}
+      </div>
+
+      {/* ── mới: bảng của mình (góc dưới trái): hiệu ứng, máu có số, đạn ── */}
+      {sky?.phase === "fight" && (
+        <div className={`sw-mine${hud.underHud ? " under" : ""}`} aria-label="Máy bay của bạn">
+          <div className="sw-effects">
+            {hud.eff.missile > 0 && <span style={{ "--ic": ITEM_TYPES.missile.color }}><ItemIcon type="missile" />Tên lửa {hud.eff.missile}s · chuột phải / E</span>}
+            {hud.eff.stealth > 0 && <span style={{ "--ic": ITEM_TYPES.stealth.color }}><ItemIcon type="stealth" />Tàng hình {hud.eff.stealth}s</span>}
+            {hud.eff.shield > 0 && <span style={{ "--ic": ITEM_TYPES.shield.color }}><PixelSprite i={ITEM_TYPES.shield.tile} scale={1.5} />Khiên {hud.eff.shield}s · {hud.eff.shieldHp}/{cfg.shieldHp}</span>}
+            {hud.eff.rapid > 0 && <span style={{ "--ic": ITEM_TYPES.rapid.color }}><PixelSprite i={ITEM_TYPES.rapid.tile} scale={1.5} />Bắn nhanh {hud.eff.rapid}s</span>}
+            {hud.eff.triple > 0 && <span style={{ "--ic": ITEM_TYPES.triple.color }}><PixelSprite i={ITEM_TYPES.triple.tile} scale={1.5} />Đạn chùm {hud.eff.triple}s</span>}
+          </div>
+          <div className="sw-mine-row">
+            <div className={`sw-mine-hp${hpLevel}`} role="meter" aria-label="Máu của bạn" aria-valuemin={0} aria-valuemax={myCfg.hp} aria-valuenow={myHp}>
+              <span className="sw-mine-label">MÁU</span>
+              <div className="sw-mine-bar">
+                <i style={{ transform: `scaleX(${hpFrac})` }} />
+                <b>{myDead ? "BỊ HẠ" : `${myHp}/${myCfg.hp}`}{hpLevel === " low" && !myDead ? " · YẾU!" : ""}</b>
+              </div>
+            </div>
+            <span className={`sw-ammo${outOfAmmo ? " empty" : hud.ammo <= 8 && !unlimited ? " low" : ""}`}
+              role="img" aria-label={unlimited ? "Đạn vô hạn" : `Còn ${hud.ammo} viên đạn, tối đa ${ammoCap(myCfg)}`}>
+              <PixelSprite i={ITEM_TYPES.ammo.tile} className="sw-bullet-ic" />
+              <b className="sw-ammo-n">{unlimited ? "∞" : hud.ammo}</b>
+              {!unlimited && <small className="sw-ammo-max">/{ammoCap(myCfg)}</small>}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* ── mới: nút menu luôn ở góc dưới phải (Esc cũng mở) ── */}
+      <div className="sw-dock">
+        {practice && <span className="sw-dock-hint"><kbd>4</kbd>–<kbd>0</kbd> thả vật phẩm</span>}
+        <button className="sw-btn sw-btn-sm sw-menu-btn" onClick={openMenu} aria-haspopup="dialog">
+          Menu <kbd>Esc</kbd>
         </button>
       </div>
 
-      <div className={`sw-stage${replaying ? " replay" : ""}`}>
-        <canvas ref={canvasRef} className="sw-canvas" role="img" tabIndex={-1} onContextMenu={e => e.preventDefault()}
-          aria-label="Chiến trường Sky War nhìn từ trên cao. WASD hoặc mũi tên để bay, rê chuột để ngắm, chuột trái để bắn, chuột phải hoặc E để phóng tên lửa." />
+      {showCtrls && ctrlStrip}
 
-        <div className={`sw-feed${hud.underFeed ? " under" : ""}`} aria-live="polite">
-          {recentFeed.map(f => <div key={f.id} className="sw-feed-row">{f.text}</div>)}
+      {sky?.phase === "fight" && !menu && (hud.unfocused || (canLock && lockOn && !locked)) && (
+        <div className="sw-banner sw-lockhint" role="status">{hud.unfocused ? "Bấm vào màn hình để điều khiển" : "Bấm vào màn hình để khoá chuột"}</div>
+      )}
+
+      {restarted && <RestartWipe key={sky.round} title={restarting} />}
+      {countdown > 0 && !restarting && (
+        <div className="sw-overlay sw-countdown" role="status">
+          <div className="sw-round-label">{practice ? (sky.round > 1 ? "Hồi sinh" : "Phòng tập") : `Ván ${roundNo}`}</div>
+          <div className="sw-map-label">{getMap(sky.map).name}</div>
+          {teams?.[myRole] && (
+            <div className="sw-team-label" style={{ "--tc": teamInfo(cfg, mySide).body }}>
+              Bạn ở {teamInfo(cfg, mySide).name}{matesOf(myRole).length > 1 ? `, cùng ${matesOf(myRole).filter(r => r !== myRole).map(nameOf).join(", ")}` : ""}
+            </div>
+          )}
+          <div className="sw-count" key={countdown}>{countdown}</div>
+          {firstRound && ctrlStrip}
         </div>
+      )}
 
-        <div className={`sw-effects${hud.underHud ? " under" : ""}`} aria-label="Đạn và hiệu ứng">
-          <span className={`sw-ammo${outOfAmmo ? " empty" : hud.ammo <= 8 && !unlimited ? " low" : ""}`} style={{ "--ic": ITEM_TYPES.ammo.color }}
-            role="img" aria-label={unlimited ? "Đạn vô hạn" : `Còn ${hud.ammo} viên đạn, tối đa ${ammoCap(myCfg)}`}>
-            <PixelSprite i={ITEM_TYPES.ammo.tile} className="sw-bullet-ic" />
-            <b className="sw-ammo-n">{unlimited ? "∞" : hud.ammo}</b>
-            {!unlimited && <small className="sw-ammo-max">/{ammoCap(myCfg)}</small>}
+      {sky?.phase === "fight" && !countdown && (
+        <div className={`sw-top${hud.underTop ? " under" : ""}`}>
+          {zoneNews && <div className="sw-banner sw-banner-zone" role="status" key={zone.phase}>{zoneNews}</div>}
+          {zone?.out && !meDead && <div className="sw-banner sw-banner-warn" role="status">Ngoài bo! −{cfg.zoneDmg} máu/giây · bay vào vòng tím</div>}
+          {meDead && (
+            <div className="sw-banner" role="status">
+              {practice ? "Máy bay bị hạ, sắp hồi sinh…"
+                : liveMates.length ? `Bạn đã bị hạ, ${liveMates.join(", ")} vẫn đang chiến đấu` : "Bạn đã bị hạ, xem nốt ván này"}
+            </div>
+          )}
+          {hud.chased && <div className="sw-banner sw-banner-warn" role="status">Tên lửa đang bám bạn! Lượn sau núi để cắt đuôi</div>}
+          {outOfAmmo && <div className="sw-banner sw-banner-warn" role="status">Hết đạn · nhặt hộp đạn</div>}
+        </div>
+      )}
+
+      {/* mới: xác nhận hạ gục — chữ lớn giữa màn hình + tiếng */}
+      {hud.killPop && sky?.phase === "fight" && <div className="sw-killpop" key={hud.killN} role="status">HẠ GỤC!</div>}
+
+      {lowHp && <div className="sw-lowhp" aria-hidden="true" />}
+
+      {replaying && (
+        <div className="sw-replay" role="status">
+          <span className="sw-replay-tag">{hud.replay === "play" ? "Phát lại" : ""}</span>
+          <strong>{roundResult}</strong>
+          <span className="sw-replay-side">
+            {phase === "matchEnd" && <button className="sw-btn sw-btn-sm" onClick={() => skipRef.current?.()}>Bỏ qua</button>}
           </span>
-          {hud.eff.missile > 0 && <span style={{ "--ic": ITEM_TYPES.missile.color }}><ItemIcon type="missile" />Tên lửa {hud.eff.missile}s · chuột phải</span>}
-          {hud.eff.stealth > 0 && <span style={{ "--ic": ITEM_TYPES.stealth.color }}><ItemIcon type="stealth" />Tàng hình {hud.eff.stealth}s</span>}
-          {hud.eff.shield > 0 && <span style={{ "--ic": ITEM_TYPES.shield.color }}><PixelSprite i={ITEM_TYPES.shield.tile} scale={1.5} />Khiên {hud.eff.shield}s · {hud.eff.shieldHp}/{cfg.shieldHp}</span>}
-          {hud.eff.rapid > 0 && <span style={{ "--ic": ITEM_TYPES.rapid.color }}><PixelSprite i={ITEM_TYPES.rapid.tile} scale={1.5} />Bắn nhanh {hud.eff.rapid}s</span>}
-          {hud.eff.triple > 0 && <span style={{ "--ic": ITEM_TYPES.triple.color }}><PixelSprite i={ITEM_TYPES.triple.tile} scale={1.5} />Đạn chùm {hud.eff.triple}s</span>}
         </div>
+      )}
 
-        {sky?.phase === "fight" && (hud.unfocused || (canLock && lockOn && !locked)) && (
-          <div className="sw-banner sw-lockhint" role="status">{hud.unfocused ? "Bấm vào màn hình để điều khiển" : "Bấm vào màn hình để khoá chuột"}</div>
-        )}
-
-        {restarted && <RestartWipe key={sky.round} title={restarting} />}
-        {countdown > 0 && !restarting && (
-          <div className="sw-overlay sw-countdown" role="status">
-            <div className="sw-round-label">{practice ? (sky.round > 1 ? "Hồi sinh" : "Phòng tập") : `Ván ${roundNo}`}</div>
-            <div className="sw-map-label">{getMap(sky.map).name}</div>
-            {teams?.[myRole] && (
-              <div className="sw-team-label" style={{ "--tc": teamInfo(cfg, mySide).body }}>
-                Bạn ở {teamInfo(cfg, mySide).name}{matesOf(myRole).length ? `, cùng ${matesOf(myRole).map(nameOf).join(", ")}` : ""}
-              </div>
-            )}
-            <div className="sw-count" key={countdown}>{countdown}</div>
+      {phase === "roundEnd" && ended && !replaying && (
+        <div className="sw-overlay" role="status">
+          <div className={`sw-card${won ? " win" : ""}`}>
+            <h2 className="sw-card-title">{roundResult}</h2>
+            {board}
+            <p className="sw-card-sub">Ván tiếp theo bắt đầu ngay sau đây…</p>
           </div>
-        )}
+        </div>
+      )}
 
-        {sky?.phase === "fight" && !countdown && (
-          <div className={`sw-top${hud.underTop ? " under" : ""}`}>
-            {zone && (
-              <div className={`sw-zone ${zone.phase}`} role="timer" aria-label={zone.phase === "closed" ? "Bo đã đóng" : `${zone.phase === "shrink" ? "Bo đóng hết sau" : "Bo thu sau"} ${mmss(zone.left)}`}>
-                <span>{zone.phase === "closed" ? "Bo đã đóng" : zone.phase === "shrink" ? "Bo đang thu" : "Bo thu sau"}</span>
-                {zone.phase !== "closed" && <b>{mmss(zone.left)}</b>}
-              </div>
+      {phase === "matchEnd" && ended && !replaying && (
+        <div className="sw-overlay">
+          <div className={`sw-card${won ? " win" : ""}`} role="dialog" aria-labelledby="sw-match-title">
+            {!teams && <TrophyIcon />}
+            <h2 className="sw-card-title" id="sw-match-title" role="status">
+              {sky.matchWinner === mySide ? `${teams ? "Phe bạn" : "Bạn"} vô địch!` : sky.matchWinner ? `${sideName(sky.matchWinner)} vô địch!` : "Trận đấu kết thúc"}
+            </h2>
+            {board}
+            {cantRematch && <p className="sw-card-sub">Chưa chơi lại được: {cantRematch.toLowerCase()}</p>}
+            {!cantRematch && (
+              <p className="sw-card-sub" role="status">
+                {waitingFor.length === voters ? "Cả phòng cùng xác nhận thì chơi lại"
+                  : waitingFor.length ? `Chờ ${waitingFor.map(r => (r === myRole ? "bạn" : nameOf(r))).join(", ")} xác nhận chơi lại` : "Đủ người, bắt đầu!"}
+              </p>
             )}
-            {zoneNews && <div className="sw-banner sw-banner-zone" role="status" key={zone.phase}>{zoneNews}</div>}
-            {zone?.out && !meDead && <div className="sw-banner sw-banner-warn" role="status">Ngoài bo! −{cfg.zoneDmg} máu/giây</div>}
-            {meDead && (
-              <div className="sw-banner" role="status">
-                {practice ? "Máy bay bị hạ, sắp hồi sinh…"
-                  : liveMates.length ? `Bạn đã bị hạ, ${liveMates.join(", ")} vẫn đang chiến đấu` : "Bạn đã bị hạ, xem nốt ván này"}
-              </div>
-            )}
-            {hud.chased && <div className="sw-banner sw-banner-warn" role="status">Tên lửa đang bám bạn!</div>}
-            {outOfAmmo && (
-              <div className="sw-banner sw-banner-warn" role="status">Hết đạn · nhặt hộp đạn</div>
-            )}
-          </div>
-        )}
-
-        {lowHp && <div className="sw-lowhp" aria-hidden="true" />}
-
-        {replaying && (
-          <div className="sw-replay" role="status">
-            <span className="sw-replay-tag">{hud.replay === "play" ? "Phát lại" : ""}</span>
-            <strong>{roundResult}</strong>
-            <span className="sw-replay-side">
-              {phase === "matchEnd" && <button className="sw-btn sw-btn-sm" onClick={() => skipRef.current?.()}>Bỏ qua</button>}
-            </span>
-          </div>
-        )}
-
-        {phase === "roundEnd" && ended && !replaying && (
-          <div className="sw-overlay" role="status">
-            <div className="sw-card">
-              <h2 className="sw-card-title">{roundResult}</h2>
-              {board}
-              <p className="sw-card-sub">Ván tiếp theo bắt đầu ngay sau đây…</p>
+            <div className="sw-card-actions">
+              <button className={`sw-btn${agreed ? "" : " sw-btn-primary"}`} disabled={busy || !!cantRematch} aria-pressed={agreed}
+                onClick={() => act(() => voteRematch(roomId, myRole, !agreed))}>{agreed ? "Huỷ chơi lại" : "Chơi lại"} ({voters - waitingFor.length}/{voters})</button>
+              {isHost && <button className="sw-btn" disabled={busy} title="Đưa cả phòng về phòng chờ"
+                onClick={() => act(() => backToLobby(roomId, players))}>Về phòng chờ</button>}
+              <button className="sw-btn sw-btn-ghost" onClick={onLeave}>Thoát</button>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {phase === "matchEnd" && ended && !replaying && (
-          <div className="sw-overlay">
-            <div className="sw-card" role="dialog" aria-labelledby="sw-match-title">
-              {!teams && <TrophyIcon />}
-              <h2 className="sw-card-title" id="sw-match-title" role="status">
-                {sky.matchWinner === mySide ? `${teams ? "Phe bạn" : "Bạn"} vô địch!` : sky.matchWinner ? `${sideName(sky.matchWinner)} vô địch!` : "Trận đấu kết thúc"}
-              </h2>
-              {board}
-              {cantRematch && <p className="sw-card-sub">Chưa chơi lại được: {cantRematch.toLowerCase()}</p>}
-              {!cantRematch && (
-                <p className="sw-card-sub" role="status">
-                  {waitingFor.length === voters ? "Cả phòng cùng xác nhận thì chơi lại"
-                    : waitingFor.length ? `Chờ ${waitingFor.map(r => (r === myRole ? "bạn" : nameOf(r))).join(", ")} xác nhận chơi lại` : "Đủ người, bắt đầu!"}
-                </p>
+      {/* ── mới: menu trong trận. Gom các nút trước đây nằm rải rác quanh khung chơi ── */}
+      {menu && (
+        <Modal title="Menu" onClose={() => setMenu(null)} wide={menu !== "main"} className={menu === "main" ? "sw-gmenu" : ""}>
+          {menu === "main" ? (
+            <>
+              <h2>{practice ? "Phòng tập" : "Menu"}</h2>
+              {!practice && <p className="sw-gmenu-note">Trận online không tạm dừng: máy bay của bạn vẫn ở trên trời trong lúc mở menu.</p>}
+              <button className="sw-btn sw-btn-primary sw-btn-block" autoFocus onClick={() => setMenu(null)}>Tiếp tục bay</button>
+              <button className="sw-btn sw-btn-block" onClick={() => setMenu("help")}>Cách chơi & phím</button>
+              {practice && (
+                <>
+                  <div className="sw-gmenu-row">
+                    <button className="sw-btn" onClick={() => setMenu("plane")}>Đổi máy bay</button>
+                    <button className="sw-btn" onClick={() => setMenu("cfg")}>Chỉnh chỉ số</button>
+                  </div>
+                  <div className="sw-gmenu-row">
+                    <button className="sw-btn" aria-pressed={infAmmo} onClick={() => setInfAmmo(v => !v)}>Đạn vô hạn: {infAmmo ? "Bật" : "Tắt"}</button>
+                    <button className="sw-btn" disabled={!!sky.zoneAt}
+                      onClick={() => { setLocalRef.current?.(m => ({ ...m, sky: { ...m.sky, zoneAt: Date.now() + 5000 } })); setMenu(null); }}>
+                      Thử bo
+                    </button>
+                  </div>
+                  <div className="sw-drops" role="group" aria-label="Thả vật phẩm trước mũi máy bay">
+                    {Object.entries(ITEM_NAMES).map(([type, name], i) => (
+                      <button key={type} className="sw-btn sw-btn-sm" onClick={() => { dropRef.current?.(type); setMenu(null); }} title={`Phím ${DROP_DIGITS[i]}`}>
+                        <kbd aria-hidden="true">{DROP_DIGITS[i]}</kbd><ItemIcon type={type} />{name}
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
-              <div className="sw-card-actions">
-                <button className={`sw-btn${agreed ? "" : " sw-btn-primary"}`} disabled={busy || !!cantRematch} aria-pressed={agreed}
-                  onClick={() => act(() => voteRematch(roomId, myRole, !agreed))}>{agreed ? "Huỷ chơi lại" : "Chơi lại"} ({voters - waitingFor.length}/{voters})</button>
-                {isHost && <button className="sw-btn" disabled={busy} title="Đưa cả phòng về phòng chờ"
-                  onClick={() => act(() => backToLobby(roomId, players))}>Về phòng chờ</button>}
-                <button className="sw-btn sw-btn-ghost" onClick={onLeave}>Thoát</button>
+              <div className="sw-gmenu-row sw-gmenu-sound">
+                <span>Âm thanh</span>
+                <MusicButton />
+                {muteToggle}
+                {canLock && (
+                  <button className="sw-btn sw-btn-sm" aria-pressed={lockOn} title="Giữ chuột trong khung game. Bấm Esc để nhả."
+                    onClick={() => { const v = !lockOn; setLockOn(v); try { localStorage.setItem(LOCK_KEY, v ? "1" : "0"); } catch { /* ignore */ } }}>
+                    Khoá chuột: {lockOn ? "Bật" : "Tắt"}
+                  </button>
+                )}
               </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {practice && (
-        <div className="sw-drops" role="group" aria-label="Thả vật phẩm để thử">
-          <span>Thả:</span>
-          {Object.entries(ITEM_NAMES).map(([type, name], i) => (
-            <button key={type} className="sw-btn sw-btn-sm" onClick={() => dropRef.current?.(type)} title={`Phím ${DROP_DIGITS[i]}`}>
-              <kbd aria-hidden="true">{DROP_DIGITS[i]}</kbd><ItemIcon type={type} />{name}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="sw-help" aria-hidden="true">
-        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> bay</span>
-        <span>Rê chuột: ngắm</span>
-        <span>Chuột trái / <kbd>Space</kbd>: bắn</span>
-        <span>Chuột phải / <kbd>E</kbd>: phóng tên lửa</span>
-        {EMOTES.map(e => <span key={e.key} className="sw-emote"><kbd>{e.key}</kbd><BitIcon rows={e.rows} colors={EMOTE_COLORS} size={2} />{e.name}</span>)}
-        {canLock && lockOn && <span><kbd>Esc</kbd> nhả chuột</span>}
-        <span>Đâm nhau: mỗi bên −{cfg.collideDmg} máu</span>
-        {teams && <span>Bắn trúng, đâm trúng đồng đội: {cfg.friendly ? "có mất máu" : "không sao"}</span>}
-        <span className="sw-legend">
-          {Object.entries(ITEM_TYPES).filter(([k]) => k !== "ammo" || cfg.ammoStart > 0).map(([k, v]) => (
-            <i key={k}>
-              <ItemIcon type={k} />
-              {k === "ammo" ? `Băng đạn +${myCfg.ammoPick}` : k === "stealth" ? `Tàng hình ${cfg.stealthTime}s, bắn không lộ` : k === "missile" ? `Tên lửa đuổi −${cfg.missileDmg} máu, phóng trong ${cfg.missileTime}s, đuổi ${cfg.missileLife}s` : k === "heal" ? `Hồi máu +${cfg.healAmt}` : k === "shield" ? `Khiên ${cfg.shieldTime}s · đỡ ${cfg.shieldHp} sát thương đạn` : v.label}
-            </i>
-          ))}
-        </span>
-      </div>
-
-      {practice && (
-        <PlanePicker players={players} role={myRole} cfg={{ ...cfg, mode: "solo" }}
-          onPick={ship => { saveShipLocal(ship); setLocalRef.current?.(m => ({ ...m, players: { [myRole]: { ...m.players[myRole], ship } } })); }} />
-      )}
-      {practice && (
-        <SkyWarSettings practice cfg={cfg} onChange={changeCfg}
-          onReset={() => { saveCfgLocal(resetCfg(cfg)); setLocalRef.current?.(m => ({ ...m, sky: practiceSky(m.sky.round + 1, resetCfg(cfg), m.sky.map) })); }}
-          title="Chỉ số phòng tập" note="Đổi là áp dụng ngay. Lần sau tạo phòng sẽ dùng lại bộ số này." />
+              {practice
+                ? <button className="sw-btn sw-btn-block sw-btn-danger" onClick={onLeave}>Rời phòng tập</button>
+                : <button className="sw-btn sw-btn-block sw-btn-danger" onClick={() => (leaveAsk ? onLeave() : setLeaveAsk(true))}>
+                  {leaveAsk ? "Bấm lần nữa để rời (trận vẫn tiếp tục)" : "Rời trận"}
+                </button>}
+            </>
+          ) : (
+            <>
+              <button className="sw-btn sw-btn-sm sw-gmenu-back" onClick={() => setMenu("main")}>← Menu</button>
+              {menu === "help" && (
+                <>
+                  <h2>Cách chơi</h2>
+                  <ControlsHelp />
+                  <h3 className="sw-gmenu-h3">Luật trận này</h3>
+                  <div className="sw-legend">
+                    <i>Đâm nhau: mỗi bên −{cfg.collideDmg} máu</i>
+                    {teams && <i>Bắn trúng, đâm trúng đồng đội: {cfg.friendly ? "có mất máu" : "không sao"}</i>}
+                    {Object.entries(ITEM_TYPES).filter(([k]) => k !== "ammo" || cfg.ammoStart > 0).map(([k, v]) => (
+                      <i key={k}>
+                        <ItemIcon type={k} />
+                        {k === "ammo" ? `Băng đạn +${myCfg.ammoPick}` : k === "stealth" ? `Tàng hình ${cfg.stealthTime}s, bắn không lộ` : k === "missile" ? `Tên lửa đuổi −${cfg.missileDmg} máu, phóng trong ${cfg.missileTime}s, đuổi ${cfg.missileLife}s` : k === "heal" ? `Hồi máu +${cfg.healAmt}` : k === "shield" ? `Khiên ${cfg.shieldTime}s · đỡ ${cfg.shieldHp} sát thương đạn` : v.label}
+                      </i>
+                    ))}
+                  </div>
+                </>
+              )}
+              {menu === "plane" && practice && (
+                <>
+                  <h2>Đổi máy bay</h2>
+                  <PlanePicker players={players} role={myRole} cfg={{ ...cfg, mode: "solo" }}
+                    onPick={ship => { saveShipLocal(ship); setLocalRef.current?.(m => ({ ...m, players: { [myRole]: { ...m.players[myRole], ship } } })); }} />
+                </>
+              )}
+              {menu === "cfg" && practice && (
+                <SkyWarSettings practice cfg={cfg} onChange={changeCfg}
+                  onReset={() => { saveCfgLocal(resetCfg(cfg)); setLocalRef.current?.(m => ({ ...m, sky: practiceSky(m.sky.round + 1, resetCfg(cfg), m.sky.map) })); }}
+                  title="Chỉ số phòng tập" note="Đổi là áp dụng ngay. Lần sau tạo phòng sẽ dùng lại bộ số này." />
+              )}
+            </>
+          )}
+        </Modal>
       )}
     </div>
   );

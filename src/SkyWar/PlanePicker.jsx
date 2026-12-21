@@ -9,7 +9,7 @@ const STATS = [["hp", "Máu"], ["speed", "Tốc độ bay"], ["fireRate", "Tốc
 function KindCompare({ mine, cfg }) {
   return (
     <>
-    <p className="sw-kinds-note">Tính theo chỉ số trận ở bảng bên dưới: chỉnh bên dưới thì ở đây đổi theo.</p>
+    <p className="sw-kinds-note">Tính theo luật của phòng: chủ phòng đổi luật thì ở đây đổi theo.</p>
     <div className="sw-kinds">
       {[0, 1, 2].map(k => {
         const ship = (mine % 4) + 4 * k;

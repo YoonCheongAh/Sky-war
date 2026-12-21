@@ -1,12 +1,12 @@
 /* ─────────────────────────────────────────────
-   Sky War: tài khoản ở sảnh.
-     AccountBar   — thanh trên cùng: khách → nút đăng nhập / đăng ký; đã đăng nhập → tên, thành tích
-     AccountModal — đăng nhập, đăng ký, Gmail, đặt mật khẩu, lịch sử trận
-   Máy chủ chưa bật tài khoản thì không hiện gì, game vẫn chơi kiểu khách.
+   Sky War: tài khoản.
+     SignIn       — đăng nhập / đăng ký / Gmail (màn đăng nhập dùng)
+     AvatarPicker — chọn 1 trong 12 chân dung pixel hoặc ảnh Gmail
+     AccountModal — ở sảnh: đổi ảnh, đặt mật khẩu, gắn Gmail, lịch sử trận
 ───────────────────────────────────────────── */
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
-import UserAvatar from "../components/UserAvatar";
+import PilotPortrait, { PORTRAIT_COUNT, portraitId } from "../components/PilotPortrait";
 import { MAPS } from "./skyWarMaps";
 
 
@@ -56,45 +56,41 @@ function GoogleButton({ clientId, onCredential, text = "signin_with" }) {
   return <div className="sw-gbtn" ref={box} />;
 }
 
-/* ── Thanh tài khoản ở sảnh ── */
-export function AccountBar({ onOpen }) {
-  const { user, accountsOn, configLoaded, initializing, logout } = useAuth();
-  if (!configLoaded || initializing) return null;
-  if (!accountsOn && !user) return null;
-  if (!user) {
-    return (
-      <div className="sw-acc sw-card-box" style={{ flexDirection: "row" }}>
-        <div className="sw-acc-who">
-          <b>Đang chơi kiểu khách</b>
-          <span>Đăng nhập để lưu thành tích và lịch sử trận.</span>
-        </div>
-        <div className="sw-acc-btns">
-          <button className="sw-btn sw-btn-sm sw-btn-primary" onClick={() => onOpen("login")}>Đăng nhập</button>
-          <button className="sw-btn sw-btn-sm" onClick={() => onOpen("register")}>Đăng ký</button>
-        </div>
-      </div>
-    );
-  }
-  const s = user.stats ?? {};
+/* ── Chọn ảnh đại diện: 12 chân dung pixel + ảnh Gmail (nếu tài khoản có) ── */
+export function AvatarPicker({ value, onChange, googlePhoto = "", disabled = false }) {
+  const opts = [...(googlePhoto ? ["google"] : []), ...Array.from({ length: PORTRAIT_COUNT }, (_, i) => `px:${i}`)];
+  const move = (e, v) => {
+    const dir = { ArrowRight: 1, ArrowDown: 6, ArrowLeft: -1, ArrowUp: -6 }[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    const next = opts[(opts.indexOf(v) + dir + opts.length) % opts.length];
+    onChange(next);
+    e.currentTarget.parentElement.querySelector(`[data-v="${next}"]`)?.focus();
+  };
   return (
-    <div className="sw-acc sw-card-box" style={{ flexDirection: "row" }}>
-      <UserAvatar className="sw-acc-av" name={user.name} avatar={user.avatar || "/none.png"} />
-      <div className="sw-acc-who">
-        <b>{user.name}</b>
-        <span>{user.username ? `@${user.username}` : ""}{user.username && user.google ? " · " : ""}{user.google ? "Gmail" : ""}</span>
-      </div>
-      <div className="sw-acc-stats" aria-label="Thành tích">
-        <span className="sw-acc-stat">Trận<b>{s.matches ?? 0}</b></span>
-        <span className="sw-acc-stat">Thắng<b>{s.wins ?? 0}</b></span>
-        <span className="sw-acc-stat">Hạ<b>{s.kills ?? 0}</b></span>
-      </div>
-      <div className="sw-acc-btns">
-        <button className="sw-btn sw-btn-sm" onClick={() => onOpen("account")}>Tài khoản</button>
-        <button className="sw-btn sw-btn-sm sw-btn-ghost" onClick={logout}>Đăng xuất</button>
-      </div>
+    <div className="sw-avpick" role="radiogroup" aria-label="Ảnh đại diện">
+      {opts.map((v, i) => {
+        const on = v === value;
+        return (
+          <button key={v} type="button" role="radio" aria-checked={on} tabIndex={on || (!value && !i) ? 0 : -1} data-v={v}
+            className={`sw-avopt${on ? " on" : ""}`} disabled={disabled}
+            aria-label={v === "google" ? "Ảnh Gmail" : `Chân dung ${portraitId(v) + 1}`}
+            onClick={() => onChange(v)} onKeyDown={e => move(e, v)}>
+            {v === "google" ? <img src={googlePhoto} alt="" referrerPolicy="no-referrer" /> : <PilotPortrait id={portraitId(v)} />}
+            {v === "google" && <small>Gmail</small>}
+          </button>
+        );
+      })}
     </div>
   );
 }
+
+/** Ảnh đang dùng → giá trị của AvatarPicker */
+// eslint-disable-next-line react-refresh/only-export-components
+export const avatarChoice = user => {
+  const px = portraitId(user?.avatar);
+  return px !== null ? `px:${px}` : user?.avatar && user.avatar === user.googlePhoto ? "google" : "";
+};
 
 /* ── Hộp thoại ── */
 export function AccountModal({ mode, onMode, onClose }) {
@@ -122,12 +118,11 @@ export function AccountModal({ mode, onMode, onClose }) {
   );
 }
 
-function SignIn({ mode, onMode }) {
-  const { login, register, loginGoogle, googleClientId, displayName } = useAuth();
+export function SignIn({ mode, onMode }) {
+  const { login, register, loginGoogle, googleClientId } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
-  const [name, setName] = useState(displayName || "");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const isReg = mode === "register";
@@ -138,7 +133,7 @@ function SignIn({ mode, onMode }) {
     if (isReg && password !== password2) { setErr("Hai lần nhập mật khẩu không khớp."); return; }
     setBusy(true); setErr("");
     try {
-      if (isReg) await register({ username, password, name });
+      if (isReg) await register({ username, password });
       else await login({ username, password });
     } catch (x) { setErr(x.message); setBusy(false); }
   };
@@ -149,7 +144,6 @@ function SignIn({ mode, onMode }) {
 
   return (
     <>
-      <h2 id="sw-modal-h">{isReg ? "Tạo tài khoản" : "Đăng nhập"}</h2>
       <div className="sw-tabs" role="tablist">
         <button className="sw-btn" role="tab" aria-selected={!isReg} onClick={() => { setErr(""); onMode("login"); }}>Đăng nhập</button>
         <button className="sw-btn" role="tab" aria-selected={isReg} onClick={() => { setErr(""); onMode("register"); }}>Đăng ký</button>
@@ -167,8 +161,7 @@ function SignIn({ mode, onMode }) {
           <>
             <label className="sw-label" htmlFor="sw-p2">Nhập lại mật khẩu</label>
             <input id="sw-p2" className="sw-input" type="password" value={password2} maxLength={100} autoComplete="new-password" onChange={e => setPassword2(e.target.value)} />
-            <label className="sw-label" htmlFor="sw-n">Tên phi công (hiện trong trận)</label>
-            <input id="sw-n" className="sw-input" value={name} maxLength={40} autoComplete="nickname" onChange={e => setName(e.target.value)} />
+            <div className="sw-hint">Tên phi công (hiện trong trận) đặt ở bước sau.</div>
           </>
         )}
         <button className="sw-btn sw-btn-primary sw-btn-block" type="submit" disabled={busy || !username || !password}>
@@ -186,10 +179,9 @@ function SignIn({ mode, onMode }) {
 }
 
 function AccountView() {
-  const { user, setPassword, loginGoogle, googleClientId, listMatches, updateDisplayName } = useAuth();
+  const { user, setPassword, loginGoogle, googleClientId, listMatches, changeAvatar } = useAuth();
   const [matches, setMatches] = useState(null);
   const [histErr, setHistErr] = useState("");
-  const [name, setName] = useState(user?.name ?? "");
   const [username, setUsername] = useState("");
   const [current, setCurrent] = useState("");
   const [pw, setPw] = useState("");
@@ -221,13 +213,10 @@ function AccountView() {
         <span className="sw-acc-stat">Bị hạ<b>{s.deaths ?? 0}</b></span>
       </div>
 
-      <form onSubmit={e => { e.preventDefault(); run(() => updateDisplayName(name), "Đã đổi tên."); }}>
-        <label className="sw-label" htmlFor="sw-an">Tên phi công</label>
-        <div style={{ display: "flex", gap: 8 }}>
-          <input id="sw-an" className="sw-input" value={name} maxLength={40} onChange={e => setName(e.target.value)} style={{ marginBottom: 0 }} />
-          <button className="sw-btn sw-btn-sm" type="submit" disabled={busy || !name.trim() || name.trim() === user.name}>Lưu</button>
-        </div>
-      </form>
+      <div className="sw-label">Phi công <b style={{ color: "#fff", fontWeight: 400 }}>{user.name}</b>{user.username ? ` · đăng nhập bằng @${user.username}` : ""}</div>
+      <h3>Ảnh đại diện</h3>
+      <AvatarPicker value={avatarChoice(user)} disabled={busy} googlePhoto={user.googlePhoto}
+        onChange={v => run(() => changeAvatar(v), "Đã đổi ảnh.")} />
 
       <h3>{user.hasPassword ? "Đổi mật khẩu" : "Thêm tên đăng nhập + mật khẩu"}</h3>
       {!user.hasPassword && <div className="sw-hint" style={{ marginTop: 0 }}>Để đăng nhập được cả khi không dùng Gmail.</div>}

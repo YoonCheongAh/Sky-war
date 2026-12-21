@@ -3,7 +3,7 @@
 
    Một phòng = { id, status, players, cfg, sky, stats, conns }.
      status   — "waiting" (1 người) | "ready" (đủ người, ở phòng chờ) | "playing"
-     players  — { player1..4: { name, avatar, online, ship, team, cid } }; cid là mã của tab trình duyệt
+     players  — { player1..4: { name, avatar, level, online, ship, team, cid } }; cid là mã của tab trình duyệt
                 (lưu trong sessionStorage) để rớt mạng vào lại đúng ghế. cid không gửi cho người khác.
      cfg      — chỉ số chủ phòng chỉnh ở phòng chờ (skycfg cũ)
      sky      — trạng thái ván, y như bản Firebase trước (xem match.js)
@@ -15,7 +15,6 @@ import * as match from "./match.js";
 import { recordMatch } from "./history.js";
 
 export const MAX_PLAYERS = SLOTS.length;
-const NAME_MAX = 40;
 const LOBBY_SEAT_MS = 30_000;  // ở phòng chờ mà mất kết nối chừng này thì nhả ghế
 const EMPTY_ROOM_MS = 120_000; // không còn ai online chừng này thì xoá phòng
 const SNAP_MS = 50;            // gửi vị trí 20 lần/giây
@@ -25,12 +24,9 @@ const rooms = new Map();
 /** cid → { room, role }: tìm lại ghế khi tab kết nối lại */
 const seats = new Map();
 
-const cleanName = v => String(v ?? "").trim().slice(0, NAME_MAX) || "Phi công";
-const cleanAvatar = v => (typeof v === "string" && v.length < 600 && (v.startsWith("https://") || v === "/none.png") ? v : "");
-/** Tên + ảnh của người vào phòng: đăng nhập thì lấy theo tài khoản, khách thì lấy cái trình duyệt gửi */
-const identity = (conn, m) => (conn.user
-  ? { name: conn.user.name, avatar: conn.user.avatar || cleanAvatar(m.avatar), uid: conn.user.id }
-  : { name: cleanName(m.name), avatar: cleanAvatar(m.avatar), uid: null });
+/** Tên + ảnh của người vào phòng: luôn theo tài khoản (không còn chơi kiểu khách) */
+const identity = conn => ({ name: conn.user.name, avatar: conn.user.avatar || "/none.png", uid: conn.user.id, level: conn.user.level ?? 1 });
+const NEED_LOGIN = "Cần đăng nhập và có phi công mới vào phòng được.";
 const cleanShip = v => (Number.isInteger(v) && v >= 0 && v < 12 ? v : null);
 
 function genRoomId() {
@@ -74,7 +70,7 @@ class Room {
 
   publicPlayers() {
     const out = {};
-    for (const [role, p] of Object.entries(this.players)) out[role] = { name: p.name, avatar: p.avatar, online: p.online, ship: p.ship, team: p.team, acc: !!p.uid };
+    for (const [role, p] of Object.entries(this.players)) out[role] = { name: p.name, avatar: p.avatar, level: p.level ?? 1, online: p.online, ship: p.ship, team: p.team, acc: !!p.uid };
     return out;
   }
 
@@ -167,15 +163,17 @@ export function handle(conn, m) {
   switch (m.t) {
     /* phòng */
     case "create": {
+      if (!conn.user) return fail(NEED_LOGIN);
       if (room) room.leave(conn);
       const r = new Room(genRoomId());
       rooms.set(r.id, r);
       r.cfg = normCfg(m.cfg);
-      r.players.player1 = { ...identity(conn, m), online: true, ship: cleanShip(m.ship), team: "left", cid: conn.cid };
+      r.players.player1 = { ...identity(conn), online: true, ship: cleanShip(m.ship), team: "left", cid: conn.cid };
       r.seat("player1", conn);
       return reply({ ok: true, room: r.id, role: "player1" });
     }
     case "join": {
+      if (!conn.user) return fail(NEED_LOGIN);
       const code = String(m.room ?? "").toUpperCase();
       const r = rooms.get(code);
       if (!r) return fail("Phòng không tồn tại — kiểm tra lại mã phòng.");
@@ -185,7 +183,7 @@ export function handle(conn, m) {
       const slot = SLOTS.find(s => !r.players[s]);
       if (!slot) return fail(`Phòng đã đầy (${MAX_PLAYERS}/${MAX_PLAYERS}).`);
       if (room) room.leave(conn);
-      r.players[slot] = { ...identity(conn, m), online: true, ship: cleanShip(m.ship), team: smallerTeam(r.players), cid: conn.cid };
+      r.players[slot] = { ...identity(conn), online: true, ship: cleanShip(m.ship), team: smallerTeam(r.players), cid: conn.cid };
       r.status = "ready";
       r.seat(slot, conn);
       return reply({ ok: true, room: r.id, role: slot });
@@ -310,6 +308,7 @@ export function setUser(conn, user) {
   if (user && room.status !== "playing") {
     p.name = user.name;
     if (user.avatar) p.avatar = user.avatar;
+    if (user.level) p.level = user.level;
   }
   room.metaDirty = true;
 }

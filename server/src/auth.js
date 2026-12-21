@@ -87,9 +87,9 @@ const cleanAvatar = v => (typeof v === "string" && v.startsWith("https://") && v
 
 export function publicUser(u) {
   return {
-    id: String(u._id), username: u.username ?? null, name: u.name, avatar: u.avatar || "",
-    google: !!u.googleSub, email: u.email ?? null, hasPassword: !!u.passHash,
-    coins: u.coins ?? 0, stats: { matches: 0, wins: 0, kills: 0, deaths: 0, ...u.stats }, createdAt: u.createdAt,
+    id: String(u._id), username: u.username ?? null, pilot: u.pilot ?? null, name: u.pilot ?? u.name, avatar: u.avatar || "",
+    google: !!u.googleSub, googlePhoto: u.googlePicture || "", email: u.email ?? null, hasPassword: !!u.passHash,
+    level: u.level ?? 1, exp: u.exp ?? 0, gold: u.gold ?? 0, stats: { matches: 0, wins: 0, kills: 0, deaths: 0, ...u.stats }, createdAt: u.createdAt,
   };
 }
 
@@ -98,7 +98,7 @@ function col() {
   if (!c) throw new AuthError(503, "Máy chủ tài khoản đang bận, thử lại sau (vẫn chơi được kiểu khách).");
   return c;
 }
-const newUser = fields => ({ coins: 0, stats: { matches: 0, wins: 0, kills: 0, deaths: 0 }, createdAt: new Date(), lastLoginAt: new Date(), avatar: "", ...fields });
+const newUser = fields => ({ gold: 0, level: 1, exp: 0, stats: { matches: 0, wins: 0, kills: 0, deaths: 0 }, createdAt: new Date(), lastLoginAt: new Date(), avatar: "", ...fields });
 const isDup = e => e?.code === 11000;
 
 function checkCredentials(username, password) {
@@ -108,9 +108,9 @@ function checkCredentials(username, password) {
   return u;
 }
 
-export async function register({ username, password, name }) {
+export async function register({ username, password }) {
   const u = checkCredentials(username, password);
-  const doc = newUser({ username: u, passHash: await hashPassword(password), name: cleanName(name) || u });
+  const doc = newUser({ username: u, passHash: await hashPassword(password), name: u });
   try {
     const { insertedId } = await col().insertOne(doc);
     doc._id = insertedId;
@@ -143,15 +143,16 @@ export async function loginGoogle({ credential }, uid = null) {
   const owner = await c.findOne({ googleSub: g.sub });
   if (uid) {
     if (owner && String(owner._id) !== uid) throw new AuthError(409, "Gmail này đã gắn với một tài khoản khác.");
-    const doc = await c.findOneAndUpdate({ _id: new ObjectId(uid) }, { $set: { googleSub: g.sub, email: g.email ?? null, lastLoginAt: new Date() } }, { returnDocument: "after" });
+    const doc = await c.findOneAndUpdate({ _id: new ObjectId(uid) }, { $set: { googleSub: g.sub, email: g.email ?? null, googlePicture: cleanAvatar(g.picture) || null, lastLoginAt: new Date() } }, { returnDocument: "after" });
     if (!doc) throw new AuthError(401, "Phiên đăng nhập đã hết, đăng nhập lại nhé.");
     return doc;
   }
   if (owner) {
-    await c.updateOne({ _id: owner._id }, { $set: { lastLoginAt: new Date() } });
-    return owner;
+    const pic = cleanAvatar(g.picture) || null;
+    await c.updateOne({ _id: owner._id }, { $set: { lastLoginAt: new Date(), googlePicture: pic } });
+    return { ...owner, googlePicture: pic };
   }
-  const doc = newUser({ googleSub: g.sub, email: g.email ?? null, name: cleanName(g.name) || "Phi công", avatar: cleanAvatar(g.picture) });
+  const doc = newUser({ googleSub: g.sub, email: g.email ?? null, name: cleanName(g.name) || "Phi công", googlePicture: cleanAvatar(g.picture) || null });
   try {
     const { insertedId } = await c.insertOne(doc);
     doc._id = insertedId;
@@ -180,10 +181,63 @@ export async function setPassword(uid, { username, password, current }) {
   }
 }
 
-export async function rename(uid, { name }) {
-  const n = cleanName(name);
-  if (!n) throw new AuthError(400, "Tên không được để trống.");
-  const doc = await col().findOneAndUpdate({ _id: new ObjectId(uid) }, { $set: { name: n } }, { returnDocument: "after" });
+/* ── Tên phi công: đặt một lần, không trùng ai (không phân biệt hoa thường, dấu cách thừa) ── */
+export const PORTRAITS = 12;
+const PILOT_RE = /^[\p{L}\p{M}\p{N}_. ]{3,16}$/u;
+const pilotOf = v => String(v ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
+const pilotKey = v => pilotOf(v).toLocaleLowerCase("vi");
+
+/** → câu báo lỗi, hoặc null nếu tên dùng được về mặt hình thức */
+export function pilotProblem(name) {
+  const n = pilotOf(name);
+  if (n.length < 3 || n.length > 16) return "Tên phi công dài 3–16 ký tự.";
+  if (!PILOT_RE.test(n)) return "Tên chỉ gồm chữ (có dấu được), số, dấu cách, dấu chấm, gạch dưới.";
+  if (!/[\p{L}]/u.test(n)) return "Tên phải có ít nhất một chữ cái.";
+  return null;
+}
+
+/** Tên còn trống không: { ok, err? } */
+export async function checkPilot(name) {
+  const err = pilotProblem(name);
+  if (err) return { ok: false, err };
+  const taken = await col().findOne({ pilotKey: pilotKey(name) }, { projection: { _id: 1 } });
+  return taken ? { ok: false, err: "Tên này đã có người dùng." } : { ok: true };
+}
+
+/** avatar: "px:0".."px:11" (chân dung pixel) hoặc "google" (ảnh Gmail) → giá trị lưu */
+function avatarValue(choice, doc) {
+  const m = /^px:(\d{1,2})$/.exec(String(choice ?? ""));
+  if (m && Number(m[1]) < PORTRAITS) return `px:${Number(m[1])}`;
+  if (choice === "google" && doc.googlePicture) return doc.googlePicture;
+  throw new AuthError(400, "Ảnh đại diện không hợp lệ.");
+}
+
+/** Tạo phi công cho tài khoản mới (chỉ một lần) */
+export async function setPilot(uid, { name, avatar }) {
+  const doc = await getUser(uid);
   if (!doc) throw new AuthError(401, "Phiên đăng nhập đã hết, đăng nhập lại nhé.");
-  return doc;
+  if (doc.pilot) throw new AuthError(409, "Tài khoản này đã có phi công.");
+  const err = pilotProblem(name);
+  if (err) throw new AuthError(400, err);
+  const n = pilotOf(name);
+  let saved;
+  try {
+    saved = await col().findOneAndUpdate(
+      { _id: doc._id, pilot: { $exists: false } }, // bấm hai lần cùng lúc: chỉ lần đầu được
+      { $set: { pilot: n, pilotKey: pilotKey(n), name: n, avatar: avatarValue(avatar, doc) } },
+      { returnDocument: "after" },
+    );
+  } catch (e) {
+    if (isDup(e)) throw new AuthError(409, "Tên này đã có người dùng.");
+    throw e;
+  }
+  if (!saved) throw new AuthError(409, "Tài khoản này đã có phi công.");
+  return saved;
+}
+
+/** Đổi ảnh đại diện (đổi thoải mái) */
+export async function setAvatar(uid, { avatar }) {
+  const doc = await getUser(uid);
+  if (!doc) throw new AuthError(401, "Phiên đăng nhập đã hết, đăng nhập lại nhé.");
+  return col().findOneAndUpdate({ _id: doc._id }, { $set: { avatar: avatarValue(avatar, doc) } }, { returnDocument: "after" });
 }

@@ -209,7 +209,7 @@ export function paintTerrain(g, map) {
         if (pd < 4.5) c = pd > 3.5 ? PLANK[3] : PLANK[ps % 4 < 1 ? 0 : pd < 1 ? 2 : 1];
       } else {
         const e = pd + (noise(x / 3, y / 3) - 0.5) * 2;
-        if (e < 3.3) c = bio.path[e < 2.3 ? 1 : 0];
+        if (e < 3.3) c = (map.theme.path ?? bio.path)[e < 2.3 ? 1 : 0];
       }
       px[i] = c;
     }
@@ -280,6 +280,30 @@ export function paintTerrain(g, map) {
       if (a === 0 || b === 0 || a === 24 || b === 16) return (a + b) % 4 === 0 ? PLANK[0] : null;
       return FIELD[o][b % 4 === 0 ? 1 : b % 4 === 2 && hash(a * 9 + b, 8) > 0.4 ? 2 : 0];
     }),
+    // sân lát đá dưới chân công trình ở sảnh; opt = bán kính (điểm ảnh)
+    plaza: (x, y, r = 20) => {
+      const w = Math.round(r * 2.3), h = Math.round(r * 1.5);
+      flat(x, y, w, h, (a, b) => {
+        const u = (a - w / 2) / (w / 2), v = (b - h / 2) / (h / 2), d = u * u + v * v + (noise(a / 3 + x, b / 3) - 0.5) * 0.12;
+        if (d > 1) return null;
+        if (d > 0.86) return SLAB[3];
+        return SLAB[a % 7 === 0 || b % 5 === 0 ? 2 : hash(Math.floor(a / 7) * 13 + Math.floor(b / 5) * 7 + x, 10) > 0.5 ? 0 : 1];
+      });
+    },
+    // sân đá có chữ H (bãi đáp ở sảnh)
+    helipad: (x, y, r = 30) => {
+      BUILD.plaza(x, y, r);
+      const H_MARK = rgb("#ffffff");
+      const H = ["#..#", "#..#", "####", "#..#", "#..#"];
+      const k = Math.max(2, Math.round(r / 9));
+      H.forEach((row, j) => [...row].forEach((ch, i) => {
+        if (ch !== "#") return;
+        for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) {
+          const X = Math.round(x - 2 * k + i * k + dx), Y = Math.round(y - 2.5 * k + j * k + dy);
+          if (X >= 0 && Y >= 0 && X < LW && Y < LH) px[Y * LW + X] = H_MARK;
+        }
+      }));
+    },
     temple: (x, y) => {
       flat(x, y, 35, 25, (a, b) => {
         if (hash(a * 31 + b * 7, 9) > 0.95 || (a < 3 && b < 5) || (a > 29 && b > 20)) return null;
@@ -297,7 +321,8 @@ export function paintTerrain(g, map) {
   const ROOM = { temple: 25, field: 19, barrel: 7 }; // khoảng trống chừa quanh công trình
   const taken = map.itemSpots.map(([x, y]) => [x / 2, y / 2, 13]);
   for (const [kind, wx, wy, opt] of map.decor) {
-    taken.push([wx / 2, wy / 2, ROOM[kind] ?? 15]);
+    const round = kind === "plaza" || kind === "helipad";
+    taken.push([wx / 2, wy / 2, round ? (opt ?? 20) + 4 : ROOM[kind] ?? 15]);
     if (BUILD[kind]) BUILD[kind](wx / 2, wy / 2, opt);
     else shape(kind, wx / 2, wy / 2);
   }

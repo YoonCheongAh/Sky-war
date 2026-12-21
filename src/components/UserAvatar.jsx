@@ -1,4 +1,5 @@
 import PixelFace from "./PixelFace";
+import PilotPortrait, { portraitId } from "./PilotPortrait";
 
 const DEFAULT_AVATAR = "/none.png"; // AuthContext: người chưa có ảnh riêng
 
@@ -9,6 +10,12 @@ const DEFAULT_AVATAR = "/none.png"; // AuthContext: người chưa có ảnh ri�
  * avatar look.
  */
 export default function UserAvatar({ name = "", avatar = "", className = "", style = {}, imgStyle = {}, fallback = "" }) {
+  const px = portraitId(avatar);
+  if (px !== null) {
+    return (
+      <span className={className} style={{ ...style, overflow: "hidden", padding: 0 }}><PilotPortrait id={px} label={name} /></span>
+    );
+  }
   if (avatar === DEFAULT_AVATAR) {
     return (
       <span className={className} style={{ ...style, overflow: "hidden", padding: 0 }}><PixelFace name={name} /></span>

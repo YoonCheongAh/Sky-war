@@ -1,10 +1,9 @@
 /* ─────────────────────────────────────────────
    Tài khoản người chơi (máy chủ Sky War, không còn Firebase).
 
-   - Khách: tên tự đặt, lưu trong máy (localStorage). Chơi được ngay, không lưu thành tích.
-   - Đăng nhập (tên đăng nhập + mật khẩu, hoặc Gmail): máy chủ cấp "vé" lưu trong máy,
-     thành tích và lịch sử trận lưu trên máy chủ.
-   - Máy chủ chưa bật tài khoản (không có cơ sở dữ liệu) hoặc đang lỗi: vẫn chơi kiểu khách.
+   - Phải đăng nhập (tên đăng nhập + mật khẩu, hoặc Gmail) mới chơi được. Máy chủ cấp "vé" lưu trong máy.
+   - Tài khoản mới phải tạo phi công: tên riêng không trùng ai (đặt một lần) và ảnh đại diện.
+   - Thành tích, cấp, vàng, lịch sử trận lưu trên máy chủ.
 ───────────────────────────────────────────── */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { httpBase, setToken as setNetToken } from "../SkyWar/skyWarNet";
@@ -12,7 +11,6 @@ import { httpBase, setToken as setNetToken } from "../SkyWar/skyWarNet";
 const AuthContext = createContext(null);
 
 const TOKEN_KEY = "skywar_token";
-const NAME_KEY = "skywar_name";
 const DEFAULT_AVATAR = "/none.png";
 
 const store = {
@@ -41,42 +39,57 @@ export async function apiCall(method, path, body, token) {
 export function AuthProvider({ children }) {
   const [token, setTokenState] = useState(() => store.get(TOKEN_KEY));
   const [user, setUser] = useState(null);
-  const [guestName, setGuestName] = useState(() => store.get(NAME_KEY));
-  const [config, setConfig] = useState({ accounts: false, google: null, loaded: false });
+  const [config, setConfig] = useState({ accounts: false, google: null, loaded: false, error: false });
   const [initializing, setInitializing] = useState(() => !!store.get(TOKEN_KEY));
+  const [meError, setMeError] = useState(false);
+  const [tries, setTries] = useState(0); // tăng lên để thử lại khi máy chủ chưa trả lời
 
   const saveToken = useCallback(t => {
     store.set(TOKEN_KEY, t);
     setTokenState(t || "");
   }, []);
 
-  // Báo máy chủ game (WebSocket) đang chơi bằng tài khoản nào
-  useEffect(() => { setNetToken(user ? token : null); }, [token, user]);
+  // Báo máy chủ game (WebSocket) đang chơi bằng tài khoản nào. Chỉ khi đã có phi công;
+  // tạo phi công hoặc đổi ảnh xong thì gửi lại để máy chủ cập nhật tên, ảnh
+  const pilot = user?.pilot ?? null, pic = user?.avatar ?? "";
+  useEffect(() => { setNetToken(pilot ? token : null, true); }, [token, pilot, pic]);
 
   // Máy chủ có bật tài khoản / Google không
   useEffect(() => {
     let alive = true;
     apiCall("GET", "/config")
-      .then(c => { if (alive) setConfig({ accounts: !!c.accounts, google: c.google || null, loaded: true }); })
-      .catch(() => { if (alive) setConfig({ accounts: false, google: null, loaded: true }); });
+      .then(c => { if (alive) setConfig({ accounts: !!c.accounts, google: c.google || null, loaded: true, error: false }); })
+      .catch(() => { if (alive) setConfig({ accounts: false, google: null, loaded: true, error: true }); });
     return () => { alive = false; };
-  }, []);
+  }, [tries]);
 
   // Có vé thì lấy thông tin tài khoản; vé hết hạn thì xoá
   useEffect(() => {
     if (!token) return;
     let alive = true;
     apiCall("GET", "/me", null, token)
-      .then(d => { if (alive) setUser(d.user); })
-      .catch(e => { if (alive && e.status === 401) { saveToken(""); setUser(null); } })
+      .then(d => { if (alive) { setUser(d.user); setMeError(false); } })
+      .catch(e => {
+        if (!alive) return;
+        if (e.status === 401) { saveToken(""); setUser(null); setMeError(false); }
+        else setMeError(true); // mạng / máy chủ lỗi: giữ vé, cho thử lại
+      })
       .finally(() => { if (alive) setInitializing(false); });
     return () => { alive = false; };
-  }, [token, saveToken]);
+  }, [token, saveToken, tries]);
+
+  /** Thử lại khi máy chủ chưa trả lời (vd. đang khởi động) */
+  const retry = useCallback(() => {
+    setConfig(c => ({ ...c, loaded: false, error: false }));
+    setMeError(false);
+    if (store.get(TOKEN_KEY)) setInitializing(true);
+    setTries(n => n + 1);
+  }, []);
 
   const signedIn = useCallback(d => { saveToken(d.token); setUser(d.user); return d.user; }, [saveToken]);
 
-  const register = useCallback(async ({ username, password, name }) =>
-    signedIn(await apiCall("POST", "/auth/register", { username, password, name: name || guestName })), [signedIn, guestName]);
+  const register = useCallback(async ({ username, password }) =>
+    signedIn(await apiCall("POST", "/auth/register", { username, password })), [signedIn]);
 
   const login = useCallback(async ({ username, password }) =>
     signedIn(await apiCall("POST", "/auth/login", { username, password })), [signedIn]);
@@ -89,11 +102,11 @@ export function AuthProvider({ children }) {
     signedIn(await apiCall("POST", "/auth/password", { username, password, current }, token)), [signedIn, token]);
 
   const logout = useCallback(() => {
-    if (user?.name) { store.set(NAME_KEY, user.name); setGuestName(user.name); }
     saveToken("");
     setUser(null);
+    setMeError(false);
     window.google?.accounts?.id?.disableAutoSelect?.();
-  }, [user, saveToken]);
+  }, [saveToken]);
 
   /** Lấy lại thông tin (vd. sau khi hết trận để thấy thành tích mới) */
   const refresh = useCallback(async () => {
@@ -103,19 +116,18 @@ export function AuthProvider({ children }) {
 
   const listMatches = useCallback(async () => (await apiCall("GET", "/me/matches", null, token)).matches, [token]);
 
-  /** Đổi tên hiển thị: tài khoản → lưu trên máy chủ; khách → lưu trong máy */
-  const updateDisplayName = useCallback(async name => {
-    const clean = String(name ?? "").replace(/\s+/g, " ").trim();
-    if (user) {
-      if (!clean || clean === user.name) return user;
-      const d = await apiCall("PATCH", "/me", { name: clean }, token);
-      setUser(d.user);
-      return d.user;
-    }
-    store.set(NAME_KEY, clean);
-    setGuestName(clean);
-    return null;
-  }, [user, token]);
+  /** Tạo phi công (một lần): tên không trùng ai + ảnh ("px:0".."px:11" hoặc "google") */
+  const createPilot = useCallback(async ({ name, avatar }) => {
+    const d = await apiCall("POST", "/me/pilot", { name, avatar }, token);
+    setUser(d.user);
+    return d.user;
+  }, [token]);
+
+  const changeAvatar = useCallback(async avatar => {
+    const d = await apiCall("PATCH", "/me", { avatar }, token);
+    setUser(d.user);
+    return d.user;
+  }, [token]);
 
   const value = useMemo(() => ({
     user,
@@ -125,10 +137,13 @@ export function AuthProvider({ children }) {
     accountsOn: config.accounts,
     googleClientId: config.google,
     configLoaded: config.loaded,
-    displayName: user?.name || guestName,
+    serverError: config.error || meError,
+    ready: config.loaded && !initializing,
+    needsPilot: !!user && !user.pilot,
+    displayName: user?.name ?? "",
     avatar: user?.avatar || DEFAULT_AVATAR,
-    register, login, loginGoogle, setPassword, logout, refresh, listMatches, updateDisplayName,
-  }), [user, initializing, config, guestName, register, login, loginGoogle, setPassword, logout, refresh, listMatches, updateDisplayName]);
+    register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar, retry,
+  }), [user, initializing, config, meError, retry, register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -137,3 +152,7 @@ export function AuthProvider({ children }) {
 export function useAuth() {
   return useContext(AuthContext);
 }
+
+/** Tên phi công còn trống không → { ok, err? } */
+// eslint-disable-next-line react-refresh/only-export-components
+export const checkPilotName = name => apiCall("GET", `/pilot/check?name=${encodeURIComponent(name)}`);

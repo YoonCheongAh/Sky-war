@@ -41,12 +41,18 @@ async function authConn(conn, token) {
   if (uid) {
     try {
       const doc = await getUser(uid);
-      if (doc) user = { id: uid, name: doc.name, avatar: doc.avatar || "" };
+      // chưa đặt tên phi công thì chưa được vào phòng
+      if (doc?.pilot) user = { id: uid, name: doc.pilot, avatar: doc.avatar || "", level: doc.level ?? 1 };
     } catch { /* cơ sở dữ liệu lỗi: chơi như khách */ }
   }
   if (seq !== conn.authSeq) return; // đã có lần đăng nhập mới hơn
   setUser(conn, user);
   conn.send({ t: "authed", user: user && { id: user.id, name: user.name } });
+}
+
+function startAuth(conn, token) {
+  const p = authConn(conn, token).catch(() => {}).finally(() => { if (conn.authing === p) conn.authing = null; });
+  conn.authing = p;
 }
 
 const wss = new WebSocketServer({
@@ -58,7 +64,7 @@ const wss = new WebSocketServer({
 
 wss.on("connection", ws => {
   const conn = {
-    ws, cid: null, room: null, role: null, user: null, authSeq: 0, rtt: 80, count: 0, windowAt: Date.now(),
+    ws, cid: null, room: null, role: null, user: null, authSeq: 0, authing: null, rtt: 80, count: 0, windowAt: Date.now(),
     sendRaw(text) { if (ws.readyState === 1) ws.send(text); },
     send(msg) { this.sendRaw(JSON.stringify(msg)); },
   };
@@ -81,12 +87,14 @@ wss.on("connection", ws => {
       const seat = roomOfCid(m.cid);
       conn.send({ t: "hi", now: Date.now(), room: seat?.room.id ?? null, role: seat?.role ?? null });
       if (seat) seat.room.seat(seat.role, conn);
-      if (m.token) authConn(conn, m.token);
+      if (m.token) startAuth(conn, m.token);
       return;
     }
     if (!conn.cid) return;
-    if (m.t === "auth") { authConn(conn, typeof m.token === "string" ? m.token : null); return; }
-    try { handle(conn, m); } catch (e) { console.error("handle", m.t, e); }
+    if (m.t === "auth") { startAuth(conn, typeof m.token === "string" ? m.token : null); return; }
+    const run = () => { try { handle(conn, m); } catch (e) { console.error("handle", m.t, e); } };
+    // đang đọc vé (vd. vừa tạo phi công) → chờ xong mới xử lý, giữ đúng thứ tự tin
+    if (conn.authing) conn.authing.then(run); else run();
   });
   ws.on("close", () => closed(conn));
   ws.on("error", () => {});

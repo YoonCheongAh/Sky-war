@@ -3,18 +3,20 @@
 
      GET   /health          máy chủ + cơ sở dữ liệu còn sống (cron ping hằng ngày gọi vào đây)
      GET   /config          trang web hỏi: có bật tài khoản / Google không, client id Google là gì
-     POST  /auth/register   { username, password, name }       → { token, user }
+     POST  /auth/register   { username, password }             → { token, user }
      POST  /auth/login      { username, password }             → { token, user }
      POST  /auth/google     { credential } (+ vé nếu muốn gắn Gmail vào tài khoản đang đăng nhập)
      POST  /auth/password   { username?, password, current? }  đặt / đổi mật khẩu (cần vé)
      GET   /me              thông tin tài khoản (cần vé)
-     PATCH /me              { name }                           đổi tên hiển thị (cần vé)
+     POST  /me/pilot        { name, avatar }                   tạo phi công: tên riêng, đặt một lần (cần vé)
+     GET   /pilot/check?name=…                                 tên phi công còn trống không
+     PATCH /me              { avatar }                         đổi ảnh đại diện: "px:0".."px:11" hoặc "google" (cần vé)
      GET   /me/matches      20 trận gần nhất (cần vé)
 
    Vé gửi bằng header  Authorization: Bearer <token>
 ───────────────────────────────────────────── */
 import { dbReady, pingDb, matches } from "./db.js";
-import { AuthError, register, login, loginGoogle, setPassword, rename, getUser, readToken, signToken, publicUser } from "./auth.js";
+import { AuthError, register, login, loginGoogle, setPassword, setPilot, checkPilot, setAvatar, getUser, readToken, signToken, publicUser } from "./auth.js";
 import { ObjectId } from "mongodb";
 
 const BODY_MAX = 8 * 1024;
@@ -117,7 +119,15 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
       }
       if (path === "/me" && method === "PATCH") {
         const uid = await needUid(req);
-        return send(res, 200, { user: publicUser(await rename(uid, await readBody(req))) }), true;
+        return send(res, 200, { user: publicUser(await setAvatar(uid, await readBody(req))) }), true;
+      }
+      if (path === "/me/pilot" && method === "POST") {
+        const uid = await needUid(req);
+        if (limited(ipOf(req))) throw new AuthError(429, "Thử nhiều quá, đợi một phút rồi thử lại nhé.");
+        return send(res, 200, { user: publicUser(await setPilot(uid, await readBody(req))) }), true;
+      }
+      if (path === "/pilot/check" && method === "GET") {
+        return send(res, 200, await checkPilot(url.searchParams.get("name") ?? "")), true;
       }
       if (path === "/me/matches" && method === "GET") {
         const uid = await needUid(req);

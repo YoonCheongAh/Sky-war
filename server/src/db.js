@@ -1,7 +1,8 @@
 /* ─────────────────────────────────────────────
    Sky War: cơ sở dữ liệu MongoDB (Atlas gói miễn phí).
 
-   users   — { username?, passHash?, googleSub?, email?, name, avatar, coins, stats, createdAt, lastLoginAt }
+   users   — { username?, passHash?, googleSub?, email?, googlePicture?, pilot?, pilotKey?, name, avatar, gold, level, exp, stats, createdAt, lastLoginAt }
+             pilot: tên phi công hiện trong game, đặt một lần, không trùng (pilotKey = chữ thường để so)
              username: chữ thường, duy nhất (tài khoản đăng nhập bằng mật khẩu)
              googleSub: mã tài khoản Google, duy nhất (đăng nhập bằng Gmail)
              Một tài khoản có thể có cả hai: đăng nhập cách nào cũng vào cùng một chỗ.
@@ -24,6 +25,7 @@ export const matches = () => db?.collection("matches") ?? null;
 async function ensureIndexes() {
   const u = db.collection("users");
   await u.createIndex({ username: 1 }, { unique: true, partialFilterExpression: { username: { $type: "string" } } });
+  await u.createIndex({ pilotKey: 1 }, { unique: true, partialFilterExpression: { pilotKey: { $type: "string" } } });
   await u.createIndex({ googleSub: 1 }, { unique: true, partialFilterExpression: { googleSub: { $type: "string" } } });
   const m = db.collection("matches");
   await m.createIndex({ at: -1 });
