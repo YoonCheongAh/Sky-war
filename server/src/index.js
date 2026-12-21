@@ -11,6 +11,7 @@
      JWT_SECRET       — khoá ký vé đăng nhập (chuỗi ngẫu nhiên dài)
      GOOGLE_CLIENT_ID — client id OAuth của Google để đăng nhập bằng Gmail
 ───────────────────────────────────────────── */
+import "./env.js"; // phải đứng đầu
 import http from "node:http";
 import { WebSocketServer } from "ws";
 import { handle, closed, tickAll, roomOfCid, roomCount, setUser } from "./rooms.js";
