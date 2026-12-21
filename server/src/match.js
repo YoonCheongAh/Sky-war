@@ -61,8 +61,10 @@ export function freshSky(players, round, wins, cfg, prevMap, now, mid = newMatch
 }
 
 /** Bắt đầu trận mới từ phòng chờ */
+const ENTER_MS = 1500; // ván đầu: thêm thời gian chuyển từ phòng chờ sang màn trận, để vẫn thấy đủ 3, 2, 1
 export function startMatch(room, now) {
   room.sky = freshSky(room.players, 1, undefined, room.cfg, null, now);
+  room.sky.startAt += ENTER_MS;
   room.stats = {};
   room.round = null;
 }

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { SignIn } from "../AccountPanel";
 import MusicButton from "../MusicButton";
 import HubIsland from "./HubIsland";
+import { Edges } from "./Stage";
 
 export default function LoginScreen() {
   const [mode, setMode] = useState("login");
@@ -17,10 +18,12 @@ export default function LoginScreen() {
         <h2 id="sw-login-h">{mode === "register" ? "Tạo tài khoản" : "Vào game"}</h2>
         <SignIn mode={mode} onMode={setMode} />
       </section>
+      <Edges>
       <p className="sw-login-foot">
         Không chiến pixel 2–4 người · <a href="/privacy.html" target="_blank" rel="noreferrer">Quyền riêng tư</a> · <a href="/terms.html" target="_blank" rel="noreferrer">Điều khoản</a>
       </p>
       <MusicButton className="sw-corner-btn" />
+      </Edges>
     </div>
   );
 }

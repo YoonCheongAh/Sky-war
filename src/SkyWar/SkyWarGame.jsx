@@ -82,7 +82,7 @@ const clockOf = practice => (practice ? Date.now : serverNow);
 
 function practiceSky(round, cfg, prevMap) {
   return {
-    round, cfg, map: resolveMap(cfg.map, prevMap), phase: "fight", startAt: Date.now() + 1000, seed: Math.floor(Math.random() * 1e9),
+    round, cfg, map: resolveMap(cfg.map, prevMap), phase: "fight", startAt: Date.now() + (round === 1 ? 3000 : 1000), // đổi: vào tập đếm 3, 2, 1; hồi sinh 1 giây seed: Math.floor(Math.random() * 1e9),
     alive: { player1: true }, spawns: randomSpawns(["player1"]), wins: {}, free: true, // free: bo chỉ chạy khi bấm "Thử bo"
   };
 }
@@ -179,7 +179,6 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
     lockRef.current.byCode = true;
     document.exitPointerLock();
   };
-  const openMenu = () => { freeMouse(); setLeaveAsk(false); setMenu("main"); };
 
   /* ── Bàn phím (di chuyển) + chuột (ngắm, bắn) ── */
   useEffect(() => {
@@ -1007,6 +1006,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
   const roles = SLOTS.filter(r => sky?.alive?.[r] !== undefined || (sky?.wins?.[r] !== undefined && players?.[r]));
   const now = hud.now || clockOf(practice)();
   const countdown = sky?.phase === "fight" && now < sky.startAt ? Math.ceil((sky.startAt - now) / 1000) : 0;
+  const countShown = countdown > 3 ? 0 : countdown; // đổi: còn hơn 3 giây (đang chuyển màn) thì chưa hiện số
   // chơi lại: chạy hiệu ứng trước, xong mới đếm ngược
   const restarted = !practice && !!sky?.was && countdown > 0;
   const restarting = restarted && now < sky.startAt - COUNTDOWN_MS;
@@ -1119,19 +1119,6 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
   const hpFrac = myDead ? 0 : Math.min(1, myHp / myCfg.hp);
   const hpLevel = hpFrac < LOW_HP ? " low" : hpFrac < 0.5 ? " mid" : "";
 
-  /* mới: dải phím cơ bản cho người mới — ván đầu (lúc đếm ngược + 7 giây đầu), phòng tập thì tới khi hạ mục tiêu đầu tiên */
-  const ctrlStrip = (
-    <div className="sw-ctrls" aria-hidden="true">
-      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>Bay</span>
-      <span><kbd>Rê chuột</kbd>Ngắm</span>
-      <span><kbd>Chuột trái</kbd>Bắn</span>
-      <span><kbd>Chuột phải</kbd>/<kbd>E</kbd>Tên lửa</span>
-      <span><kbd>Esc</kbd>Menu</span>
-    </div>
-  );
-  const firstRound = practice || roundNo === 1;
-  const showCtrls = !menu && sky?.phase === "fight" && !countdown && !meDead
-    && (practice ? hud.kills === 0 : roundNo === 1 && now - sky.startAt < 7000);
   const won = sky?.matchWinner ? sky.matchWinner === mySide : sky?.roundWinner === mySide;
 
   const muteToggle = (
@@ -1150,25 +1137,21 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       <header className={`sw-strip${hud.underStrip ? " under" : ""}`}>
         <div className="sw-strip-side">{strip(homeSide, ordered.slice(0, half))}</div>
         <div className="sw-strip-mid">
-          {practice ? (
-            <>
-              <b className="sw-strip-round">PHÒNG TẬP</b>
-              <span className="sw-strip-sub" role="status">Đã hạ <strong>{hud.kills}</strong> mục tiêu</span>
-            </>
-          ) : (
-            <>
-              <b className="sw-strip-round">VÁN {roundNo}</b>
-              <span className="sw-strip-sub">Thắng {winsNeed} ván là vô địch</span>
-            </>
-          )}
+          {/* đổi: gọn một dòng — ván (hoặc số mục tiêu đã hạ) + đồng hồ bo */}
+          {practice
+            ? <b className="sw-strip-round" role="status">Tập · hạ {hud.kills}</b>
+            : <b className="sw-strip-round" title={`Thắng ${winsNeed} ván là vô địch`}>Ván {roundNo}</b>}
           {sky?.phase === "fight" && !countdown && zone && (
-            <div className={`sw-zone ${zone.phase}`} role="timer" aria-label={zone.phase === "closed" ? "Bo đã đóng" : `${zone.phase === "shrink" ? "Bo đóng hết sau" : "Bo thu sau"} ${mmss(zone.left)}`}>
-              <span>{zone.phase === "closed" ? "Bo đã đóng" : zone.phase === "shrink" ? "Bo đang thu" : "Bo thu sau"}</span>
-              {zone.phase !== "closed" && <b>{mmss(zone.left)}</b>}
-            </div>
+            <span className={`sw-zone ${zone.phase}`} role="timer" aria-label={zone.phase === "closed" ? "Bo đã đóng" : `${zone.phase === "shrink" ? "Bo đóng hết sau" : "Bo thu sau"} ${mmss(zone.left)}`}>
+              {zone.phase === "closed" ? "Bo đóng" : <>{zone.phase === "shrink" ? "Bo thu" : "Bo"} <b>{mmss(zone.left)}</b></>}
+            </span>
           )}
         </div>
-        <div className="sw-strip-side right">{strip(teams ? TEAM_IDS.find(id => id !== homeSide) : null, ordered.slice(half))}</div>
+        <div className="sw-strip-side right">
+          {strip(teams ? TEAM_IDS.find(id => id !== homeSide) : null, ordered.slice(half))}
+          {/* đổi: không có nút menu trên màn hình, bấm Esc để mở */}
+          {practice && <span className="sw-dock-hint"><kbd>4</kbd>–<kbd>0</kbd> thả đồ · <kbd>Esc</kbd> menu</span>}
+        </div>
       </header>
 
       <div className={`sw-feed${hud.underFeed ? " under" : ""}`} aria-live="polite">
@@ -1203,15 +1186,6 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         </div>
       )}
 
-      {/* ── mới: nút menu luôn ở góc dưới phải (Esc cũng mở) ── */}
-      <div className="sw-dock">
-        {practice && <span className="sw-dock-hint"><kbd>4</kbd>–<kbd>0</kbd> thả vật phẩm</span>}
-        <button className="sw-btn sw-btn-sm sw-menu-btn" onClick={openMenu} aria-haspopup="dialog">
-          Menu <kbd>Esc</kbd>
-        </button>
-      </div>
-
-      {showCtrls && ctrlStrip}
 
       {sky?.phase === "fight" && !menu && (hud.unfocused || (canLock && lockOn && !locked)) && (
         <div className="sw-banner sw-lockhint" role="status">{hud.unfocused ? "Bấm vào màn hình để điều khiển" : "Bấm vào màn hình để khoá chuột"}</div>
@@ -1227,8 +1201,8 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
               Bạn ở {teamInfo(cfg, mySide).name}{matesOf(myRole).length > 1 ? `, cùng ${matesOf(myRole).filter(r => r !== myRole).map(nameOf).join(", ")}` : ""}
             </div>
           )}
-          <div className="sw-count" key={countdown}>{countdown}</div>
-          {firstRound && ctrlStrip}
+          {countShown > 0 ? <div className="sw-count" key={countShown}>{countShown}</div> : <div className="sw-count-ready">Chuẩn bị…</div>}
+          <div className="sw-count-hint">Esc: menu · cách chơi</div>
         </div>
       )}
 

@@ -128,8 +128,31 @@ const WINGS = [
   ".......yyyy........yyyy.......",
 ];
 
-export default function LoadingScreen({ progress, status, slow, error, onRetry }) {
+export default function LoadingScreen({ progress, status, slow, error, onRetry, onFull }) {
   const canvas = useRef(null);
+  const barRef = useRef(null), pctRef = useRef(null);
+  const goal = useRef({ progress, onFull });
+  useEffect(() => { goal.current = { progress, onFull }; }, [progress, onFull]);
+
+  /* mới: thanh tải chạy mượt — đuổi theo tiến độ thật, lúc chờ thì nhích chậm,
+     đầy 100% mới báo onFull (không nhảy cóc 25% → 75% → biến mất) */
+  useEffect(() => {
+    let raf = 0, last = performance.now(), shown = 0, told = false;
+    const tick = now => {
+      raf = requestAnimationFrame(tick);
+      const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // khung rAF đầu có thể sớm hơn lúc gắn
+      last = now;
+      const target = goal.current.progress;
+      if (shown < target) shown = Math.min(target, shown + Math.max((target - shown) * dt * 5, dt * 0.25));
+      else if (target < 1) shown = Math.min(Math.min(0.97, target + 0.12), shown + dt * 0.04);
+      const pct = Math.floor(shown * 100);
+      if (barRef.current) barRef.current.style.width = `${pct}%`;
+      if (pctRef.current) pctRef.current.textContent = `${pct}%`;
+      if (shown >= 1 && !told) { told = true; setTimeout(() => goal.current.onFull?.(), 180); }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
   const [tip, setTip] = useState(() => Math.floor(Math.random() * TIPS.length));
 
   useEffect(() => {
@@ -180,8 +203,8 @@ export default function LoadingScreen({ progress, status, slow, error, onRetry }
         ) : (
           <>
             <div className="sw-load-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Đang tải">
-              <i style={{ width: `${pct}%` }} />
-              <span>{pct}%</span>
+              <i ref={barRef} style={{ width: 0 }} />
+              <span ref={pctRef}>0%</span>
             </div>
             <p className="sw-load-status" role="status">{slow ? "Máy chủ đang khởi động, chờ chút nhé (lần đầu có thể mất 30–60 giây)…" : status}</p>
           </>

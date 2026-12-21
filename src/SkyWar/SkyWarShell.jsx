@@ -12,6 +12,8 @@ import { THEME_STYLES } from "./skyWarTheme";
 import { ACCOUNT_STYLES } from "./accountStyles";
 import { HUB_STYLES } from "./hub/hubStyles";
 import { prepareHub } from "./hub/hubArt";
+import { MAP_IDS, getMap } from "./skyWarMaps";
+import { mapLayer } from "./skyWarEngine";
 import { SEA } from "./hub/hubMap";
 import Stage from "./hub/Stage";
 import LoadingScreen from "./hub/LoadingScreen";
@@ -21,12 +23,14 @@ import HubScreen from "./hub/HubScreen";
 import SkyWarApp from "./SkyWarApp";
 
 const STYLES = THEME_STYLES + GAME_STYLES + ACCOUNT_STYLES + HUB_STYLES;
+// vùng phải luôn thấy trọn khi phóng lấp cửa sổ: các toà nhà ở sảnh / logo + thanh tải
+const HUB_SAFE = { w: 1160, h: 640 }, LOAD_SAFE = { w: 1000, h: 600 };
 const MIN_LOADING = 1200; // ms: không để màn tải chớp qua
 const SLOW_AFTER = 4000;  // ms: quá lâu thì báo máy chủ đang khởi động (Render ngủ)
 
 /** Nạp hình, phông chữ, dựng đảo. Trả tiến độ 0..1 và lỗi nếu có */
 function useAssets() {
-  const [state, setState] = useState({ done: 0, total: 3, error: "", label: "Đang tải phông chữ…" });
+  const [state, setState] = useState({ done: 0, total: 4, error: "", label: "Đang tải phông chữ…" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -40,6 +44,10 @@ function useAssets() {
       step("Đang tải phông chữ…", () => Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 3000))])),
       step("Đang tải máy bay…", loadSprites),
       step("Đang dựng đảo…", () => new Promise(r => setTimeout(() => { prepareHub(); r(); }, 30))),
+      // mới: dựng sẵn nền các bản đồ trận (mỗi bản đồ một nhịp để hoạt cảnh không khựng) → vào trận không giật
+      step("Đang dựng bản đồ…", async () => {
+        for (const id of MAP_IDS) await new Promise(r => setTimeout(() => { mapLayer(getMap(id)); r(); }, 16));
+      }),
     ];
     (async () => {
       try { for (const s of steps) await s(); }
@@ -47,7 +55,7 @@ function useAssets() {
     })();
     return () => { alive = false; };
   }, [attempt]);
-  const retry = () => { setState({ done: 0, total: 3, error: "", label: "" }); setAttempt(n => n + 1); };
+  const retry = () => { setState({ done: 0, total: 4, error: "", label: "" }); setAttempt(n => n + 1); };
   return { ...state, retry };
 }
 
@@ -56,6 +64,7 @@ export default function SkyWarShell() {
   const assets = useAssets();
   const [minDone, setMinDone] = useState(false);
   const [slow, setSlow] = useState(false);
+  const [barFull, setBarFull] = useState(false); // thanh tải đã chạy tới 100%
   const [place, setPlace] = useState({ screen: "hub" }); // { screen: "hub" | "custom" | "practice", joinCode? }
   useGameStyles("skywar-styles", STYLES);
 
@@ -66,7 +75,8 @@ export default function SkyWarShell() {
   }, []);
 
   const assetsReady = assets.done >= assets.total;
-  const loading = !assetsReady || !auth.ready || !minDone || auth.serverError;
+  const ready = assetsReady && auth.ready && minDone && !auth.serverError;
+  const loading = !ready || !barFull;
 
   /* Nhạc chủ đề ở màn đăng nhập / sảnh; vào phòng thì SkyWarApp tự lo */
   const atHub = !loading && place.screen === "hub";
@@ -78,13 +88,15 @@ export default function SkyWarShell() {
   useEffect(() => { if (atHub && user) refresh(); }, [atHub]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) {
-    const progress = (assets.done + (auth.ready && !auth.serverError ? 1 : 0)) / (assets.total + 1);
+    const raw = (assets.done + (auth.ready && !auth.serverError ? 1 : 0)) / (assets.total + 1);
+    const progress = ready ? 1 : Math.min(raw, 0.95);
     const error = assets.error || (auth.serverError ? "Chưa kết nối được máy chủ game. Kiểm tra mạng hoặc thử lại sau ít phút." : "");
     return (
-      <Stage label="Đang tải Sky War">
+      <Stage label="Đang tải Sky War" bg="#2b2050" safe={LOAD_SAFE}>
         <LoadingScreen progress={progress} slow={slow && !error && assetsReady && !auth.ready} error={error}
           status={assetsReady ? "Đang kết nối máy chủ…" : assets.label}
-          onRetry={() => { if (assets.error) assets.retry(); if (auth.serverError) auth.retry(); }} />
+          onRetry={() => { if (assets.error) assets.retry(); if (auth.serverError) auth.retry(); }}
+          onFull={() => setBarFull(true)} />
       </Stage>
     );
   }
@@ -97,9 +109,9 @@ export default function SkyWarShell() {
         </Stage>
       );
     }
-    return <Stage bg={SEA} label="Đăng nhập Sky War"><LoginScreen /></Stage>;
+    return <Stage bg="#43758c" label="Đăng nhập Sky War" safe={HUB_SAFE}><LoginScreen /></Stage>;
   }
-  if (auth.needsPilot) return <Stage bg={SEA} label="Tạo phi công"><PilotSetup /></Stage>;
+  if (auth.needsPilot) return <Stage bg={SEA} label="Tạo phi công" safe={HUB_SAFE}><PilotSetup /></Stage>;
 
   if (place.screen === "custom" || place.screen === "practice") {
     return (
@@ -107,5 +119,5 @@ export default function SkyWarShell() {
         onExit={() => setPlace({ screen: "hub" })} />
     );
   }
-  return <Stage bg={SEA} label="Sảnh Sky War"><HubScreen onGo={setPlace} /></Stage>;
+  return <Stage bg={SEA} label="Sảnh Sky War" safe={HUB_SAFE}><HubScreen onGo={setPlace} /></Stage>;
 }

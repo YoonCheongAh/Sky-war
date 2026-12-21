@@ -8,6 +8,9 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
 .sw-shell :focus-visible{outline:4px solid #fff;outline-offset:2px;}
 .sw-st{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;overflow:hidden;}
 .sw-st canvas{image-rendering:pixelated;}
+/* mới: lớp mép phủ cả cửa sổ, cùng tỉ lệ với khung; chỉ phần tử con mới nhận chuột */
+.sw-edges{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;}
+.sw-edges .sw-modal-bg,.sw-edges .sw-login-foot,.sw-edges .sw-corner-btn{pointer-events:auto;}
 
 /* Tấm thép có đinh tán 4 góc */
 .sw-shell .sw-card-box,.sw-panel{position:relative;border:4px solid var(--ink);border-radius:0;
@@ -48,6 +51,10 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
 
 /* Màn tải */
 .sw-load,.sw-login,.sw-hubscreen,.sw-hub,.sw-room{position:absolute;inset:0;}
+/* mới: màn sau màn tải hiện dần lên, không chớp */
+.sw-login,.sw-hubscreen,.sw-edges .sw-hud-top,.sw-edges .sw-hud-bot{animation:swFadeIn .35s ease-out both;}
+@keyframes swFadeIn{from{opacity:0;}to{opacity:1;}}
+@media (prefers-reduced-motion:reduce){.sw-login,.sw-hubscreen{animation:none;}}
 .sw-load-bg,.sw-hub-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}
 .sw-load-box{position:absolute;left:240px;right:240px;bottom:56px;display:flex;flex-direction:column;gap:12px;align-items:stretch;}
 .sw-load-bar{position:relative;height:36px;border:4px solid var(--ink);background:var(--well);box-shadow:0 6px 0 rgba(26,30,46,.5);}

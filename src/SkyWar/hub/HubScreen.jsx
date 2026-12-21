@@ -11,6 +11,7 @@ import MusicButton from "../MusicButton";
 import { levelBar } from "../skyWarProgress";
 import { BitIcon } from "../SkyWarArt";
 import HubIsland from "./HubIsland";
+import { Edges } from "./Stage";
 
 const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
 const PRACTICED_KEY = "skywar_practiced";
@@ -82,6 +83,8 @@ export default function HubScreen({ onGo }) {
     <div className="sw-hubscreen">
       <HubIsland onPick={pick} hintId={newbie ? "hangar" : null} />
 
+      {/* đổi: thanh trên/dưới, thông báo và hộp thoại bám mép cửa sổ thay vì mép khung 16:9 */}
+      <Edges>
       <header className="sw-hud-top">
         <div className="sw-me sw-panel">
           <UserAvatar className="sw-me-av" name={user?.name} avatar={user?.avatar || "/none.png"} />
@@ -120,6 +123,7 @@ export default function HubScreen({ onGo }) {
       {toast && <div className="sw-toast" role="status">{toast}</div>}
       {arena && <ArenaMenu onClose={() => setArena(false)} onCustom={() => { setArena(false); onGo({ screen: "custom" }); }} onSoon={() => say("Chế độ này sắp ra mắt!")} />}
       {acc && <AccountModal mode="account" onMode={() => {}} onClose={() => setAcc(false)} />}
+      </Edges>
     </div>
   );
 }

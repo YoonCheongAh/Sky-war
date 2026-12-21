@@ -160,16 +160,15 @@ export const GAME_STYLES = `
 .sw-strip.under,.sw-mine.under,.sw-feed.under,.sw-top.under{opacity:.4;}
 
 /* Dải trên: người chơi hai bên, giữa là ván + bo */
-.sw-strip{position:absolute;left:var(--sp-2);right:var(--sp-2);top:var(--sp-2);display:grid;grid-template-columns:1fr 236px 1fr;gap:var(--sp-2);align-items:start;pointer-events:none;}
+.sw-strip{position:absolute;left:var(--sp-2);right:var(--sp-2);top:var(--sp-2);display:grid;grid-template-columns:1fr auto 1fr;gap:var(--sp-2);align-items:start;pointer-events:none;}
 .sw-strip-side{display:flex;min-width:0;}
 .sw-strip-side.right{justify-content:flex-end;}
 .sw-strip-cards{display:flex;gap:6px;min-width:0;}
-.sw-strip-mid{display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);padding:4px 8px 6px;background:var(--scrim);border:var(--bw) solid var(--ink);text-align:center;}
-.sw-strip-round{font-weight:400;font-size:var(--fs-xl);line-height:.9;color:var(--acc);letter-spacing:3px;} /* VT323: Press Start 2P làm vỡ dấu tiếng Việt */
-.sw-strip-sub{font-size:var(--fs-xs);line-height:1;color:var(--dim);}
-.sw-strip-sub strong{font-weight:400;font-size:var(--fs-m);color:var(--acc);}
-.sw-zone{display:flex;align-items:center;gap:var(--sp-2);border:3px solid var(--line);background:var(--well);color:#fff;padding:0 10px;white-space:nowrap;}
-.sw-zone b{font-weight:400;font-size:var(--fs-l);line-height:1.1;min-width:4ch;}
+/* đổi: khối giữa gọn một dòng cao ~32px */
+.sw-strip-mid{display:flex;align-items:center;gap:6px;padding:2px 4px 2px 10px;background:var(--scrim);border:3px solid var(--ink);white-space:nowrap;}
+.sw-strip-round{font-weight:400;font-size:var(--fs-m);line-height:1.2;color:var(--acc);}
+.sw-zone{display:flex;align-items:center;gap:6px;padding:0 8px;border:3px solid var(--line);background:var(--well);color:var(--dim);font-size:var(--fs-s);line-height:1.2;}
+.sw-zone b{font-weight:400;font-size:var(--fs-m);color:#fff;min-width:4ch;}
 .sw-zone.warn{border-color:var(--zone-mid);}
 .sw-zone.shrink,.sw-zone.closed{background:var(--zone);border-color:var(--zone-lt);}
 
@@ -197,7 +196,7 @@ export const GAME_STYLES = `
 .sw-team-head{display:flex;align-items:center;gap:var(--sp-2);margin-bottom:3px;line-height:1.1;}
 .sw-team-head .sw-pips{margin-left:auto;}
 .sw-team-cards{display:flex;gap:6px;}
-.sw-team .sw-pcard{flex:0 0 196px;padding:3px 6px;border-width:3px;border-bottom-width:5px;}
+.sw-team .sw-pcard{flex:0 1 196px;padding:3px 6px;border-width:3px;border-bottom-width:5px;}
 .sw-team .sw-av{width:32px;height:32px;}
 .sw-team-label{color:#fff;background:var(--ink);border-left:12px solid var(--tc);padding:0 14px;font-size:var(--fs-l);}
 
@@ -226,19 +225,11 @@ export const GAME_STYLES = `
 .sw-effects{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
 .sw-effects > span{display:flex;align-items:center;gap:6px;background:var(--scrim);border:3px solid var(--ic);color:#fff;padding:2px 10px 2px 6px;}
 
-/* Nút menu — góc dưới phải */
-.sw-dock{position:absolute;right:var(--sp-2);bottom:var(--sp-2);display:flex;align-items:center;gap:var(--sp-2);}
-.sw-dock-hint{padding:2px 10px;background:var(--scrim);font-size:var(--fs-s);color:var(--dim);pointer-events:none;}
-.sw-shell .sw-btn.sw-menu-btn{display:flex;align-items:center;gap:var(--sp-2);background:var(--scrim);}
-.sw-shell .sw-menu-btn kbd{font-size:16px;}
+/* Gợi ý phím ở phòng tập (góc phải trên) */
+.sw-dock-hint{align-self:flex-start;padding:0 8px;background:var(--scrim);font-size:var(--fs-xs);color:var(--dim);white-space:nowrap;}
+.sw-dock-hint kbd{font-size:14px;min-width:18px;padding:0 3px;}
+.sw-team .sw-pcard,.sw-strip-cards .sw-pcard{min-width:120px;}
 
-/* Dải phím cho người mới */
-.sw-ctrls{display:flex;gap:var(--sp-3);align-items:center;justify-content:center;padding:6px 14px;background:var(--scrim);border:var(--bw) solid var(--ink);font-size:var(--fs-m);color:#fff;pointer-events:none;white-space:nowrap;}
-.sw-ctrls span{display:flex;align-items:center;gap:4px;}
-.sw-ctrls span + span{padding-left:var(--sp-3);border-left:3px solid var(--line);}
-.sw-ctrls kbd{margin-right:2px;}
-.sw-game > .sw-ctrls{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);animation:swIn .25s steps(4);}
-.sw-countdown .sw-ctrls{margin-top:var(--sp-3);}
 
 /* Thông báo giữa, dưới dải trên, xếp chồng */
 .sw-top{position:absolute;top:110px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;text-align:center;}
@@ -273,6 +264,8 @@ export const GAME_STYLES = `
 .sw-round-label,.sw-map-label{color:#fff;background:var(--ink);padding:0 14px;}
 .sw-round-label{font-size:var(--fs-xl);}
 .sw-map-label{font-size:var(--fs-l);color:var(--acc);}
+.sw-count-ready{font-size:44px;line-height:2;color:#fff;text-shadow:4px 4px 0 var(--ink);}
+.sw-count-hint{padding:0 10px;background:var(--ink);font-size:var(--fs-s);color:var(--dim);}
 .sw-count{font-family:var(--font-title);font-size:128px;line-height:1.3;color:#fff;text-shadow:8px 8px 0 var(--ink);animation:swPop .4s steps(4);}
 .sw-card{padding:24px 28px;text-align:center;min-width:420px;max-width:92%;max-height:100%;overflow:auto;animation:swIn .25s steps(4);}
 .sw-card.win{border-color:var(--ink);background:var(--haz) left top/100% 8px no-repeat,var(--panel);padding-top:30px;}
@@ -347,6 +340,6 @@ export const GAME_STYLES = `
 @keyframes swOpen{to{transform:scale(0);}}
 @keyframes swSpin{from{transform:rotate(360deg);}to{transform:none;}}
 @keyframes swFly{from{translate:0 0;}to{translate:0 -8px;}}
-@media (prefers-reduced-motion:reduce){.sw-restart-tiles{display:none;}.sw-lowhp,.sw-restart-title,.sw-restart-title svg,.sw-replay-tag,.sw-gain,.sw-num-up,.sw-pips span.new,.sw-count,.sw-card,.sw-feed-row,.sw-banner-zone,.sw-hero-fly,.sw-ctrls{animation:none;}.sw-killpop{animation:swGone .2s steps(2) 1s both;}.sw-hp-fill{transition:none;}}
+@media (prefers-reduced-motion:reduce){.sw-restart-tiles{display:none;}.sw-lowhp,.sw-restart-title,.sw-restart-title svg,.sw-replay-tag,.sw-gain,.sw-num-up,.sw-pips span.new,.sw-count,.sw-card,.sw-feed-row,.sw-banner-zone,.sw-hero-fly{animation:none;}.sw-killpop{animation:swGone .2s steps(2) 1s both;}.sw-hp-fill{transition:none;}}
 @media (max-width:640px){.sw-root{padding:16px 8px 32px;}.sw-hero{height:170px;}}
 `;
