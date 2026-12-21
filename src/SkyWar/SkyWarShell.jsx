@@ -13,7 +13,9 @@ import { ACCOUNT_STYLES } from "./accountStyles";
 import { HUB_STYLES } from "./hub/hubStyles";
 import { prepareHub } from "./hub/hubArt";
 import { MAP_IDS, getMap } from "./skyWarMaps";
-import { mapLayer } from "./skyWarEngine";
+import { drawMap } from "./skyWarEngine";
+import { makeCanvas } from "./skyWarSprites";
+import { W, H } from "./skyWarPhysics";
 import { SEA } from "./hub/hubMap";
 import Stage from "./hub/Stage";
 import LoadingScreen from "./hub/LoadingScreen";
@@ -44,9 +46,11 @@ function useAssets() {
       step("Đang tải phông chữ…", () => Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 3000))])),
       step("Đang tải máy bay…", loadSprites),
       step("Đang dựng đảo…", () => new Promise(r => setTimeout(() => { prepareHub(); r(); }, 30))),
-      // mới: dựng sẵn nền các bản đồ trận (mỗi bản đồ một nhịp để hoạt cảnh không khựng) → vào trận không giật
+      // mới: vẽ thử mỗi bản đồ trận một lần lên canvas phụ → nền, sóng biển, ánh nước... dựng sẵn hết
+      // (mỗi bản đồ một nhịp để hoạt cảnh màn tải không khựng) → vào trận không bị giật khung đầu
       step("Đang dựng bản đồ…", async () => {
-        for (const id of MAP_IDS) await new Promise(r => setTimeout(() => { mapLayer(getMap(id)); r(); }, 16));
+        const [, g] = makeCanvas(W, H);
+        for (const id of MAP_IDS) await new Promise(r => setTimeout(() => { drawMap(g, getMap(id), 0, false); r(); }, 16));
       }),
     ];
     (async () => {

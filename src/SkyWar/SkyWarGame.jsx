@@ -264,7 +264,9 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
   useEffect(() => {
     const canvas = canvasRef.current;
     const g = canvas.getContext("2d");
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // đổi (hiệu năng): vẽ cố định 1280×720 = 2 lần lưới pixel art gốc 640×360, trình duyệt phóng lên (pixelated).
+    // Trước nhân theo devicePixelRatio → màn dpr 2 phải tô 2560×1440 mỗi khung, máy yếu/không GPU tụt khung.
+    const dpr = 1;
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     g.imageSmoothingEnabled = false; // giữ điểm ảnh sắc nét khi phóng to
