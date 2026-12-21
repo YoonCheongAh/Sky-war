@@ -1,0 +1,137 @@
+/* ─────────────────────────────────────────────
+   Sky War: API HTTP cho tài khoản (JSON).
+
+     GET   /health          máy chủ + cơ sở dữ liệu còn sống (cron ping hằng ngày gọi vào đây)
+     GET   /config          trang web hỏi: có bật tài khoản / Google không, client id Google là gì
+     POST  /auth/register   { username, password, name }       → { token, user }
+     POST  /auth/login      { username, password }             → { token, user }
+     POST  /auth/google     { credential } (+ vé nếu muốn gắn Gmail vào tài khoản đang đăng nhập)
+     POST  /auth/password   { username?, password, current? }  đặt / đổi mật khẩu (cần vé)
+     GET   /me              thông tin tài khoản (cần vé)
+     PATCH /me              { name }                           đổi tên hiển thị (cần vé)
+     GET   /me/matches      20 trận gần nhất (cần vé)
+
+   Vé gửi bằng header  Authorization: Bearer <token>
+───────────────────────────────────────────── */
+import { dbReady, pingDb, matches } from "./db.js";
+import { AuthError, register, login, loginGoogle, setPassword, rename, getUser, readToken, signToken, publicUser } from "./auth.js";
+import { ObjectId } from "mongodb";
+
+const BODY_MAX = 8 * 1024;
+const AUTH_PER_MIN = 20; // mỗi IP được thử đăng nhập / đăng ký chừng này lần mỗi phút
+
+export function makeApi({ origins = [], stats = () => ({}) } = {}) {
+  const hits = new Map(); // ip → { n, at }
+  setInterval(() => { const now = Date.now(); for (const [ip, h] of hits) if (now - h.at > 60_000) hits.delete(ip); }, 60_000).unref();
+
+  const limited = ip => {
+    const now = Date.now();
+    const h = hits.get(ip);
+    if (!h || now - h.at > 60_000) { hits.set(ip, { n: 1, at: now }); return false; }
+    return ++h.n > AUTH_PER_MIN;
+  };
+
+  const cors = (req, res) => {
+    const origin = req.headers.origin;
+    const allow = !origins.length ? "*" : origins.includes(origin) ? origin : null;
+    if (allow) {
+      res.setHeader("access-control-allow-origin", allow);
+      res.setHeader("access-control-allow-headers", "content-type, authorization");
+      res.setHeader("access-control-allow-methods", "GET, POST, PATCH, OPTIONS");
+      res.setHeader("access-control-max-age", "600");
+      if (allow !== "*") res.setHeader("vary", "origin");
+    }
+  };
+
+  const send = (res, status, body) => {
+    res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+    res.end(JSON.stringify(body));
+  };
+
+  const readBody = req => new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", c => {
+      size += c.length;
+      if (size > BODY_MAX) { reject(new AuthError(413, "Dữ liệu quá lớn.")); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on("end", () => {
+      if (!chunks.length) return resolve({});
+      try {
+        const v = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        resolve(v && typeof v === "object" && !Array.isArray(v) ? v : {});
+      } catch { reject(new AuthError(400, "Dữ liệu không hợp lệ.")); }
+    });
+    req.on("error", reject);
+  });
+
+  const bearer = req => {
+    const h = req.headers.authorization ?? "";
+    return h.startsWith("Bearer ") ? h.slice(7).trim() : null;
+  };
+  const needUid = async req => {
+    const uid = await readToken(bearer(req));
+    if (!uid) throw new AuthError(401, "Phiên đăng nhập đã hết, đăng nhập lại nhé.");
+    return uid;
+  };
+  const session = async user => ({ token: await signToken(user), user: publicUser(user) });
+
+  const ipOf = req => String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() || req.socket.remoteAddress || "?";
+
+  /** Trả true nếu đã xử lý yêu cầu */
+  return async function api(req, res) {
+    const url = new URL(req.url, "http://x");
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+    const method = req.method;
+    cors(req, res);
+    if (method === "OPTIONS") { res.writeHead(204); res.end(); return true; }
+
+    try {
+      if (method === "GET" && (path === "/health" || path === "/")) {
+        const db = dbReady() ? await pingDb() : null;
+        send(res, 200, { ok: true, db, ...stats() });
+        return true;
+      }
+      if (method === "GET" && path === "/config") {
+        send(res, 200, { accounts: dbReady(), google: dbReady() ? process.env.GOOGLE_CLIENT_ID || null : null });
+        return true;
+      }
+
+      if (path.startsWith("/auth/") && method === "POST") {
+        if (limited(ipOf(req))) throw new AuthError(429, "Thử nhiều quá, đợi một phút rồi thử lại nhé.");
+        const body = await readBody(req);
+        if (path === "/auth/register") return send(res, 200, await session(await register(body))), true;
+        if (path === "/auth/login") return send(res, 200, await session(await login(body))), true;
+        if (path === "/auth/google") {
+          const link = bearer(req) ? await needUid(req) : null;
+          return send(res, 200, await session(await loginGoogle(body, link))), true;
+        }
+        if (path === "/auth/password") return send(res, 200, await session(await setPassword(await needUid(req), body))), true;
+      }
+
+      if (path === "/me" && method === "GET") {
+        const user = await getUser(await needUid(req));
+        if (!user) throw new AuthError(dbReady() ? 401 : 503, dbReady() ? "Tài khoản không còn tồn tại." : "Máy chủ tài khoản đang bận.");
+        return send(res, 200, { user: publicUser(user) }), true;
+      }
+      if (path === "/me" && method === "PATCH") {
+        const uid = await needUid(req);
+        return send(res, 200, { user: publicUser(await rename(uid, await readBody(req))) }), true;
+      }
+      if (path === "/me/matches" && method === "GET") {
+        const uid = await needUid(req);
+        const col = matches();
+        if (!col) throw new AuthError(503, "Máy chủ tài khoản đang bận.");
+        const list = await col.find({ "players.uid": new ObjectId(uid) }, { projection: { _id: 0 } }).sort({ at: -1 }).limit(20).toArray();
+        const rows = list.map(m => ({ ...m, players: m.players.map(({ uid: u, ...p }) => ({ ...p, me: !!u && String(u) === uid })) }));
+        return send(res, 200, { matches: rows }), true;
+      }
+    } catch (e) {
+      if (e instanceof AuthError) return send(res, e.status, { error: e.message }), true;
+      console.error("[api]", method, path, e);
+      return send(res, 500, { error: "Máy chủ gặp lỗi, thử lại sau." }), true;
+    }
+    return false;
+  };
+}

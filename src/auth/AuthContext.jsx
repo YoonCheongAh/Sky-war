@@ -1,133 +1,136 @@
-import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
-import {
-  onAuthStateChanged,
-  signInAnonymously,
-  signInWithPopup,
-  signOut,
-} from "firebase/auth";
-import { auth, googleProvider, db } from "../firebase";
-import { ref, onValue, set, update } from "firebase/database";
+/* ─────────────────────────────────────────────
+   Tài khoản người chơi (máy chủ Sky War, không còn Firebase).
+
+   - Khách: tên tự đặt, lưu trong máy (localStorage). Chơi được ngay, không lưu thành tích.
+   - Đăng nhập (tên đăng nhập + mật khẩu, hoặc Gmail): máy chủ cấp "vé" lưu trong máy,
+     thành tích và lịch sử trận lưu trên máy chủ.
+   - Máy chủ chưa bật tài khoản (không có cơ sở dữ liệu) hoặc đang lỗi: vẫn chơi kiểu khách.
+───────────────────────────────────────────── */
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { httpBase, setToken as setNetToken } from "../SkyWar/skyWarNet";
 
 const AuthContext = createContext(null);
 
-const STORAGE_KEY = "pa_anon_name";
+const TOKEN_KEY = "skywar_token";
+const NAME_KEY = "skywar_name";
 const DEFAULT_AVATAR = "/none.png";
 
+const store = {
+  get: k => { try { return localStorage.getItem(k) || ""; } catch { return ""; } },
+  set: (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* chế độ ẩn danh */ } },
+};
+
+/** Gọi API máy chủ; lỗi thì ném Error với câu tiếng Việt của máy chủ (status gắn kèm) */
+// eslint-disable-next-line react-refresh/only-export-components
+export async function apiCall(method, path, body, token) {
+  let res;
+  try {
+    res = await fetch(httpBase() + path, {
+      method,
+      headers: { ...(body ? { "content-type": "application/json" } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw Object.assign(new Error("Không kết nối được máy chủ, thử lại sau."), { status: 0 });
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || "Máy chủ gặp lỗi, thử lại sau."), { status: res.status });
+  return data;
+}
+
 export function AuthProvider({ children }) {
+  const [token, setTokenState] = useState(() => store.get(TOKEN_KEY));
   const [user, setUser] = useState(null);
-  const [initializing, setInitializing] = useState(true);
-  const [profile, setProfile] = useState(null);
-  const profileRef = useRef(null);
+  const [guestName, setGuestName] = useState(() => store.get(NAME_KEY));
+  const [config, setConfig] = useState({ accounts: false, google: null, loaded: false });
+  const [initializing, setInitializing] = useState(() => !!store.get(TOKEN_KEY));
 
-  const isGoogle = !!user && user.providerData?.some(p => p.providerId === "google.com");
-  const isAnonymous = !!user && user.isAnonymous;
-  const isLoggedIn = !!user;
-
-  const activeProfile = user ? profile : null;
-  const displayName = activeProfile?.name || user?.displayName || "";
-  const avatar = activeProfile?.avatar || (isGoogle ? user?.photoURL : "") || DEFAULT_AVATAR;
-
-  /* Sync auth state; auto sign-in anonymously if nothing present */
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (u) => {
-      setUser(u);
-      if (!u) {
-        try {
-          const cred = await signInAnonymously(auth);
-          setUser(cred.user);
-        } finally {
-          setInitializing(false);
-        }
-      } else {
-        setInitializing(false);
-      }
-    });
-    return () => unsub();
+  const saveToken = useCallback(t => {
+    store.set(TOKEN_KEY, t);
+    setTokenState(t || "");
   }, []);
 
-  /* Subscribe to the user profile in RTDB, and migrate a previously stored
-     anonymous display name if present. */
+  // Báo máy chủ game (WebSocket) đang chơi bằng tài khoản nào
+  useEffect(() => { setNetToken(user ? token : null); }, [token, user]);
+
+  // Máy chủ có bật tài khoản / Google không
   useEffect(() => {
-    if (!user) return;
-    const ref_ = ref(db, `users/${user.uid}`);
-    profileRef.current = ref_;
-    const unsub = onValue(ref_, (snap) => {
-      if (snap.exists()) {
-        setProfile(snap.val());
-      } else {
-        // First time for this (maybe anonymous) account.
-        const stored = (() => {
-          try { return localStorage.getItem(STORAGE_KEY) || ""; } catch { return ""; }
-        })();
-        const isG = user.providerData?.some(p => p.providerId === "google.com");
-        const initName = isG ? user.displayName || "" : stored || "";
-        const initAvatar = isG ? user.photoURL || "" : "";
-        const init = { name: initName, avatar: initAvatar };
-        set(profileRef.current, init).catch(() => { /* ignore */ });
-        setProfile(init);
-      }
-    });
-    return () => unsub();
-  }, [user]);
-
-  /* Google sign-in. Preserves the user's chosen display name from the RTDB
-     profile (or the anonymous local storage name) into the new account. */
-  const signInWithGoogle = useCallback(async () => {
-    if (!auth.currentUser) return;
-    try {
-      const myName = displayName || "";
-      const cred = await signInWithPopup(auth, googleProvider);
-      const gUser = cred.user;
-      const alias = myName || gUser.displayName || "";
-      const aliasRef = ref(db, `users/${gUser.uid}`);
-      try { await set(aliasRef, { name: alias, avatar: gUser.photoURL || "" }); } catch { /* ignore */ }
-      localStorage.removeItem(STORAGE_KEY);
-      return gUser;
-    } catch (e) {
-      if (e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request") return null;
-      throw e;
-    }
-  }, [displayName]);
-
-  /* Sign the Google account out, back to an anonymous session. */
-  const signOutToAnonymous = useCallback(async () => {
-    await signOut(auth);
-    try { const c = await signInAnonymously(auth); return c.user; } catch { return null; }
+    let alive = true;
+    apiCall("GET", "/config")
+      .then(c => { if (alive) setConfig({ accounts: !!c.accounts, google: c.google || null, loaded: true }); })
+      .catch(() => { if (alive) setConfig({ accounts: false, google: null, loaded: true }); });
+    return () => { alive = false; };
   }, []);
 
-  /* Edit the display name (used when anonymous / not Google). Persisted to the
-     local store as a fallback so the name survives even before Firebase writes
-     settle, and written to RTDB. */
-  const updateDisplayName = useCallback(async (name) => {
-    const clean = String(name || "").trim();
-    if (!user) return;
-    try { localStorage.setItem(STORAGE_KEY, clean); } catch { /* ignore */ }
-    if (profileRef.current) {
-      try { await update(profileRef.current, { name: clean }); } catch { /* ignore */ }
-    }
-    setProfile(prev => ({ ...(prev || {}), name: clean }));
-  }, [user]);
+  // Có vé thì lấy thông tin tài khoản; vé hết hạn thì xoá
+  useEffect(() => {
+    if (!token) return;
+    let alive = true;
+    apiCall("GET", "/me", null, token)
+      .then(d => { if (alive) setUser(d.user); })
+      .catch(e => { if (alive && e.status === 401) { saveToken(""); setUser(null); } })
+      .finally(() => { if (alive) setInitializing(false); });
+    return () => { alive = false; };
+  }, [token, saveToken]);
 
-  return (
-    <AuthContext.Provider
-      value={{
-        auth,
-        user,
-        initializing,
-        isGoogle,
-        isAnonymous,
-        isLoggedIn,
-        displayName,
-        avatar,
-        profile: activeProfile,
-        signInWithGoogle,
-        signOutToAnonymous,
-        updateDisplayName,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  const signedIn = useCallback(d => { saveToken(d.token); setUser(d.user); return d.user; }, [saveToken]);
+
+  const register = useCallback(async ({ username, password, name }) =>
+    signedIn(await apiCall("POST", "/auth/register", { username, password, name: name || guestName })), [signedIn, guestName]);
+
+  const login = useCallback(async ({ username, password }) =>
+    signedIn(await apiCall("POST", "/auth/login", { username, password })), [signedIn]);
+
+  /** credential: ID token từ nút Google. Đang đăng nhập thì gắn Gmail vào tài khoản này */
+  const loginGoogle = useCallback(async credential =>
+    signedIn(await apiCall("POST", "/auth/google", { credential }, user ? token : null)), [signedIn, user, token]);
+
+  const setPassword = useCallback(async ({ username, password, current }) =>
+    signedIn(await apiCall("POST", "/auth/password", { username, password, current }, token)), [signedIn, token]);
+
+  const logout = useCallback(() => {
+    if (user?.name) { store.set(NAME_KEY, user.name); setGuestName(user.name); }
+    saveToken("");
+    setUser(null);
+    window.google?.accounts?.id?.disableAutoSelect?.();
+  }, [user, saveToken]);
+
+  /** Lấy lại thông tin (vd. sau khi hết trận để thấy thành tích mới) */
+  const refresh = useCallback(async () => {
+    if (!token) return null;
+    try { const d = await apiCall("GET", "/me", null, token); setUser(d.user); return d.user; } catch { return null; }
+  }, [token]);
+
+  const listMatches = useCallback(async () => (await apiCall("GET", "/me/matches", null, token)).matches, [token]);
+
+  /** Đổi tên hiển thị: tài khoản → lưu trên máy chủ; khách → lưu trong máy */
+  const updateDisplayName = useCallback(async name => {
+    const clean = String(name ?? "").replace(/\s+/g, " ").trim();
+    if (user) {
+      if (!clean || clean === user.name) return user;
+      const d = await apiCall("PATCH", "/me", { name: clean }, token);
+      setUser(d.user);
+      return d.user;
+    }
+    store.set(NAME_KEY, clean);
+    setGuestName(clean);
+    return null;
+  }, [user, token]);
+
+  const value = useMemo(() => ({
+    user,
+    isLoggedIn: !!user,
+    isGoogle: !!user?.google,
+    initializing,
+    accountsOn: config.accounts,
+    googleClientId: config.google,
+    configLoaded: config.loaded,
+    displayName: user?.name || guestName,
+    avatar: user?.avatar || DEFAULT_AVATAR,
+    register, login, loginGoogle, setPassword, logout, refresh, listMatches, updateDisplayName,
+  }), [user, initializing, config, guestName, register, login, loginGoogle, setPassword, logout, refresh, listMatches, updateDisplayName]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

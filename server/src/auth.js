@@ -1,0 +1,189 @@
+/* ─────────────────────────────────────────────
+   Sky War: tài khoản người chơi.
+
+   Hai cách đăng nhập, cùng một tài khoản:
+     - tên đăng nhập + mật khẩu (mật khẩu băm bằng scrypt có muối, không lưu bản gốc)
+     - Gmail: trình duyệt lấy "ID token" từ nút Sign in with Google, máy chủ kiểm tra chữ ký
+       của Google (khoá công khai của Google, đúng client id của mình) rồi mới tin.
+   Đăng nhập xong máy chủ cấp "vé" JWT (30 ngày) để gọi API và vào phòng chơi.
+
+   Biến môi trường: JWT_SECRET (bắt buộc khi chạy thật), GOOGLE_CLIENT_ID.
+───────────────────────────────────────────── */
+import { scrypt as scryptCb, randomBytes, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import { SignJWT, jwtVerify, createRemoteJWKSet } from "jose";
+import { ObjectId } from "mongodb";
+import { users } from "./db.js";
+
+const scrypt = promisify(scryptCb);
+const TOKEN_DAYS = 30;
+const NAME_MAX = 40;
+export const USERNAME_RE = /^[a-z0-9_.]{3,20}$/;
+const PASS_MIN = 6, PASS_MAX = 100;
+
+let secret = process.env.JWT_SECRET;
+if (!secret) {
+  if (process.env.NODE_ENV === "production") throw new Error("Thiếu JWT_SECRET");
+  secret = randomBytes(32).toString("hex"); // lúc phát triển: mỗi lần khởi động là một khoá mới
+  console.warn("[auth] Không có JWT_SECRET: dùng khoá tạm, khởi động lại là phải đăng nhập lại.");
+}
+const KEY = new TextEncoder().encode(secret);
+
+/** Lỗi trả thẳng cho người chơi (status HTTP + câu tiếng Việt) */
+export class AuthError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+/* ── Mật khẩu ── */
+const SCRYPT = { N: 16384, r: 8, p: 1 };
+export async function hashPassword(pw) {
+  const salt = randomBytes(16);
+  const hash = await scrypt(pw, salt, 64, SCRYPT);
+  return `scrypt$${salt.toString("base64")}$${hash.toString("base64")}`;
+}
+export async function checkPassword(pw, stored) {
+  const [kind, salt, hash] = String(stored ?? "").split("$");
+  if (kind !== "scrypt" || !salt || !hash) return false;
+  const want = Buffer.from(hash, "base64");
+  const got = await scrypt(pw, Buffer.from(salt, "base64"), want.length, SCRYPT);
+  return timingSafeEqual(want, got);
+}
+
+/* ── Vé đăng nhập ── */
+export async function signToken(user) {
+  return new SignJWT({ name: user.name })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(String(user._id))
+    .setIssuedAt()
+    .setExpirationTime(`${TOKEN_DAYS}d`)
+    .sign(KEY);
+}
+/** → id tài khoản (string) hoặc null nếu vé sai / hết hạn */
+export async function readToken(token) {
+  if (typeof token !== "string" || token.length > 2000) return null;
+  try {
+    const { payload } = await jwtVerify(token, KEY, { algorithms: ["HS256"] });
+    return ObjectId.isValid(payload.sub) ? payload.sub : null;
+  } catch {
+    return null;
+  }
+}
+
+/* ── Google ── */
+const GOOGLE_JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
+let googleVerifier = async credential => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId) throw new AuthError(503, "Máy chủ chưa bật đăng nhập Google.");
+  const { payload } = await jwtVerify(credential, GOOGLE_JWKS, { issuer: ["https://accounts.google.com", "accounts.google.com"], audience: clientId });
+  if (!payload.sub) throw new AuthError(401, "Thông tin Google không hợp lệ.");
+  return { sub: payload.sub, email: payload.email_verified ? payload.email : undefined, name: payload.name, picture: payload.picture };
+};
+/** Chỉ để kiểm thử: thay cách kiểm tra token Google */
+export function setGoogleVerifier(fn) { googleVerifier = fn; }
+
+/* ── Tài khoản ── */
+const cleanName = v => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
+const cleanAvatar = v => (typeof v === "string" && v.startsWith("https://") && v.length < 600 ? v : "");
+
+export function publicUser(u) {
+  return {
+    id: String(u._id), username: u.username ?? null, name: u.name, avatar: u.avatar || "",
+    google: !!u.googleSub, email: u.email ?? null, hasPassword: !!u.passHash,
+    coins: u.coins ?? 0, stats: { matches: 0, wins: 0, kills: 0, deaths: 0, ...u.stats }, createdAt: u.createdAt,
+  };
+}
+
+function col() {
+  const c = users();
+  if (!c) throw new AuthError(503, "Máy chủ tài khoản đang bận, thử lại sau (vẫn chơi được kiểu khách).");
+  return c;
+}
+const newUser = fields => ({ coins: 0, stats: { matches: 0, wins: 0, kills: 0, deaths: 0 }, createdAt: new Date(), lastLoginAt: new Date(), avatar: "", ...fields });
+const isDup = e => e?.code === 11000;
+
+function checkCredentials(username, password) {
+  const u = String(username ?? "").trim().toLowerCase();
+  if (!USERNAME_RE.test(u)) throw new AuthError(400, "Tên đăng nhập 3–20 ký tự, chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới.");
+  if (typeof password !== "string" || password.length < PASS_MIN || password.length > PASS_MAX) throw new AuthError(400, `Mật khẩu từ ${PASS_MIN} ký tự trở lên.`);
+  return u;
+}
+
+export async function register({ username, password, name }) {
+  const u = checkCredentials(username, password);
+  const doc = newUser({ username: u, passHash: await hashPassword(password), name: cleanName(name) || u });
+  try {
+    const { insertedId } = await col().insertOne(doc);
+    doc._id = insertedId;
+  } catch (e) {
+    if (isDup(e)) throw new AuthError(409, "Tên đăng nhập này đã có người dùng.");
+    throw e;
+  }
+  return doc;
+}
+
+export async function login({ username, password }) {
+  const u = String(username ?? "").trim().toLowerCase();
+  const doc = USERNAME_RE.test(u) && typeof password === "string" ? await col().findOne({ username: u }) : null;
+  // so mật khẩu cả khi không có tài khoản để thời gian trả lời như nhau
+  const good = await checkPassword(String(password ?? ""), doc?.passHash ?? "scrypt$AAAAAAAAAAAAAAAAAAAAAA==$AAAA");
+  if (!doc || !good) throw new AuthError(401, "Sai tên đăng nhập hoặc mật khẩu.");
+  await col().updateOne({ _id: doc._id }, { $set: { lastLoginAt: new Date() } });
+  return doc;
+}
+
+/** Đăng nhập Gmail. Đang đăng nhập sẵn (uid) thì gắn Gmail vào tài khoản đó */
+export async function loginGoogle({ credential }, uid = null) {
+  if (typeof credential !== "string" || credential.length > 5000) throw new AuthError(400, "Thiếu thông tin Google.");
+  let g;
+  try { g = await googleVerifier(credential); } catch (e) {
+    if (e instanceof AuthError) throw e;
+    throw new AuthError(401, "Không xác thực được tài khoản Google.");
+  }
+  const c = col();
+  const owner = await c.findOne({ googleSub: g.sub });
+  if (uid) {
+    if (owner && String(owner._id) !== uid) throw new AuthError(409, "Gmail này đã gắn với một tài khoản khác.");
+    const doc = await c.findOneAndUpdate({ _id: new ObjectId(uid) }, { $set: { googleSub: g.sub, email: g.email ?? null, lastLoginAt: new Date() } }, { returnDocument: "after" });
+    if (!doc) throw new AuthError(401, "Phiên đăng nhập đã hết, đăng nhập lại nhé.");
+    return doc;
+  }
+  if (owner) {
+    await c.updateOne({ _id: owner._id }, { $set: { lastLoginAt: new Date() } });
+    return owner;
+  }
+  const doc = newUser({ googleSub: g.sub, email: g.email ?? null, name: cleanName(g.name) || "Phi công", avatar: cleanAvatar(g.picture) });
+  try {
+    const { insertedId } = await c.insertOne(doc);
+    doc._id = insertedId;
+  } catch (e) {
+    if (isDup(e)) return c.findOne({ googleSub: g.sub }); // bấm hai lần cùng lúc
+    throw e;
+  }
+  return doc;
+}
+
+export async function getUser(uid) {
+  return users()?.findOne({ _id: new ObjectId(uid) }) ?? null;
+}
+
+/** Tài khoản Gmail đặt thêm tên đăng nhập + mật khẩu (hoặc đổi mật khẩu) */
+export async function setPassword(uid, { username, password, current }) {
+  const doc = await getUser(uid);
+  if (!doc) throw new AuthError(401, "Phiên đăng nhập đã hết, đăng nhập lại nhé.");
+  if (doc.passHash && !(await checkPassword(String(current ?? ""), doc.passHash))) throw new AuthError(401, "Mật khẩu hiện tại không đúng.");
+  const u = checkCredentials(doc.username ?? username, password);
+  try {
+    return await col().findOneAndUpdate({ _id: doc._id }, { $set: { username: u, passHash: await hashPassword(password) } }, { returnDocument: "after" });
+  } catch (e) {
+    if (isDup(e)) throw new AuthError(409, "Tên đăng nhập này đã có người dùng.");
+    throw e;
+  }
+}
+
+export async function rename(uid, { name }) {
+  const n = cleanName(name);
+  if (!n) throw new AuthError(400, "Tên không được để trống.");
+  const doc = await col().findOneAndUpdate({ _id: new ObjectId(uid) }, { $set: { name: n } }, { returnDocument: "after" });
+  if (!doc) throw new AuthError(401, "Phiên đăng nhập đã hết, đăng nhập lại nhé.");
+  return doc;
+}

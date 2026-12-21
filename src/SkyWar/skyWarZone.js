@@ -4,8 +4,8 @@
    không còn chỗ nào an toàn. Ở ngoài bo mất cfg.zoneDmg máu mỗi giây.
    Điểm co suy ra từ seed của ván nên mọi máy thấy giống nhau, không cần gửi qua mạng.
 ───────────────────────────────────────────── */
-import { W, H, mulberry32, terrainHit } from "./skyWarEngine";
-import { getMap } from "./skyWarMaps";
+import { W, H, mulberry32, terrainHit } from "./skyWarPhysics.js";
+import { getMap } from "./skyWarMaps.js";
 
 export const ZONE_WARN_MS = 15000;
 

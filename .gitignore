@@ -25,3 +25,7 @@ dist-ssr
 
 # Graphify (sinh ra tren may, tao lai bang /graphify)
 graphify-out/
+
+# Biến môi trường thật (xem .env.example)
+.env
+server/.env

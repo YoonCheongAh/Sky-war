@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ref, onValue, onChildAdded } from "firebase/database";
-import { db, serverNow } from "../firebase";
+import { on as onNet, send as sendNet } from "./skyWarNet";
 import UserAvatar from "../components/UserAvatar";
 import { prefersReducedMotion } from "../shared/gameUi";
 import {
   W, H, MAX_HP, PLANE_R, ACCEL, MAX_SPEED, DRAG, AIM_SPEED, BULLET_LIFE,
-  BUMP_COOLDOWN, RAPID_MULT, TRIPLE_SPREAD, ITEM_R, ITEM_TYPES, TARGET_COLORS,
+  BUMP_COOLDOWN, RAPID_MULT, TRIPLE_SPREAD, ITEM_TYPES, TARGET_COLORS, MUZZLE, BULLET_R, ITEM_TOUCH, STEALTH_FADE, RETARGET_S, ITEM_BOOST_MS,
   pathBlocked, planeGap, planeTouches, planeTerrainHit, activeItems, dropSpot, missileAvoids, drawMap, drawZone, drawClouds, drawWeather,
   drawPlane, drawPlaneLabel, drawShadow, pushTrail, drawTrail, drawBullet, drawMissile, drawLock, drawItem, drawCrosshair, drawParticles, drawEmote,
   burst, explode, muzzleFlash, hitSparks, stepParticles, makeTargets, stepTarget,
@@ -16,7 +15,7 @@ import {
 import { getMap, resolveMap } from "./skyWarMaps";
 import { makeCrashBook, shieldedAt } from "./skyWarCrash";
 import { MISSILE_SPEED, MISSILE_R, pickLock, closerTarget, steerMissile, catchUp } from "./skyWarMissile";
-import { newTally, bump, recordDeath } from "./skyWarStats";
+import { newTally, recordDeath } from "./skyWarStats";
 import { makeReplay, record, markDeath, startReplay, replayState, drawReplay } from "./skyWarReplay";
 import { EMOTES, EMOTE_KEYS, EMOTE_COLORS, EMOTE_GAP_MS } from "./skyWarEmotes";
 import { zoneAt, zonePlace, outsideZone } from "./skyWarZone";
@@ -28,21 +27,15 @@ import { BitIcon, TrophyIcon, SpeakerIcon, PilotIcon, YouIcon } from "./SkyWarAr
 import { DEFAULT_CFG, normCfg, resetCfg, ammoCap, loadSavedCfg, saveCfgLocal, saveShipLocal } from "./skyWarConfig";
 import SkyWarSettings from "./SkyWarSettings";
 import PlanePicker from "./PlanePicker";
-import {
-  markDead, nextRound, rematch, voteRematch, notAgreed, backToLobby, claimItem, sendLive, sendShot, sendCrash, sendFeed, sendStats,
-  ROUND_END_MS, COUNTDOWN_MS,
-} from "./skyWarService";
+import { voteRematch, notAgreed, backToLobby, serverNow, COUNTDOWN_MS } from "./skyWarService";
 import { sfx, isMuted, setMuted } from "./skyWarSound";
 import { playMusic, tuneMusic, refreshMusic } from "./skyWarMusic";
 import MusicButton from "./MusicButton";
 
 const NO_AVATAR = "/none.png"; // ảnh mặc định của web (AuthContext) → thay bằng đầu phi công
-const SEND_HZ = 15;
+const SEND_HZ = 20;
 const RESPAWN_MS = 1500;
 const TARGET_RESPAWN_MS = 2500;
-const MUZZLE = 26;    // đạn xuất hiện trước tâm máy bay
-const BULLET_R = 4;
-const ITEM_TOUCH = ITEM_R + 6; // chạm vòng ngoài của vật phẩm là nhặt
 const TYPING = new Set(["text", "number", "search"]); // đang gõ chữ/số thì WASD là gõ, không phải bay
 /** Khoá chuột vào canvas nếu đang bật. Trình duyệt từ chối (chưa có cú bấm nào) thì thôi, màn hình sẽ nhắc bấm. */
 function grabMouse(canvas, lock, clicked = false) {
@@ -54,16 +47,13 @@ const DROP_DIGITS = "4567890";
 const ITEM_NAMES = { ammo: "Băng đạn", heal: "Hồi máu", rapid: "Bắn nhanh", triple: "Đạn chùm", shield: "Khiên", missile: "Tên lửa", stealth: "Tàng hình" };
 const DROP_KEYS = Object.fromEntries(Object.keys(ITEM_NAMES).map((type, i) => [`Digit${DROP_DIGITS[i]}`, type]));
 const GAME_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "KeyE"]);
-const STEALTH_FADE = 0.8; // s — mờ dần rồi mới mất hẳn; thời gian tàng hình tính từ lúc mất hẳn
 const STEALTH_BACK = 0.15; // s — hiện lại
 const HIT_MARK_S = 0.15;  // tâm ngắm chớp chừng này khi bắn trúng
 const LOW_HP = 0.25;     // dưới chừng này thì viền màn hình đỏ lên
-const RETARGET_S = 0.4;   // s giữa hai lần tên lửa đổi mục tiêu
 const LOCK_KEY = "skywar_mouselock";
 const canLock = typeof Element !== "undefined" && !!Element.prototype.requestPointerLock;
 const stepFade = (p, st, dt) => { p.fade = st ? Math.max(0, (p.fade ?? 1) - dt / STEALTH_FADE) : Math.min(1, (p.fade ?? 1) + dt / STEALTH_BACK); };
 const vanished = p => !!p.st && (p.fade ?? 1) <= 0;
-const ZONE_IDLE_MS = 5000; // bo đã đóng mà máy kia im lặng chừng này (tab bị ẩn) → tính là chết
 const mmss = ms => { const n = Math.ceil(ms / 1000); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`; };
 const r1 = v => Math.round(v * 10) / 10;
 const r3 = v => Math.round(v * 1000) / 1000;
@@ -116,6 +106,10 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
   const liveRef = useRef({});
   const shotQueueRef = useRef([]);
   const crashQueueRef = useRef([]);
+  const hitQueueRef = useRef([]);   // máy chủ báo đạn trúng
+  const pickQueueRef = useRef([]);  // máy chủ báo ai nhặt vật phẩm
+  const mineRef = useRef(null);     // phần riêng của mình trong gói vị trí: đạn, máu, thời gian hiệu ứng
+  const fixRef = useRef(null);      // máy chủ kéo máy bay của mình về chỗ hợp lệ
   const [infAmmo, setInfAmmo] = useState(true);
   const infAmmoRef = useRef(infAmmo);
   const [hud, setHud] = useState({ hp: {}, alive: {}, eff: {}, ammo: 0, kills: 0, now: 0 });
@@ -130,30 +124,26 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
   useEffect(() => { metaRef.current = meta; }, [meta]);
   useEffect(() => { infAmmoRef.current = infAmmo; }, [infAmmo]);
 
-  /* ── Kênh nhanh (chỉ khi chơi online) ── */
+  /* ── Tin từ máy chủ trong trận (chỉ khi chơi online) ── */
   useEffect(() => {
     if (practice) return;
-    const offLive = onValue(ref(db, `rooms/${roomId}/skylive`), snap => {
-      const val = snap.val() || {};
-      const t = performance.now();
-      for (const role of Object.keys(val)) {
-        const prev = liveRef.current[role];
-        val[role].recv = prev && prev.t === val[role].t ? prev.recv : t;
-      }
-      liveRef.current = val;
-    });
-    const offShots = onChildAdded(ref(db, `rooms/${roomId}/skyshots`), snap => {
-      shotQueueRef.current.push(snap.val());
-    });
-    const offCrash = onChildAdded(ref(db, `rooms/${roomId}/skycrash`), snap => {
-      crashQueueRef.current.push(snap.val());
-    });
-    const offFeed = onChildAdded(ref(db, `rooms/${roomId}/skyfeed`), snap => {
-      const v = snap.val();
-      if (v) setFeed(f => [...f.slice(-4), { id: snap.key, ...v }]);
-    });
-    const offStats = onValue(ref(db, `rooms/${roomId}/skystats`), snap => setStats(snap.val()));
-    return () => { offLive(); offShots(); offCrash(); offFeed(); offStats(); };
+    const offs = [
+      onNet("snap", m => {
+        const t = performance.now();
+        const val = m.p || {};
+        for (const role of Object.keys(val)) val[role].recv = t;
+        liveRef.current = val;
+        mineRef.current = m.me;
+      }),
+      onNet("shot", m => shotQueueRef.current.push({ ...m, t: m.at })),
+      onNet("crash", m => crashQueueRef.current.push(m)),
+      onNet("hit", m => hitQueueRef.current.push(m)),
+      onNet("pick", m => pickQueueRef.current.push(m)),
+      onNet("fix", m => { fixRef.current = m; }),
+      onNet("feed", m => setFeed(f => [...f.slice(-4), { id: m.id, text: m.text, rd: m.rd, t: m.at }])),
+      onNet("stats", m => { if (m.room === roomId) setStats(m.stats); }),
+    ];
+    return () => offs.forEach(f => f());
   }, [roomId, practice]);
 
   /* ── Khoá chuột trong khung game (Pointer Lock): chuột không vẩy ra ngoài được ── */
@@ -249,9 +239,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
   const fightOn = phase === "fight";
   useEffect(() => { if (mapId) playMusic(getMap(mapId).theme.music); }, [mapId]);
   useEffect(() => { tuneMusic({ quiet: !fightOn }); }, [mapId, fightOn]);
-  // hết trận: đủ người xác nhận (người đã thoát không tính) thì vào trận mới
-  const allAgreed = phase === "matchEnd" && !startProblem(players, sky.cfg) && !notAgreed(sky, players).length;
-  useEffect(() => { if (allAgreed) rematch(roomId, metaRef.current.players); }, [allAgreed, roomId]);
+  // hết trận: đủ người xác nhận thì máy chủ tự vào trận mới
   const isRematch = fightOn && !!sky?.was;
   useEffect(() => { if (isRematch) sfx.restart(); }, [isRematch]);
   useEffect(() => { if (phase === "matchEnd") freeMouse(); }, [phase]); // trả chuột để bấm nút
@@ -270,7 +258,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
     const clock = clockOf(practice);
     const timers = [];
 
-    /* Lớp mạng: online gọi Firebase, phòng tập chạy cục bộ */
+    /* Phòng tập chạy cục bộ. Online thì máy chủ quyết định chết, vật phẩm, thông báo → các hàm này không làm gì */
     const setLocal = fn => {
       const n = fn(localRef.current);
       localRef.current = n;
@@ -282,29 +270,20 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
     const net = practice ? {
       markDead: (role, round) => {
         timers.push(setTimeout(() => setLocal(m => (m.sky.round === round ? { ...m, sky: practiceSky(round + 1, m.sky.cfg, m.sky.map) } : m)), RESPAWN_MS));
-        return Promise.resolve(true);
       },
       claimItem: (key, role) => {
         setLocal(m => ({ ...m, sky: { ...m.sky, taken: { ...(m.sky.taken || {}), [key]: role } } }));
         return Promise.resolve(true);
       },
-      sendLive() {}, sendShot() {}, sendCrash() {}, sendStats() {}, nextRound() {},
       sendFeed: (text, rd) => setFeed(f => [...f.slice(-4), { id: `p${feedId++}`, text, rd, t: Date.now() }]),
-    } : {
-      markDead: (role, round, byCrash) => markDead(roomId, role, round, byCrash),
-      claimItem: (key, role) => claimItem(roomId, key, role),
-      sendLive: st => sendLive(roomId, myRole, st),
-      sendShot: shot => sendShot(roomId, shot),
-      sendCrash: crash => sendCrash(roomId, crash),
-      sendFeed: (text, rd) => sendFeed(roomId, text, rd),
-      sendStats: tally => sendStats(roomId, myRole, tally),
-      nextRound: (round, pl) => nextRound(roomId, round, pl),
-    };
+    } : { markDead() {}, claimItem: () => Promise.resolve(false), sendFeed() {} };
+    const LIVE = { live: true }; // tin trong trận: mất kết nối thì bỏ, không xếp hàng
 
     const s = {
       round: null, me: freshMe(myRole, null, null, false, DEFAULT_CFG), bullets: [], parts: [], disp: {},
       claimed: new Set(), deadSent: new Set(), lastBeep: null, emptyAt: 0, kills: 0,
-      targets: [], mapId: null, shake: 0, shaking: false, crashes: makeCrashBook(), bornAt: clock(), replay: makeReplay(), ended: false, replayShown: null, tally: newTally(null), statsSent: true, hurtBy: new Set(), hitAt: -1,
+      targets: [], mapId: null, shake: 0, shaking: false, crashes: makeCrashBook(), replay: makeReplay(), ended: false, replayShown: null, tally: newTally(null), hurtBy: new Set(), hitAt: -1,
+      fireSeq: 0, missileAt: 0, // số lần bóp cò đã gửi (máy chủ trả lại số đã xử lý để tính đạn còn lại); lúc vừa phóng tên lửa
     };
     // rung màn hình khi có vụ nổ — càng gần máy bay của mình càng rung mạnh
     const shakeAt = (x, y, amt) => {
@@ -317,7 +296,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       // đang tàng hình mà hiện mặt lên thì lộ chỗ
       if (!me.alive || now < me.stealthUntil || now - (me.em?.t ?? 0) < EMOTE_GAP_MS) return;
       me.em = { k, t: now };
-      sendAcc = 1;
+      if (!practice) sendNet("e", { k }, LIVE);
       sfx.emote(k);
     };
     skipRef.current = () => { s.replay.clip = null; };
@@ -332,13 +311,12 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
     };
     let raf = 0;
     let last = performance.now();
-    let sendAcc = 0, slowAcc = 0, hudAcc = 0, smokeAcc = 0;
+    let sendAcc = 0, hudAcc = 0, smokeAcc = 0;
     const nameOf = role => metaRef.current.players?.[role]?.name ?? role;
 
     const resetRound = (sky, players) => {
       s.round = sky.round;
       if (s.tally.mid !== (sky.mid ?? null)) s.tally = newTally(sky.mid ?? null); // trận mới
-      s.statsSent = false;
       s.hurtBy = new Set();
       mouseRef.current.fire2 = keysRef.current.KeyE = false;
       // ván mới: lấy lại bàn phím và chuột, trừ khi đang gõ vào ô nhập
@@ -356,7 +334,11 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       s.deadSent = new Set();
       s.lastBeep = null;
       if (!practice) s.parts = [];
+      s.missileAt = 0;
       shotQueueRef.current = [];
+      hitQueueRef.current = [];
+      pickQueueRef.current = [];
+      fixRef.current = null;
     };
 
     const frame = tnow => {
@@ -395,11 +377,10 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         if (me.hpMax) { me.hp = cfg.hp; me.ammo = cfg.ammoStart; }
         me.hpMax = cfg.hp;
       }
-      if (sky.phase !== "fight" && !s.statsSent) { s.statsSent = true; net.sendStats(s.tally); }
       const unlimited = cfg.ammoStart === 0 || (practice && infAmmoRef.current);
       const maxSpeed = cfg.speed, accel = ACCEL * (cfg.speed / MAX_SPEED);
       const fireCd = 1 / cfg.fireRate;
-      if (me.alive && sky.alive?.[myRole] === false) me.alive = false;
+      if (practice && me.alive && sky.alive?.[myRole] === false) me.alive = false;
 
       /* Đếm ngược */
       if (sky.phase === "fight" && now < sky.startAt) {
@@ -423,14 +404,46 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       // hitbox của mình: có khiên thì tính theo bong bóng khiên
       const myHull = () => ({ x: me.x, y: me.y, a: me.a, ship: me.ship, sh: hasShield() ? 1 : 0 });
       if (me.shieldUntil && now >= me.shieldUntil) { me.shieldEnd = me.shieldUntil; me.shieldUntil = 0; me.shieldHp = 0; }
-      const breakShield = () => {
-        me.shieldEnd = now;
-        me.shieldUntil = 0;
-        me.shieldHp = 0;
+      const shieldFx = () => {
         s.parts.push({ k: "ring", x: me.x, y: me.y, vx: 0, vy: 0, life: 1, fade: 2.2, s: PLANE_R + 8, grow: 36, c: "#b5ebff" });
         burst(s.parts, me.x, me.y, 18, ["#2cc5f6", "#b5ebff", "#ffffff"], 230, 2.4);
         sfx.shieldBreak();
       };
+      const breakShield = () => {
+        me.shieldEnd = now;
+        me.shieldUntil = 0;
+        me.shieldHp = 0;
+        shieldFx();
+      };
+      const fallFx = () => { // máy bay của mình bị hạ
+        me.alive = false;
+        markDeath(s.replay, t, me.x, me.y);
+        me.trail = [];
+        explode(s.parts, me.x, me.y, 1.3);
+        shakeAt(me.x, me.y, 12);
+        sfx.explode();
+      };
+
+      /* ── Online: máu, đạn, hiệu ứng của mình lấy từ máy chủ ── */
+      const mine = !practice && mineRef.current?.rd === round ? mineRef.current : null;
+      if (mine) {
+        if (mine.hp < me.hp) me.flash = 1;
+        me.hp = mine.hp;
+        me.ammo = Math.max(0, mine.ammo - Math.max(0, s.fireSeq - mine.fs)); // trừ cả những phát máy chủ chưa nhận
+        me.rapidUntil = mine.ru;
+        me.tripleUntil = mine.tu;
+        if (me.shieldHp > 0 && mine.shp <= 0 && now < me.shieldUntil - 100) shieldFx(); // khiên vỡ trước khi hết giờ
+        me.shieldUntil = mine.su;
+        me.shieldHp = mine.shp;
+        if (now - s.missileAt > 1000) me.missileUntil = mine.mu; // vừa phóng: chờ máy chủ xác nhận, đừng hiện lại
+        me.stealthUntil = mine.stu;
+      }
+      if (!practice && me.alive && (sky.alive?.[myRole] === false || mine?.al === 0)) fallFx();
+      const fix = fixRef.current;
+      if (fix) {
+        fixRef.current = null;
+        if (fix.rd === round && me.alive) Object.assign(me, { x: fix.x, y: fix.y, vx: fix.vx, vy: fix.vy });
+      }
       const stealthed = () => now < me.stealthUntil;
       me.st = me.alive && stealthed();
       stepFade(me, me.st, dt);
@@ -454,22 +467,15 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         me.flash = 1;
         if (!isCrash) sfx.hit();
         if (me.hp <= 0) {
-          me.alive = false;
-          markDeath(s.replay, t, me.x, me.y);
-          me.trail = [];
-          explode(s.parts, me.x, me.y, 1.3);
-          shakeAt(me.x, me.y, 12);
-          sfx.explode();
+          fallFx();
           net.markDead(myRole, round, isCrash);
           const other = isCrash ? by.slice(6) : null;
           if (by === "zone") s.tally.zone += 1;
           recordDeath(s.tally, round, by !== "zone" && !sameTeam(sky, myRole, foe) ? foe : null, s.hurtBy);
-          net.sendStats(s.tally);
           net.sendFeed(by === "zone" ? `${nameOf(myRole)} chết ngoài bo`
             : other === "target" ? `${nameOf(myRole)} đâm vào mục tiêu`
             : other ? `${nameOf(myRole)} đâm vào ${sameTeam(sky, myRole, other) ? "đồng đội " : ""}${nameOf(other)}`
             : `${nameOf(by)} ${sameTeam(sky, myRole, by) ? "bắn nhầm đồng đội" : weapon === "missile" ? "phóng tên lửa hạ" : "bắn hạ"} ${nameOf(myRole)}`, round);
-          net.sendLive({ x: r1(me.x), y: r1(me.y), vx: 0, vy: 0, a: r3(me.a), hp: 0, al: 0, sh: 0, rd: round, t: now });
         }
       };
 
@@ -540,10 +546,10 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           } else {
             const angles = now < me.tripleUntil ? [me.a - TRIPLE_SPREAD, me.a, me.a + TRIPLE_SPREAD] : [me.a];
             for (const ang of angles) {
-              const b = { px: me.x, py: me.y, x: me.x + Math.cos(ang) * MUZZLE, y: me.y + Math.sin(ang) * MUZZLE, a: ang, v: cfg.bulletSpeed, r: myRole, life: BULLET_LIFE };
-              s.bullets.push(b);
-              net.sendShot({ r: myRole, x: r1(b.x), y: r1(b.y), a: r3(ang), t: now, rd: round });
+              s.bullets.push({ px: me.x, py: me.y, x: me.x + Math.cos(ang) * MUZZLE, y: me.y + Math.sin(ang) * MUZZLE, a: ang, v: cfg.bulletSpeed, r: myRole, life: BULLET_LIFE, mine: true });
             }
+            // máy chủ tự bắn chùm, tự trừ đạn; mình chỉ báo một lần bóp cò
+            if (!practice) sendNet("f", { n: ++s.fireSeq, x: r1(me.x), y: r1(me.y), a: r3(me.a), rd: round }, LIVE);
             muzzleFlash(s.parts, me.x + Math.cos(me.a) * 28, me.y + Math.sin(me.a) * 28, me.a, lookIn(sky, players, myRole).light);
             s.tally.shots += angles.length;
             if (!unlimited) me.ammo -= 1;
@@ -554,19 +560,22 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
 
         // tên lửa: nhặt được thì có cfg.missileTime giây để phóng bằng chuột phải hoặc E
         if (mouse.fire2 || k.KeyE) {
-          if (now < me.missileUntil) {
+          if (now < me.missileUntil && !practice) { // máy chủ chọn mục tiêu và phóng, tên lửa về qua tin "shot"
+            me.missileUntil = 0;
+            s.missileAt = now;
+            sendNet("m", { rd: round }, LIVE);
+          } else if (now < me.missileUntil) {
             me.missileUntil = 0;
             const tg = pickLock(me, lockable());
             const b = { px: me.x, py: me.y, x: me.x + Math.cos(me.a) * MUZZLE, y: me.y + Math.sin(me.a) * MUZZLE, a: me.a, v: MISSILE_SPEED, r: myRole, life: missileLife, m: 1, tg, id: `${myRole}-${now}` };
             s.bullets.push(b);
-            net.sendShot({ r: myRole, x: r1(b.x), y: r1(b.y), a: r3(b.a), t: now, rd: round, m: 1, tg, id: b.id });
             sfx.missile();
           }
           mouse.fire2 = k.KeyE = false;
         }
 
-        // nhặt vật phẩm
-        for (const it of activeItems(sky, now)) {
+        // nhặt vật phẩm (online thì máy chủ xét)
+        if (practice) for (const it of activeItems(sky, now)) {
           if (s.claimed.has(it.key)) continue;
           if (!planeTouches({ ...me, sh: 0 }, it.x, it.y, it.x, it.y, ITEM_TOUCH)) continue;
           s.claimed.add(it.key);
@@ -577,8 +586,8 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
             s.tally.items += 1;
             if (it.type === "heal") m.hp = Math.min(cfg.hp, m.hp + cfg.healAmt);
             if (it.type === "ammo") m.ammo = Math.min(ammoCap(cfg), m.ammo + cfg.ammoPick);
-            if (it.type === "rapid") m.rapidUntil = until + 8000;
-            if (it.type === "triple") m.tripleUntil = until + 8000;
+            if (it.type === "rapid") m.rapidUntil = until + ITEM_BOOST_MS;
+            if (it.type === "triple") m.tripleUntil = until + ITEM_BOOST_MS;
             if (it.type === "shield") { m.shieldUntil = until + cfg.shieldTime * 1000; m.shieldHp = cfg.shieldHp; }
             if (it.type === "missile") m.missileUntil = until + cfg.missileTime * 1000;
             if (it.type === "stealth") { m.stealthUntil = until + (STEALTH_FADE + cfg.stealthTime) * 1000; m.trail = []; m.em = null; sendAcc = 1; sfx.stealth(); }
@@ -594,7 +603,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       /* ── Ngoài bo: mất máu mỗi giây, khiên không đỡ ── */
       const inStorm = me.alive && fighting && outsideZone(zone, me.x, me.y);
       if (!inStorm) me.zoneTick = now + 1000; // ra khỏi bo được 1 giây mới bắt đầu mất máu
-      else while (me.alive && now >= me.zoneTick) { // while: tab ẩn chạy thưa vẫn trừ đủ
+      else while (practice && me.alive && now >= me.zoneTick) { // while: tab ẩn chạy thưa vẫn trừ đủ. Online: máy chủ trừ
         me.zoneTick += 1000;
         burst(s.parts, me.x, me.y, 8, ["#b06bff", "#e9c8ff"], 120, 2.4);
         damage(cfg.zoneDmg, "zone");
@@ -684,16 +693,20 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         }
       };
 
-      // Máy kia đã thấy cú đâm → áp dụng phần của mình. Vẫn xét khi ván vừa chốt để xử hoà.
+      // Online: máy chủ xét cú đâm, báo hướng bật ra; máu và khiên về theo gói vị trí
       const crashes = crashQueueRef.current;
       crashQueueRef.current = [];
       for (const c of crashes) {
-        if (!c || c.rd !== round || c.t < s.bornAt || (c.a !== myRole && c.b !== myRole)) continue;
-        const iAmA = c.a === myRole;
-        const who = iAmA ? c.b : c.a;
-        if (!s.crashes.receive(who, c.t) || !me.alive) continue;
-        if (sky.endAt && c.t > sky.endAt) continue;
-        applyCrash(who, iAmA ? c.nx : -c.nx, iAmA ? c.ny : -c.ny, c.x, c.y, c.t);
+        if (!c || c.rd !== round) continue;
+        const iAmA = c.a === myRole, mineHit = iAmA || c.b === myRole;
+        if (mineHit && me.alive) {
+          [me.vx, me.vy] = iAmA ? c.va : c.vb;
+          sendAcc = 1; // báo vị trí mới ngay
+        }
+        if (!c.hit) { sfx.bump(); shakeAt(c.x, c.y, 3); continue; }
+        explode(s.parts, c.x, c.y, 0.9);
+        sfx.explode();
+        shakeAt(c.x, c.y, mineHit && !(iAmA ? c.sa : c.sb) ? 10 : 5);
       }
 
       if (me.alive && fighting) {
@@ -713,10 +726,9 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           me.y += ny * Math.min(-gap, 8);
           const vn = me.vx * nx + me.vy * ny;
           if (vn < 0) { me.vx -= vn * nx; me.vy -= vn * ny; }
-          if (!isNew) continue;
+          if (!isNew || !practice) continue; // online chỉ đẩy nhau ra, cú đâm do máy chủ xét
           const x = (me.x + d.x) / 2, y = (me.y + d.y) / 2;
           if (who === "target") hitTarget(d, cfg.collideDmg);
-          else net.sendCrash({ a: myRole, b: who, nx: r3(nx), ny: r3(ny), x: r1(x), y: r1(y), t: now, rd: round });
           applyCrash(who, nx, ny, x, y, now);
           if (!me.alive) break;
         }
@@ -726,7 +738,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       const q = shotQueueRef.current;
       shotQueueRef.current = [];
       for (const shot of q) {
-        if (!shot || shot.r === myRole || shot.rd !== round) continue;
+        if (!shot || (shot.r === myRole && !shot.m) || shot.rd !== round) continue; // đạn của mình đã vẽ sẵn; tên lửa thì máy chủ phóng
         const age = Math.max(0, (now - shot.t) / 1000);
         if (shot.m === 2) { // tên lửa đổi mục tiêu giữa đường
           const b = s.bullets.find(x => x.id === shot.id);
@@ -751,8 +763,43 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           px: shot.x - Math.cos(shot.a) * MUZZLE, py: shot.y - Math.sin(shot.a) * MUZZLE,
           x: shot.x + Math.cos(shot.a) * cfg.bulletSpeed * age,
           y: shot.y + Math.sin(shot.a) * cfg.bulletSpeed * age,
-          a: shot.a, v: cfg.bulletSpeed, r: shot.r, life: BULLET_LIFE - age,
+          a: shot.a, v: cfg.bulletSpeed, r: shot.r, life: BULLET_LIFE - age, id: shot.id,
         });
+      }
+
+      /* ── Máy chủ báo đạn trúng: tia lửa, tâm ngắm chớp đỏ, tiếng ── */
+      const hitList = hitQueueRef.current;
+      hitQueueRef.current = [];
+      for (const h of hitList) {
+        if (h.rd !== round) continue;
+        let k = s.bullets.findIndex(b => b.id === h.id);
+        if (k < 0 && h.r === myRole && !h.m) { // đạn của mình vẽ trước, chưa có mã: lấy viên gần chỗ trúng nhất
+          let best = 90;
+          s.bullets.forEach((b, i) => { const d = b.mine ? Math.hypot(b.x - h.x, b.y - h.y) : Infinity; if (d < best) { best = d; k = i; } });
+        }
+        if (k >= 0) s.bullets.splice(k, 1);
+        hitSparks(s.parts, h.x, h.y);
+        if (h.m) { explode(s.parts, h.x, h.y, 0.5); shakeAt(h.x, h.y, 4); sfx.bump(); }
+        if (h.r === myRole && !sameTeam(sky, myRole, h.v)) markHit();
+        if (h.v === myRole) {
+          sfx.hit();
+          if (me.shieldHp > 0) burst(s.parts, me.x, me.y, 6, ["#2cc5f6", "#b5ebff"], 120, 2);
+        }
+      }
+
+      /* ── Máy chủ báo nhặt vật phẩm ── */
+      const picks = pickQueueRef.current;
+      pickQueueRef.current = [];
+      for (const pk of picks) {
+        if (pk.rd !== round) continue;
+        const holder = pk.r === myRole ? me : s.disp[pk.r];
+        if (!holder) continue;
+        const color = ITEM_TYPES[pk.type]?.color ?? "#fff";
+        burst(s.parts, holder.x, holder.y, 14, [color, "#fff"], 140, 2.5);
+        if (pk.r !== myRole) continue;
+        s.parts.push({ k: "ring", x: me.x, y: me.y, vx: 0, vy: 0, life: 1, fade: 2.5, s: 8, grow: 40, c: color });
+        if (pk.type === "stealth") { me.trail = []; me.em = null; sfx.stealth(); }
+        else if (pk.type === "ammo") sfx.ammo(); else sfx.pickup();
       }
 
       /* ── Đạn bay ── */
@@ -763,13 +810,9 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         b.px = b.py = undefined;
         if (b.m) {
           b.swap = (b.swap ?? 0) + dt;
-          if (b.r === myRole && b.swap > RETARGET_S) {
+          if (practice && b.r === myRole && b.swap > RETARGET_S) { // online: máy chủ đổi mục tiêu rồi báo về
             const key = closerTarget(b, targetPos(b.tg), lockable());
-            if (key) {
-              b.swap = 0;
-              b.tg = key;
-              net.sendShot({ r: myRole, x: r1(b.x), y: r1(b.y), a: r3(b.a), t: now, rd: round, m: 2, id: b.id, tg: key });
-            }
+            if (key) { b.swap = 0; b.tg = key; }
           }
           steerMissile(b, targetPos(b.tg), dt, avoid);
           b.puff = (b.puff ?? 0) + dt;
@@ -785,23 +828,14 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         const x1 = wall?.x ?? b.x, y1 = wall?.y ?? b.y;
         const hits = p => planeTouches(p, x0, y0, x1, y1, b.m ? MISSILE_R : BULLET_R);
         const dmg = b.m ? baseCfg.missileDmg ?? DEFAULT_CFG.missileDmg : cfgOf(b.r).bulletDmg;
-        let gone = false;
-        if (b.r !== myRole && !isAlly(sky, b.r, myRole) && me.alive && fighting && hits(myHull())) {
-          gone = true;
-          hitSparks(s.parts, x1, y1);
-          if (!sameTeam(sky, myRole, b.r)) {
-            if (!b.m) bump(s.tally.hits, b.r);
-            bump(s.tally.dmg, b.r, Math.min(dmg, me.hp + (hasShield() ? me.shieldHp : 0)));
-          }
-          damage(dmg, b.r, b.m ? "missile" : "gun");
-        }
+        let gone = false, silent = false;
+        // Online: chạm máy bay thì ẩn viên đạn, còn trúng hay không, mất bao nhiêu máu là máy chủ báo (tin "hit")
+        if (b.r !== myRole && !isAlly(sky, b.r, myRole) && me.alive && fighting && hits(myHull())) gone = silent = true;
         if (!gone) {
           for (const role of Object.keys(s.disp)) {
             const d = s.disp[role];
             if (role === b.r || isAlly(sky, b.r, role) || !d.alive || !hits(d)) continue;
-            gone = true;
-            hitSparks(s.parts, x1, y1);
-            if (b.r === myRole && !sameTeam(sky, myRole, role)) markHit();
+            gone = silent = true;
             break;
           }
         }
@@ -819,7 +853,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           gone = true;
           burst(s.parts, x1, y1, 5, th.debris, 90, 1.6);
         }
-        if (gone && b.m) { explode(s.parts, x1, y1, 0.5); shakeAt(x1, y1, 4); sfx.bump(); }
+        if (gone && b.m && !silent) { explode(s.parts, x1, y1, 0.5); shakeAt(x1, y1, 4); sfx.bump(); }
         if (b.life <= 0) gone = true; // hết giờ bay thì biến mất luôn, tên lửa cũng không nổ
         if (gone) s.bullets.splice(i, 1);
       }
@@ -840,31 +874,11 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
 
       const shieldFrac = now < me.shieldUntil && me.shieldHp > 0 ? Math.round((me.shieldHp / cfg.shieldHp) * 100) / 100 : 0;
 
-      /* ── Gửi trạng thái của mình ── */
+      /* ── Gửi vị trí của mình (máy chủ kiểm tra tốc độ). Máu, chết, sang ván: máy chủ lo ── */
       sendAcc += dt;
-      if (sendAcc >= (me.alive ? 1 / SEND_HZ : 0.5)) {
+      if (!practice && sendAcc >= 1 / SEND_HZ) {
         sendAcc = 0;
-        net.sendLive({
-          x: r1(me.x), y: r1(me.y), vx: r1(me.vx), vy: r1(me.vy), a: r3(me.a), hp: Math.round(me.hp),
-          al: me.alive ? 1 : 0, sh: shieldFrac, st: me.alive && stealthed() ? 1 : 0, em: me.em?.k ?? 0, et: me.em?.t ?? 0, rd: round, t: now,
-        });
-      }
-
-      /* ── Việc chậm (1 lần/giây): người rớt mạng, sang ván mới ── */
-      slowAcc += dt;
-      if (slowAcc >= 1 && !practice) {
-        slowAcc = 0;
-        if (sky.phase === "fight") {
-          for (const role of Object.keys(sky.alive || {})) {
-            if (!sky.alive[role] || s.deadSent.has(role)) continue;
-            const gone = !players?.[role] || players[role].online === false;
-            const idle = zone?.phase === "closed" && role !== myRole && now - (liveRef.current[role]?.t ?? sky.startAt) > ZONE_IDLE_MS;
-            if (!gone && !idle) continue;
-            s.deadSent.add(role);
-            net.markDead(role, round).then(ok => { if (ok) net.sendFeed(`${nameOf(role)} ${gone ? "mất kết nối" : "chết ngoài bo"}`, round); });
-          }
-        }
-        if (sky.phase === "roundEnd" && now >= (sky.endAt ?? 0) + ROUND_END_MS) net.nextRound(round, players);
+        if (me.alive && fighting) sendNet("s", { x: r1(me.x), y: r1(me.y), vx: r1(me.vx), vy: r1(me.vy), a: r3(me.a), rd: round }, LIVE);
       }
 
       /* ── Vẽ ── */

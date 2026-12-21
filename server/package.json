@@ -1,0 +1,19 @@
+{
+  "name": "sky-war-server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Máy chủ game Sky War (WebSocket). Dùng chung luật với src/SkyWar.",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "jose": "^6.3.1",
+    "mongodb": "^7.10.1",
+    "ws": "^8.18.0"
+  }
+}

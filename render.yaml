@@ -1,0 +1,26 @@
+# Máy chủ game Sky War trên Render (gói miễn phí, Singapore cho gần Việt Nam).
+# Render đọc file này khi tạo "Blueprint" từ repo. Trang web vẫn ở Vercel.
+services:
+  - type: web
+    name: sky-war-server
+    runtime: node
+    region: singapore
+    plan: free
+    # Máy chủ dùng chung luật với trang web (src/SkyWar), nên chạy từ gốc repo
+    buildCommand: npm ci --prefix server
+    startCommand: node server/src/index.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true   # Render tự tạo chuỗi ngẫu nhiên, giữ nguyên qua các lần deploy
+      - key: MONGODB_URI
+        sync: false           # dán chuỗi kết nối MongoDB Atlas trong trang Render
+      - key: GOOGLE_CLIENT_ID
+        sync: false           # client id OAuth của Google (đăng nhập Gmail)
+      - key: ALLOWED_ORIGINS
+        value: https://skywar.io.vn,https://www.skywar.io.vn

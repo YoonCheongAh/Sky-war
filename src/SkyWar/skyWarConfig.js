@@ -3,7 +3,7 @@
    Lưu ở rooms/{id}/skycfg; khi bắt đầu trận được chép vào sky.cfg
    để mọi máy dùng cùng một bộ số suốt trận.
 ───────────────────────────────────────────── */
-import { MAP_IDS } from "./skyWarMaps";
+import { MAP_IDS } from "./skyWarMaps.js";
 
 /** Lựa chọn bản đồ: "random" = mỗi ván một map ngẫu nhiên, hoặc id của 1 map cố định */
 export const MAP_CHOICES = ["random", ...MAP_IDS];

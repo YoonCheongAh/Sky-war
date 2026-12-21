@@ -1,6 +1,4 @@
-import { useEffect, useRef, useState } from "react";
-import { ref, onValue, onDisconnect, update } from "firebase/database";
-import { db } from "../firebase";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { readInviteRoom, useRoomUrlSync, copyInviteLink } from "../router";
 import { loadFonts, useGameStyles, isSubmitEnter } from "../shared/gameUi";
@@ -10,7 +8,7 @@ import { DEFAULT_CFG, resetCfg, loadSavedCfg, saveCfgLocal, loadShipLocal, saveS
 import SkyWarSettings from "./SkyWarSettings";
 import PlanePicker from "./PlanePicker";
 import {
-  createSkyRoom, joinSkyRoom, listenSkyMeta, startMatch, leaveSkyRoom,
+  createSkyRoom, joinSkyRoom, listenSkyMeta, startMatch, leaveSkyRoom, holdSkyRoom,
   setCfgField, setCfgAll, pickShip, setTeam, setTeamColor, randomTeams, MAX_PLAYERS,
 } from "./skyWarService";
 import SkyWarGame from "./SkyWarGame";
@@ -20,6 +18,8 @@ import { BitIcon, MapArt, CrownIcon, YouIcon } from "./SkyWarArt";
 import { EMOTES, EMOTE_COLORS } from "./skyWarEmotes";
 import MusicButton from "./MusicButton";
 import { playMusic } from "./skyWarMusic";
+import { AccountBar, AccountModal } from "./AccountPanel";
+import { ACCOUNT_STYLES } from "./accountStyles";
 
 // Font pixel có đủ dấu tiếng Việt (Press Start 2P chỉ dùng cho tên game, mã phòng, số)
 loadFonts("https://fonts.googleapis.com/css2?family=VT323&display=swap");
@@ -345,8 +345,9 @@ function ControlsHelp() {
 }
 
 export default function SkyWarApp() {
-  const { displayName, avatar, isGoogle } = useAuth();
+  const { displayName, avatar, isLoggedIn, updateDisplayName, refresh } = useAuth();
   const [name, setName] = useState("");
+  const [accMode, setAccMode] = useState(null); // null | "login" | "register" | "account"
   const [inputRoom, setInputRoom] = useState(readInviteRoom);
   const [roomId, setRoomId] = useState("");
   const [myRole, setMyRole] = useState("");
@@ -356,11 +357,24 @@ export default function SkyWarApp() {
   const [copied, setCopied] = useState(false);
   const [practice, setPractice] = useState(false);
   useRoomUrlSync(roomId);
-  useGameStyles("skywar-styles", STYLES);
+  useGameStyles("skywar-styles", STYLES + ACCOUNT_STYLES);
 
-  const fieldName = isGoogle ? displayName : (name || displayName);
-  const statusRef = useRef(null);
-  useEffect(() => { statusRef.current = meta?.status ?? null; }, [meta?.status]);
+  const fieldName = name || displayName;
+
+  /** Tên gõ ở sảnh: lưu lại (tài khoản → máy chủ, khách → trong máy) trước khi vào phòng */
+  const saveName = async n => {
+    if (n === displayName) return;
+    try { await updateDisplayName(n); } catch { /* máy chủ tài khoản lỗi: vẫn vào phòng được */ }
+  };
+
+  /* Hết trận hoặc về sảnh → lấy lại thành tích tài khoản (máy chủ vừa cộng) */
+  const matchOver = meta?.sky?.phase === "matchEnd";
+  const inLobby = !roomId;
+  useEffect(() => {
+    if (!isLoggedIn || !(matchOver || inLobby)) return;
+    const t = setTimeout(refresh, inLobby ? 300 : 1500);
+    return () => clearTimeout(t);
+  }, [matchOver, inLobby, isLoggedIn, refresh]);
 
   /* ── Nhạc nền: ở sảnh và phòng chờ; trong trận thì SkyWarGame chọn theo bản đồ ── */
   const inGame = practice || (meta?.status === "playing" && !!meta.sky);
@@ -373,20 +387,11 @@ export default function SkyWarApp() {
     return listenSkyMeta(roomId, setMeta);
   }, [roomId]);
 
-  /* ── Có mặt / mất mạng ── */
+  /* ── Rời phòng → nhả ghế. Mất mạng thì máy chủ tự đánh dấu offline, nối lại được trả đúng ghế ── */
   useEffect(() => {
     if (!roomId || !myRole) return;
-    return onValue(ref(db, ".info/connected"), snap => {
-      if (!snap.val()) return;
-      update(ref(db, `rooms/${roomId}/players/${myRole}`), { online: true }).catch(() => {});
-      onDisconnect(ref(db, `rooms/${roomId}/players/${myRole}/online`)).set(false);
-    });
-  }, [roomId, myRole]);
-
-  /* ── Rời game (đóng game / về Hub) → nhả ghế ── */
-  useEffect(() => {
-    if (!roomId || !myRole) return;
-    return () => { leaveSkyRoom(roomId, myRole, statusRef.current); };
+    holdSkyRoom();
+    return () => { leaveSkyRoom(roomId); };
   }, [roomId, myRole]);
 
   const enterRoom = (id, role) => { setMeta(null); setRoomId(id); setMyRole(role); setError(""); };
@@ -395,6 +400,7 @@ export default function SkyWarApp() {
     const n = fieldName.trim();
     if (!n) { setError("Nhập tên của bạn trước đã."); return; }
     setBusy(true); setError("");
+    await saveName(n);
     try { enterRoom(await createSkyRoom(n, { avatar, ship: loadShipLocal(), cfg: loadSavedCfg() }), "player1"); }
     catch (e) { setError(e?.message || "Không tạo được phòng — thử lại."); }
     finally { setBusy(false); }
@@ -406,9 +412,18 @@ export default function SkyWarApp() {
     if (!n) { setError("Nhập tên của bạn trước đã."); return; }
     if (code.length !== 6) { setError("Mã phòng gồm 6 ký tự."); return; }
     setBusy(true); setError("");
+    await saveName(n);
     try { enterRoom(code, await joinSkyRoom(code, n, { avatar, ship: loadShipLocal() })); }
     catch (e) { setError(e?.message || "Không vào được phòng — thử lại."); }
     finally { setBusy(false); }
+  };
+
+  const closeAcc = useCallback(() => setAccMode(null), []);
+  const openAcc = mode => {
+    // tên khách đang gõ dở: lưu lại để đăng ký dùng luôn; đăng nhập xong ô tên hiện tên tài khoản
+    if (!isLoggedIn && name.trim()) updateDisplayName(name);
+    setName("");
+    setAccMode(mode);
   };
 
   const handleLeave = () => {
@@ -440,12 +455,14 @@ export default function SkyWarApp() {
           <Hero>
             <p className="sw-sub">Không chiến 2–{MAX_PLAYERS} người · mỗi ván 1 mạng · chủ phòng tuỳ chỉnh luật</p>
           </Hero>
+          <AccountBar onOpen={openAcc} />
+          {accMode && <AccountModal mode={accMode} onMode={setAccMode} onClose={closeAcc} />}
           <div className="sw-cards">
             <section className="sw-card-box" aria-labelledby="sw-create-h">
               <h2 id="sw-create-h">Tạo phòng</h2>
               <label className="sw-label" htmlFor="sw-name">Tên phi công</label>
               <input id="sw-name" className="sw-input" value={fieldName} maxLength={NAME_MAX} autoComplete="nickname"
-                disabled={isGoogle} onChange={e => setName(e.target.value)}
+                onChange={e => setName(e.target.value)}
                 onKeyDown={e => { if (isSubmitEnter(e)) handleCreate(); }} />
               <button className="sw-btn sw-btn-primary sw-btn-block" onClick={handleCreate} disabled={busy}>
                 {busy ? "Đang tạo…" : "Tạo phòng mới"}

@@ -24,4 +24,9 @@ export default defineConfig([
       'no-empty': ['error', { allowEmptyCatch: false }],
     },
   },
+  {
+    // máy chủ game chạy trên Node.js
+    files: ['server/**/*.js'],
+    languageOptions: { globals: globals.node },
+  },
 ])
