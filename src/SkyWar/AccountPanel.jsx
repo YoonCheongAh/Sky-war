@@ -154,16 +154,20 @@ export function SignIn({ mode, onMode }) {
         <input id="sw-u" className="sw-input" value={username} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20}
           onChange={e => setUsername(e.target.value.toLowerCase())} autoFocus />
         {isReg && <div className="sw-hint">3–20 ký tự: chữ thường không dấu, số, dấu chấm, gạch dưới.</div>}
-        <label className="sw-label" htmlFor="sw-p">Mật khẩu</label>
-        <input id="sw-p" className="sw-input" type="password" value={password} maxLength={100}
-          autoComplete={isReg ? "new-password" : "current-password"} onChange={e => setPassword(e.target.value)} />
-        {isReg && (
-          <>
-            <label className="sw-label" htmlFor="sw-p2">Nhập lại mật khẩu</label>
-            <input id="sw-p2" className="sw-input" type="password" value={password2} maxLength={100} autoComplete="new-password" onChange={e => setPassword2(e.target.value)} />
-            <div className="sw-hint">Tên phi công (hiện trong trận) đặt ở bước sau.</div>
-          </>
-        )}
+        {/* đổi: đăng ký thì hai ô mật khẩu nằm cạnh nhau cho bảng thấp lại, vừa màn hình */}
+        <div className={isReg ? "sw-pw-row" : undefined}>
+          <div>
+            <label className="sw-label" htmlFor="sw-p">Mật khẩu</label>
+            <input id="sw-p" className="sw-input" type="password" value={password} maxLength={100}
+              autoComplete={isReg ? "new-password" : "current-password"} onChange={e => setPassword(e.target.value)} />
+          </div>
+          {isReg && (
+            <div>
+              <label className="sw-label" htmlFor="sw-p2">Nhập lại mật khẩu</label>
+              <input id="sw-p2" className="sw-input" type="password" value={password2} maxLength={100} autoComplete="new-password" onChange={e => setPassword2(e.target.value)} />
+            </div>
+          )}
+        </div>
         <button className="sw-btn sw-btn-primary sw-btn-block" type="submit" disabled={busy || !username || !password}>
           {busy ? "Đang xử lý…" : isReg ? "Tạo tài khoản" : "Đăng nhập"}
         </button>
@@ -194,18 +198,29 @@ function AccountView() {
     return () => { alive = false; };
   }, [listMatches]);
 
+  // báo thành công tự tắt sau vài giây
+  useEffect(() => {
+    if (!msg?.ok) return;
+    const t = setTimeout(() => setMsg(null), 3000);
+    return () => clearTimeout(t);
+  }, [msg]);
+
   if (!user) return null;
-  const run = async (fn, okText) => {
+  // đổi: thông báo hiện ngay tại chỗ vừa thao tác (at = "avatar" | "pw" | "google"),
+  // không chèn ở đầu hộp thoại nữa → nội dung không bị đẩy trôi xuống
+  const run = async (at, fn, okText) => {
     setBusy(true); setMsg(null);
-    try { await fn(); setMsg({ ok: true, text: okText }); } catch (x) { setMsg({ ok: false, text: x.message }); }
+    try { await fn(); setMsg({ at, ok: true, text: okText }); } catch (x) { setMsg({ at, ok: false, text: x.message }); }
     setBusy(false);
   };
+  const note = at => msg?.at === at && (
+    <span className={`sw-acc-note ${msg.ok ? "ok" : "bad"}`} role="status">{msg.text}</span>
+  );
   const s = user.stats ?? {};
 
   return (
     <>
       <h2 id="sw-modal-h">Tài khoản</h2>
-      {msg && <div className={msg.ok ? "sw-form-ok" : "sw-form-err"} role="status">{msg.text}</div>}
       <div className="sw-acc-stats" style={{ marginBottom: 14 }}>
         <span className="sw-acc-stat">Trận<b>{s.matches ?? 0}</b></span>
         <span className="sw-acc-stat">Thắng<b>{s.wins ?? 0}</b></span>
@@ -214,15 +229,15 @@ function AccountView() {
       </div>
 
       <div className="sw-label">Phi công <b style={{ color: "#fff", fontWeight: 400 }}>{user.name}</b>{user.username ? ` · đăng nhập bằng @${user.username}` : ""}</div>
-      <h3>Ảnh đại diện</h3>
+      <h3 className="sw-h3-row">Ảnh đại diện{note("avatar")}</h3>
       <AvatarPicker value={avatarChoice(user)} disabled={busy} googlePhoto={user.googlePhoto}
-        onChange={v => run(() => changeAvatar(v), "Đã đổi ảnh.")} />
+        onChange={v => run("avatar", () => changeAvatar(v), "Đã đổi ảnh.")} />
 
       <h3>{user.hasPassword ? "Đổi mật khẩu" : "Thêm tên đăng nhập + mật khẩu"}</h3>
       {!user.hasPassword && <div className="sw-hint" style={{ marginTop: 0 }}>Để đăng nhập được cả khi không dùng Gmail.</div>}
       <form onSubmit={e => {
         e.preventDefault();
-        run(async () => { await setPassword({ username: user.username ?? username, password: pw, current }); setPw(""); setCurrent(""); },
+        run("pw", async () => { await setPassword({ username: user.username ?? username, password: pw, current }); setPw(""); setCurrent(""); },
           user.hasPassword ? "Đã đổi mật khẩu." : "Đã thêm. Giờ đăng nhập được bằng tên đăng nhập + mật khẩu.");
       }}>
         {user.username
@@ -239,13 +254,15 @@ function AccountView() {
         <label className="sw-label" htmlFor="sw-ap">Mật khẩu mới</label>
         <input id="sw-ap" className="sw-input" type="password" value={pw} autoComplete="new-password" maxLength={100} onChange={e => setPw(e.target.value)} />
         <button className="sw-btn sw-btn-block" type="submit" disabled={busy || !pw || (!user.username && !username)}>Lưu mật khẩu</button>
+        {note("pw")}
       </form>
 
       {!user.google && googleClientId && (<>
         <h3>Gắn Gmail</h3>
         <div className="sw-hint" style={{ marginTop: 0 }}>Gắn rồi thì bấm nút Google là vào đúng tài khoản này.</div>
         <GoogleButton clientId={googleClientId} text="continue_with"
-          onCredential={c => run(() => loginGoogle(c), "Đã gắn Gmail vào tài khoản.")} />
+          onCredential={c => run("google", () => loginGoogle(c), "Đã gắn Gmail vào tài khoản.")} />
+        {note("google")}
       </>)}
 
       <h3>Trận gần đây</h3>

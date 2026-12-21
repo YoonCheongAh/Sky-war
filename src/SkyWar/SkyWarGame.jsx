@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { on as onNet, send as sendNet } from "./skyWarNet";
 import UserAvatar from "../components/UserAvatar";
 import { prefersReducedMotion } from "../shared/gameUi";
@@ -7,7 +7,7 @@ import {
   BUMP_COOLDOWN, RAPID_MULT, TRIPLE_SPREAD, ITEM_TYPES, TARGET_COLORS, MUZZLE, BULLET_R, ITEM_TOUCH, STEALTH_FADE, RETARGET_S, ITEM_BOOST_MS,
   pathBlocked, planeGap, planeTouches, planeTerrainHit, activeItems, dropSpot, missileAvoids, drawMap, drawZone, drawClouds, drawWeather,
   drawPlane, drawPlaneLabel, drawShadow, pushTrail, drawTrail, drawBullet, drawMissile, drawLock, drawItem, drawCrosshair, drawParticles, drawEmote,
-  burst, explode, muzzleFlash, hitSparks, stepParticles, makeTargets, stepTarget,
+  burst, explode, muzzleFlash, hitSparks, stepParticles, makeTargets, stepTarget, mapLayer,
 } from "./skyWarEngine";
 import {
   SLOTS, TEAM_IDS, onlineRoles, teamInfo, lookIn, shipIn, sideOf, sameTeam, isAlly, spawnOf, randomSpawns, startProblem, shipCfg,
@@ -32,6 +32,7 @@ import { sfx, isMuted, setMuted } from "./skyWarSound";
 import { playMusic, tuneMusic, refreshMusic } from "./skyWarMusic";
 import MusicButton from "./MusicButton";
 import Modal from "./hub/Modal";
+import { Backdrop } from "./hub/Stage";
 import { ControlsHelp } from "./room/ControlsHelp";
 
 const NO_AVATAR = "/none.png"; // ảnh mặc định của web (AuthContext) → thay bằng đầu phi công
@@ -39,6 +40,20 @@ const SEND_HZ = 20;
 const RESPAWN_MS = 1500;
 const TARGET_RESPAWN_MS = 2500;
 const TYPING = new Set(["text", "number", "search"]); // đang gõ chữ/số thì WASD là gõ, không phải bay
+/** mới: cửa sổ không đúng 16:9 thì hai dải thừa cạnh khung trận hiện nền bản đồ phóng to, mờ và tối đi
+    (chép một lần mỗi bản đồ, không tốn gì mỗi khung) thay cho dải màu trơn */
+function MapBackdrop({ mapId }) {
+  // ref dạng hàm: lớp nền (portal) có sau một nhịp render, canvas gắn vào lúc nào thì vẽ lúc đó
+  const paint = useCallback(c => {
+    if (!c) return;
+    const src = mapLayer(getMap(mapId)).canvas;
+    c.width = src.width;
+    c.height = src.height;
+    c.getContext("2d").drawImage(src, 0, 0);
+  }, [mapId]);
+  return <Backdrop><canvas key={mapId} ref={paint} className="sw-backdrop" aria-hidden="true" /></Backdrop>;
+}
+
 /** Khoá chuột vào canvas nếu đang bật. Trình duyệt từ chối (chưa có cú bấm nào) thì thôi, màn hình sẽ nhắc bấm. */
 function grabMouse(canvas, lock, clicked = false) {
   if (!canLock || !lock.on || (lock.freed && !clicked) || document.pointerLockElement === canvas) return;
@@ -1132,6 +1147,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
 
   return (
     <div className={`sw-game${teams ? " teams" : ""}${replaying ? " replay" : ""}`}>
+      {mapId && <MapBackdrop mapId={mapId} />}
       <canvas ref={canvasRef} className="sw-canvas" role="img" tabIndex={-1} onContextMenu={e => e.preventDefault()}
         aria-label="Chiến trường Sky War nhìn từ trên cao. WASD hoặc mũi tên để bay, rê chuột để ngắm, chuột trái để bắn, chuột phải hoặc E để phóng tên lửa, Esc mở menu." />
 

@@ -23,6 +23,12 @@ export const ACCOUNT_STYLES = `
 .sw-gbtn{display:flex;justify-content:center;min-height:44px;}
 .sw-form-err{background:#a5321a;color:#fff;border:4px solid var(--ink);padding:6px 10px;margin:0 0 12px;font-size:19px;}
 .sw-form-ok{background:#2f7a3a;color:#fff;border:4px solid var(--ink);padding:6px 10px;margin:0 0 12px;font-size:19px;}
+/* mới: thông báo nhỏ ngay tại chỗ vừa thao tác (cạnh tiêu đề "Ảnh đại diện", dưới nút lưu…) */
+.sw-acc-note{display:block;margin-top:var(--sp-2);padding:2px 10px;border:3px solid var(--ink);font-size:var(--fs-s);color:var(--text);}
+.sw-acc-note.ok{background:var(--ok-dk);color:var(--ink);}
+.sw-acc-note.bad{background:var(--err);}
+.sw-h3-row{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;}
+.sw-h3-row .sw-acc-note{display:inline-block;margin:0;line-height:1.2;}
 .sw-hint{color:var(--dim);font-size:17px;margin:-8px 0 12px;}
 .sw-hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;}
 .sw-hist li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:6px 10px;background:var(--well);border:4px solid var(--ink);font-size:18px;}

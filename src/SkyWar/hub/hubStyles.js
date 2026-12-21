@@ -11,6 +11,9 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
 /* mới: lớp mép phủ cả cửa sổ, cùng tỉ lệ với khung; chỉ phần tử con mới nhận chuột */
 .sw-edges{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;}
 .sw-edges .sw-modal-bg,.sw-edges .sw-login-foot,.sw-edges .sw-corner-btn{pointer-events:auto;}
+/* mới: lớp nền phủ cả cửa sổ, dưới khung (trận: bản đồ phóng to, mờ, tối đi để lấp hai dải thừa) */
+.sw-back{position:absolute;inset:0;overflow:hidden;pointer-events:none;}
+.sw-backdrop{position:absolute;left:-32px;top:-32px;width:calc(100% + 64px);height:calc(100% + 64px);object-fit:cover;filter:blur(12px) brightness(.45) saturate(.8);}
 
 /* Tấm thép có đinh tán 4 góc */
 .sw-shell .sw-card-box,.sw-panel{position:relative;border:4px solid var(--ink);border-radius:0;
@@ -68,9 +71,19 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
 
 /* Đăng nhập + tạo phi công */
 .sw-login-dim{position:absolute;inset:0;background:rgba(26,30,46,.45);}
-.sw-login-panel{position:absolute;left:50%;top:128px;width:440px;transform:translateX(-50%);padding:28px 22px 18px;max-height:566px;overflow:auto;}
+/* đổi: logo, bảng, chân trang xếp dọc trong lớp mép (đúng chiều cao cửa sổ thật) → không đè nhau, không bị cắt
+   khi khung phóng lấp cửa sổ. Bảng tự co và cuộn nếu cửa sổ quá thấp. */
+.sw-login-col{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:var(--sp-3);padding:10px var(--sp-4) 8px;
+  pointer-events:none;animation:swFadeIn .35s ease-out both;}
+.sw-login-col > *{pointer-events:auto;}
+.sw-login-col .sw-logo-sm{position:static;flex:none;font-size:44px;line-height:1.15;padding-bottom:14px;}
+.sw-shell .sw-login-panel{flex:0 1 auto;min-height:0;margin:auto 0;width:520px;padding:20px 22px 16px;overflow:auto;}
+.sw-shell .sw-login-panel h2{margin-bottom:10px;}
+.sw-login-panel .sw-tabs{margin-bottom:12px;}
 .sw-login-panel .sw-input{margin-bottom:10px;}
-.sw-login-foot{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:19px;color:#fff;text-shadow:2px 2px 0 var(--ink);}
+.sw-login-panel .sw-or{margin:10px 0;}
+.sw-pw-row{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3);}
+.sw-login-foot{flex:none;margin:0;text-align:center;font-size:19px;color:#fff;text-shadow:2px 2px 0 var(--ink);}
 .sw-login-foot a{color:var(--acc);}
 .sw-corner-btn{position:absolute;right:16px;top:16px;}
 .sw-pilot-panel{position:absolute;left:50%;top:50%;width:640px;transform:translate(-50%,-50%);padding:28px 24px 22px;}
@@ -132,8 +145,9 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
   font-size:24px;color:#fff;animation:swToastIn .2s steps(3);z-index:5;}
 
 /* Hộp thoại */
-.sw-shell .sw-modal-bg{position:absolute;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(26,30,46,.72);}
-.sw-shell .sw-modal{width:min(480px,100%);max-height:680px;overflow:auto;padding:26px 20px 20px;position:relative;}
+/* đổi: flex + max-height:100% → hộp thoại luôn vừa chiều cao vùng chứa (cửa sổ thật khi nằm trong <Edges>), dài thì cuộn bên trong */
+.sw-shell .sw-modal-bg{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(26,30,46,.72);}
+.sw-shell .sw-modal{width:min(480px,100%);max-height:100%;overflow:auto;padding:26px 20px 20px;position:relative;}
 .sw-shell .sw-modal-wide{width:1100px;}
 .sw-shell .sw-modal-x{position:absolute;top:16px;right:14px;min-height:40px;min-width:40px;padding:0;z-index:1;}
 .sw-menu{width:540px;}

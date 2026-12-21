@@ -21,6 +21,7 @@ const measure = safe => {
   return { k, w, h };
 };
 const EdgeLayer = createContext(null);
+const BackLayer = createContext(null);
 
 /** Đặt nội dung bám mép cửa sổ (toạ độ theo pixel khung, đã nhân tỉ lệ) */
 export function Edges({ children }) {
@@ -28,9 +29,16 @@ export function Edges({ children }) {
   return node ? createPortal(children, node) : null;
 }
 
+/** mới: nội dung phủ kín cửa sổ, nằm DƯỚI khung (vd. nền mờ lấp hai dải thừa bên cạnh trận đấu) */
+export function Backdrop({ children }) {
+  const node = useContext(BackLayer);
+  return node ? createPortal(children, node) : null;
+}
+
 export default function Stage({ bg = "#1a1e2e", children, label, safe = null }) {
   const [v, setV] = useState(() => measure(safe));
   const [layer, setLayer] = useState(null);
+  const [back, setBack] = useState(null);
   useEffect(() => {
     const on = () => setV(measure(safe));
     on();
@@ -39,10 +47,13 @@ export default function Stage({ bg = "#1a1e2e", children, label, safe = null }) 
   }, [safe]);
   return (
     <div className="sw-shell" style={{ background: bg }}>
+      <div ref={setBack} className="sw-back" />
       <EdgeLayer.Provider value={layer}>
-        <main className="sw-st" aria-label={label} style={{ transform: `translate(-50%,-50%) scale(${v.k})` }}>
-          {children}
-        </main>
+        <BackLayer.Provider value={back}>
+          <main className="sw-st" aria-label={label} style={{ transform: `translate(-50%,-50%) scale(${v.k})` }}>
+            {children}
+          </main>
+        </BackLayer.Provider>
       </EdgeLayer.Provider>
       <div ref={setLayer} className="sw-edges" style={{ width: v.w / v.k, height: v.h / v.k, transform: `scale(${v.k})` }} />
     </div>
