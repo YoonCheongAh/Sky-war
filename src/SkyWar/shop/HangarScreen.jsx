@@ -117,7 +117,7 @@ function PlaneCard({ kind, lv, saved, draft, color, gold, scrap, busy, onDraft, 
   );
 }
 
-export default function HangarScreen({ onExit, onShop, tab: tab0 = "plane" }) {
+export default function HangarScreen({ onExit, tab: tab0 = "plane" }) {
   const { user, levelPlane, setPlaneAlloc } = useAuth();
   const planes = cleanPlanes(user?.planes);
   const saved = cleanAlloc(user?.alloc, user?.planes);
@@ -189,7 +189,7 @@ export default function HangarScreen({ onExit, onShop, tab: tab0 = "plane" }) {
         </nav>
         <Wallet user={user} />
       </header>
-      {tab === "helper" ? <HelperBay onShop={onShop} /> : <>
+      {tab === "helper" ? <HelperBay /> : <>
       <p className={`sw-hangar-msg${msg?.bad ? " bad" : ""}`} role="status">
         {msg?.text ?? `Mỗi lần lên cấp được ${POINTS_PER_LV} điểm, tự cộng vào chỉ số bạn thích. Đặt lại miễn phí. Bốn màu cùng kiểu dùng chung cấp và điểm.`}
       </p>

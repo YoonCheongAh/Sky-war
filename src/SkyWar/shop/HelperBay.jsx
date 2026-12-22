@@ -5,6 +5,8 @@
    Chưa có máy bay nào đủ cấp mở ô thì ô đó hiện biểu tượng cấm, không lắp được (equipCap, máy chủ cũng chặn).
    Mỗi lần đổi gửi ngay lên máy chủ (POST /me/equip), thứ tự trong equip = thứ tự ô.
    Dùng chung: Xưởng (tab Trợ thủ) và ải viễn chinh (hộp "Chỉnh drone", truyền ship đang chọn).
+   Khung dưới danh sách: thuê / nâng cấp trợ thủ đang xem (HelperUpgrade, như ở Cửa hàng).
+   Bấm thẻ đã thuê = lắp vào ô đang chọn; nút "Nâng" trên thẻ hoặc bấm thẻ chưa thuê = chỉ xem để thuê / nâng.
 ───────────────────────────────────────────── */
 import { useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
@@ -14,6 +16,7 @@ import { loadShipLocal } from "../skyWarConfig";
 import { HELPERS, RARITIES, ROLES, SLOT_LEVELS, BONUS_LABEL, helperOf, effectText, helperBonus } from "../skyWarHelpers";
 import { cleanPlanes, equipCap } from "../skyWarHangar";
 import { HelperFace } from "./HelperArt";
+import HelperUpgrade from "./HelperUpgrade";
 
 const SIDES = ["trái", "phải"];
 
@@ -31,7 +34,7 @@ export function BanIcon({ size = 44 }) {
   );
 }
 
-export default function HelperBay({ onShop, ship: shipProp }) {
+export default function HelperBay({ ship: shipProp }) {
   const { user, equipHelpers } = useAuth();
   const owned = user?.helpers ?? {};
   const equip = user?.equip ?? [];
@@ -41,20 +44,23 @@ export default function HelperBay({ onShop, ship: shipProp }) {
   const [sel, setSel] = useState(() => Math.min(equip.length, cap - 1));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [focus, setFocus] = useState(() => equip[0] ?? HELPERS.find(x => owned[x.id])?.id ?? HELPERS[0].id); // trợ thủ đang xem để nâng
   const banText = i => `Ô ${i + 1} cần một máy bay Lv${SLOT_LEVELS[i]}: nâng máy bay ở tab "Máy bay" của Xưởng.`;
 
-  const save = async (next, text) => {
+  const run = async (fn, text) => {
     setBusy(true);
     setMsg(null);
-    try { await equipHelpers(next); setMsg({ text }); }
+    try { await fn(); setMsg({ text }); }
     catch (e) { setMsg({ text: e?.message || "Không đổi được, thử lại nhé.", bad: true }); }
     finally { setBusy(false); }
   };
+  const save = (next, text) => run(() => equipHelpers(next), text);
 
   /** Lắp trợ thủ vào ô đang chọn: đã ở ô kia thì đổi chỗ, ô trước còn trống thì lấp ô trước */
   const put = id => {
     const h = helperOf(id);
-    if (!owned[id]) { setMsg({ text: `Chưa thuê ${h.name}: thuê ở Cửa hàng trước nhé.`, bad: true }); return; }
+    setFocus(id);
+    if (!owned[id]) { setMsg({ text: `Chưa thuê ${h.name}: bấm "Thuê" ở khung dưới.`, bad: true }); return; }
     if (sel >= cap) { setMsg({ text: banText(sel), bad: true }); return; }
     const next = equip.slice(0, cap);
     const at = next.indexOf(id);
@@ -99,7 +105,7 @@ export default function HelperBay({ onShop, ship: shipProp }) {
     }
     return (
       <div key={i} className={`sw-wing-slot${sel === i ? " sel" : ""}`}>
-        <button type="button" className={`sw-wing-slotbox${x ? "" : " empty"}`} aria-pressed={sel === i} onClick={() => setSel(i)}
+        <button type="button" className={`sw-wing-slotbox${x ? "" : " empty"}`} aria-pressed={sel === i} onClick={() => { setSel(i); if (id) setFocus(id); }}
           aria-label={x ? `Ô ${i + 1}: ${x.name} cấp ${owned[id]}. Bấm để chọn ô này` : `Ô ${i + 1} đang trống. Bấm để chọn ô này`}>
           {x ? <HelperFace helper={x} size={84} /> : <span>Trống</span>}
         </button>
@@ -152,7 +158,8 @@ export default function HelperBay({ onShop, ship: shipProp }) {
             const l = owned[x.id] ?? 0;
             const at = equip.indexOf(x.id);
             return (
-              <button key={x.id} type="button" className={`sw-wing-card r-${x.rarity}${l ? "" : " not"}${at >= 0 ? " on" : ""}`} disabled={busy}
+              <div key={x.id} className={`sw-wing-cardbox${focus === x.id ? " focus" : ""}`}>
+              <button type="button" className={`sw-wing-card r-${x.rarity}${l ? "" : " not"}${at >= 0 ? " on" : ""}`} disabled={busy}
                 onClick={() => put(x.id)}
                 aria-label={`${x.name}, ${RARITIES[x.rarity].name}, ${l ? `cấp ${l}` : "chưa thuê"}${at >= 0 ? `, đang ở ô ${at + 1}` : ""}`}>
                 <HelperFace helper={x} owned={!!l} size={60} />
@@ -163,12 +170,13 @@ export default function HelperBay({ onShop, ship: shipProp }) {
                 </span>
                 {at >= 0 && <i className="sw-wing-tag">Ô {at + 1}</i>}
               </button>
+              {l > 0 && <button type="button" className="sw-btn sw-btn-sm sw-wing-up" onClick={() => setFocus(x.id)} aria-pressed={focus === x.id}
+                aria-label={`Xem nâng cấp ${x.name}`} title="Xem nâng cấp">Nâng</button>}
+              </div>
             );
           })}
         </div>
-        {onShop && ownedCount < HELPERS.length && (
-          <button type="button" className="sw-btn sw-btn-sm sw-wing-shop" onClick={onShop}>Thuê thêm ở Cửa hàng →</button>
-        )}
+        <HelperUpgrade id={focus} busy={busy} run={run} compact headingId="sw-wing-up-h" />
       </section>
     </div>
   );

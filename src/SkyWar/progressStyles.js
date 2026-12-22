@@ -334,7 +334,19 @@ button.sw-slot-box{border-style:solid;border-color:var(--ink);background:var(--w
 .sw-wing-info em{font-style:normal;font-size:var(--fs-xs);color:var(--ok-lt);line-height:1.15;}
 .sw-wing-card.not .sw-wing-info em{color:var(--faint);}
 .sw-wing-tag{position:absolute;top:-4px;right:-4px;font-style:normal;font-size:var(--fs-xs);padding:0 6px;background:var(--acc);color:var(--ink);border:3px solid var(--ink);}
-.sw-wing-shop{align-self:flex-end;}
+.sw-wing-cardbox{position:relative;display:flex;}
+.sw-wing-cardbox .sw-wing-card{flex:1;padding-right:62px;}
+.sw-wing-cardbox.focus .sw-wing-card{outline:3px solid var(--acc);outline-offset:-3px;}
+.sw-shell .sw-wing-up{position:absolute;right:6px;bottom:6px;min-height:0;padding:0 8px;font-size:var(--fs-xs);}
+.sw-shell .sw-wing-up[aria-pressed="true"]{background:var(--acc);color:var(--ink);}
+/* khung thuê / nâng thu gọn dưới danh sách trợ thủ ở Xưởng (HelperUpgrade compact) */
+.sw-hdetail.compact{flex:none;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;padding:8px 10px;}
+.sw-shell .sw-hdetail.compact h2{font-size:var(--fs-l);margin:0 0 2px;}
+.sw-hdetail.compact .sw-rarity{margin-bottom:3px;}
+.sw-hdetail.compact .sw-effects-list{gap:3px;}
+.sw-hdetail.compact .sw-effects-list li{padding:2px 6px;}
+.sw-hdetail.compact .sw-hdetail-act{grid-column:1 / -1;margin-top:0;}
+.sw-hdetail.compact .sw-hdetail-short{grid-column:1 / -1;min-height:0;}
 
 /* Ải đánh cùng nhau */
 .sw-excoop{display:flex;align-items:center;gap:10px;margin-left:auto;padding:4px 10px;background:var(--panel);border:4px solid var(--ink);}
