@@ -26,6 +26,7 @@ import { FoeLibrary, WaveInfo, BookIcon, InfoIcon } from "./FoeBook";
 import { createExpRoom, joinSkyRoom } from "../skyWarService";
 import CoopRoom from "./CoopRoom";
 import SocialLayer from "../social/SocialLayer";
+import { StageDot, StageFlag } from "./MapMarks";
 import { nodesOf, regionsOf, ART_W, ART_H, ART_OX, ART_OY, mapArtUrl, cloudArtUrl } from "./exMapArt";
 
 const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
@@ -88,8 +89,9 @@ function StageMap({ ch, cleared, sel, onSel, ship }) {
             className={`sw-exnode${done ? " done" : ""}${open && !done ? " next" : ""}${boss ? " boss" : hasElite(st) ? " elite" : ""}${sel === st.n ? " sel" : ""}`}
             style={{ left: x, top: y }} onClick={() => onSel(st.n)}
             aria-label={`Ải ${stageLabel(st.n)}: ${st.name}${done ? ", đã qua" : open ? ", đang mở" : ", chưa mở"}`}>
-            {boss ? <Skull /> : <span className="sw-num">{st.n}</span>}
-            {done && <i className="sw-exnode-ok" aria-hidden="true">✓</i>}
+            <StageDot big={boss} />
+            <span className="sw-exnode-in">{boss ? <Skull /> : <span className="sw-num">{st.n}</span>}</span>
+            {done && <StageFlag />}
           </button>
         );
       })}

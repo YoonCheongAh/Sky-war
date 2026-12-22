@@ -6,14 +6,15 @@
    Mỗi lần đổi gửi ngay lên máy chủ (POST /me/equip), thứ tự trong equip = thứ tự ô.
    Dùng chung: Xưởng (tab Trợ thủ) và ải viễn chinh (hộp "Chỉnh drone", truyền ship đang chọn).
    Khung dưới danh sách: thuê / nâng cấp trợ thủ đang xem (HelperUpgrade, như ở Cửa hàng).
-   Bấm thẻ đã thuê = lắp vào ô đang chọn; nút "Nâng" trên thẻ hoặc bấm thẻ chưa thuê = chỉ xem để thuê / nâng.
+   Bấm thẻ đã thuê = lắp vào ô đang chọn; nút "Nâng" trên thẻ = nâng ngay một cấp (thiếu vàng / mảnh thì báo);
+   bấm thẻ chưa thuê = xem ở khung dưới để thuê.
 ───────────────────────────────────────────── */
 import { useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import PixelSprite from "../PixelSprite";
 import { KINDS } from "../skyWarTeams";
 import { loadShipLocal } from "../skyWarConfig";
-import { HELPERS, RARITIES, ROLES, SLOT_LEVELS, BONUS_LABEL, helperOf, effectText, helperBonus } from "../skyWarHelpers";
+import { HELPERS, RARITIES, ROLES, SLOT_LEVELS, BONUS_LABEL, helperOf, helperCost, effectText, helperBonus } from "../skyWarHelpers";
 import { cleanPlanes, equipCap } from "../skyWarHangar";
 import { HelperFace } from "./HelperArt";
 import HelperUpgrade from "./HelperUpgrade";
@@ -35,7 +36,7 @@ export function BanIcon({ size = 44 }) {
 }
 
 export default function HelperBay({ ship: shipProp }) {
-  const { user, equipHelpers } = useAuth();
+  const { user, equipHelpers, levelHelper } = useAuth();
   const owned = user?.helpers ?? {};
   const equip = user?.equip ?? [];
   const planes = cleanPlanes(user?.planes);
@@ -55,6 +56,17 @@ export default function HelperBay({ ship: shipProp }) {
     finally { setBusy(false); }
   };
   const save = (next, text) => run(() => equipHelpers(next), text);
+
+  /** Nút "Nâng" trên thẻ: nâng ngay một cấp; thiếu vàng / mảnh thì chỉ báo (khung dưới cũng chuyển sang trợ thủ đó) */
+  const gold = user?.gold ?? 0, shards = user?.shards ?? 0;
+  const upTitle = (id, lv) => { const c = helperCost(id, lv); return `Lên cấp ${lv + 1}: ${c.gold.toLocaleString("vi-VN")} vàng${c.shards ? ` + ${c.shards} mảnh trợ thủ` : ""}`; };
+  const levelUp = (id, lv) => {
+    const h = helperOf(id), c = helperCost(id, lv);
+    setFocus(id);
+    if (gold < c.gold) { setMsg({ text: `Nâng ${h.name} còn thiếu ${(c.gold - gold).toLocaleString("vi-VN")} vàng.`, bad: true }); return; }
+    if (shards < c.shards) { setMsg({ text: `Nâng ${h.name} còn thiếu ${c.shards - shards} mảnh trợ thủ.`, bad: true }); return; }
+    run(() => levelHelper(id), `${h.name} lên cấp ${lv + 1}!`);
+  };
 
   /** Lắp trợ thủ vào ô đang chọn: đã ở ô kia thì đổi chỗ, ô trước còn trống thì lấp ô trước */
   const put = id => {
@@ -170,8 +182,8 @@ export default function HelperBay({ ship: shipProp }) {
                 </span>
                 {at >= 0 && <i className="sw-wing-tag">Ô {at + 1}</i>}
               </button>
-              {l > 0 && <button type="button" className="sw-btn sw-btn-sm sw-wing-up" onClick={() => setFocus(x.id)} aria-pressed={focus === x.id}
-                aria-label={`Xem nâng cấp ${x.name}`} title="Xem nâng cấp">Nâng</button>}
+              {l > 0 && helperCost(x.id, l) && <button type="button" className="sw-btn sw-btn-sm sw-wing-up" disabled={busy}
+                onClick={() => levelUp(x.id, l)} aria-label={`Nâng ${x.name} lên cấp ${l + 1}`} title={upTitle(x.id, l)}>Nâng</button>}
               </div>
             );
           })}
