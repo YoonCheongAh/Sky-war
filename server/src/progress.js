@@ -21,11 +21,11 @@ import { ObjectId } from "mongodb";
 import { users } from "./db.js";
 import { AuthError, getUser } from "./auth.js";
 import { addExp } from "../../src/SkyWar/skyWarProgress.js";
-import { helperOf, helperCost, cleanOwned, cleanEquip, rewardBonus, HELPER_MAX_LV } from "../../src/SkyWar/skyWarHelpers.js";
+import { helperOf, helperCost, cleanOwned, cleanEquip, rewardBonus, HELPER_MAX_LV, SLOT_LEVELS } from "../../src/SkyWar/skyWarHelpers.js";
 import { KINDS } from "../../src/SkyWar/skyWarTeams.js";
 import { pvpReward, PVP_CAP } from "../../src/SkyWar/skyWarArena.js";
 import { RANK_MODES, RANK_START, rankRec } from "../../src/SkyWar/skyWarRank.js";
-import { gearOf, activeHelpers, cleanPlanes, cleanAlloc, allocOk, planeUpCost, PLANE_MAX_LV } from "../../src/SkyWar/skyWarHangar.js";
+import { gearOf, equipCap, activeHelpers, cleanPlanes, cleanAlloc, allocOk, planeUpCost, PLANE_MAX_LV } from "../../src/SkyWar/skyWarHangar.js";
 import {
   stageOf, canPlay, stageReward, withBonus, stageMinMs, RUN_MAX_MS, REPLAY_CAP, vnDay, rollLoot, lootTotal,
 } from "../../src/SkyWar/skyWarExpedition.js";
@@ -66,7 +66,7 @@ export async function levelHelper(uid, { id } = {}) {
   // thuê trợ thủ mà còn ô trống thì mang theo luôn
   if (lv === 0) {
     const equip = cleanEquip(res.equip, res.helpers);
-    const next = cleanEquip([...equip, id], res.helpers);
+    const next = cleanEquip([...equip, id], res.helpers).slice(0, equipCap(res.planes));
     if (next.length > equip.length) return (await c.findOneAndUpdate({ _id: u._id }, { $set: { equip: next } }, { returnDocument: "after" })) ?? res;
   }
   return res;
@@ -77,6 +77,8 @@ export async function setEquip(uid, { ids } = {}) {
   const c = col();
   const u = await mustUser(uid);
   const equip = cleanEquip(ids, u.helpers);
+  const cap = equipCap(u.planes); // chưa có máy bay đủ cấp mở ô thì cấm lắp ô đó
+  if (equip.length > cap) throw new AuthError(400, `Ô ${cap + 1} cần một máy bay Lv${SLOT_LEVELS[cap]}: nâng máy bay ở Xưởng trước nhé.`);
   return (await c.findOneAndUpdate({ _id: u._id }, { $set: { equip } }, { returnDocument: "after" })) ?? u;
 }
 

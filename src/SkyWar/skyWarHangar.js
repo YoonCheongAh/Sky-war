@@ -6,7 +6,7 @@
    người chơi tự cộng vào chỉ số mình thích (máu, sát thương, tốc bắn, tốc bay, đạn). Mỗi chỉ số chỉ được
    cộng tối đa STAT_CAPS[kiểu] lần: hạng nặng cộng máu được nhiều lần, cơ động thì tốc bắn / tốc bay.
    Tổng số lần cộng được nhiều hơn số điểm có, nên phải chọn. Đổi cách cộng thì miễn phí (đặt lại).
-   Cấp máy bay cũng mở ô trợ thủ (Lv3 ô 1, Lv5 ô 2, xem skyWarHelpers.js). Có tác dụng ở mọi chế độ.
+   Cấp máy bay cũng mở ô trợ thủ (ô 1 có sẵn từ Lv1, Lv5 mở ô 2, xem skyWarHelpers.js). Có tác dụng ở mọi chế độ.
 
    Tài khoản lưu:  planes = [cấp nặng, cấp cân bằng, cấp cơ động]   scrap = số mảnh sắt
                    alloc  = [[số lần cộng từng chỉ số theo PLANE_STATS] × 3 kiểu]
@@ -121,6 +121,9 @@ export const planeLvOf = (gear, ship) => cleanPlanes(gear?.p)[kindIdx(ship)];
 
 /** Trợ thủ thật sự bay theo: chỉ những ô máy bay đang lái đã mở */
 export const activeHelpers = (gear, ship) => cleanLoadout(gear?.h).slice(0, slotCount(planeLvOf(gear, ship)));
+
+/** Số ô được lắp trợ thủ: theo máy bay cấp cao nhất (chưa có máy bay nào Lv5 thì cấm lắp ô 2) */
+export const equipCap = planes => slotCount(Math.max(...cleanPlanes(planes)));
 
 /** Điểm đã cộng của máy bay đang lái */
 export const allocOfShip = (gear, ship) => cleanAlloc(gear?.a, gear?.p)[kindIdx(ship)];

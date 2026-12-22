@@ -3,7 +3,7 @@
    Mỗi lần lên cấp được POINTS_PER_LV điểm; người chơi bấm + / − để tự cộng vào chỉ số,
    mỗi chỉ số có giới hạn số lần cộng theo kiểu máy bay (STAT_CAPS). Bấm "Lưu điểm" mới gửi lên máy chủ,
    rời màn khi còn thay đổi chưa lưu thì tự lưu. Đặt lại (về 0 rồi cộng lại) miễn phí.
-   Bốn màu cùng kiểu dùng chung cấp và điểm. Lv3 mở ô trợ thủ 1, Lv5 mở ô 2.
+   Bốn màu cùng kiểu dùng chung cấp và điểm. Ô trợ thủ 1 có sẵn từ Lv1, Lv5 mở ô 2.
 ───────────────────────────────────────────── */
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";

@@ -49,10 +49,10 @@ test("hiệu ứng tăng đều theo cấp và chữ hiển thị đúng", () =>
   assert.equal(effectText(nav, 2), "+2,5%");
 });
 
-test("ô mang theo mở theo cấp máy bay (Lv3, Lv5); chỉ mang trợ thủ đã thuê, không trùng, tối đa 2", () => {
-  assert.deepEqual(SLOT_LEVELS, [3, 5]);
-  assert.equal(slotCount(1), 0);
-  assert.equal(slotCount(2), 0);
+test("ô mang theo mở theo cấp máy bay (Lv1, Lv5); chỉ mang trợ thủ đã thuê, không trùng, tối đa 2", () => {
+  assert.deepEqual(SLOT_LEVELS, [1, 5]);
+  assert.equal(slotCount(1), 1);
+  assert.equal(slotCount(2), 1);
   assert.equal(slotCount(3), 1);
   assert.equal(slotCount(4), 1);
   assert.equal(slotCount(5), 2);

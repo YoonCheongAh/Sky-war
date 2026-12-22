@@ -20,6 +20,8 @@ import {
   CHAPTERS, STAGES, FOES, REPLAY_CAP, COOP_MAX, stageOf, stageLabel, stageReward, withBonus, expeditionCfg, hasBoss, hasElite, canPlay, cleanLoot, lootPreview,
 } from "../skyWarExpedition";
 import { HelperFace, Scrap, Shard, Wallet } from "../shop/HelperArt";
+import HelperBay from "../shop/HelperBay";
+import Modal from "../hub/Modal";
 import { createExpRoom, joinSkyRoom } from "../skyWarService";
 import CoopRoom from "./CoopRoom";
 import SocialLayer from "../social/SocialLayer";
@@ -141,7 +143,7 @@ function CoopBox({ busy, onCreate, onJoin }) {
   );
 }
 
-function StageDetail({ n, cleared, user, ship, onShip, onGo, busy, err }) {
+function StageDetail({ n, cleared, user, ship, onShip, onGo, onBay, busy, err }) {
   const st = stageOf(n);
   const first = n > cleared;
   const gear = gearOf(user);
@@ -197,6 +199,7 @@ function StageDetail({ n, cleared, user, ship, onShip, onGo, busy, err }) {
           if (planeLv < need) return <span key={i} className="sw-exgear-lock">Ô {i + 1}: máy bay Lv{need}</span>;
           return h ? <HelperFace key={i} helper={helperOf(h.id)} size={40} /> : <span key={i} className="sw-exgear-lock">Ô {i + 1} trống</span>;
         })}
+        <button type="button" className="sw-btn sw-btn-sm sw-exgear-edit" onClick={onBay} title="Lắp, tháo, đổi chỗ drone (giống tab Trợ thủ ở Xưởng)">Chỉnh drone</button>
       </div>
       {err && <p className="sw-load-err" role="alert">{err}</p>}
       <button className="sw-btn sw-btn-primary sw-btn-block" disabled={busy} onClick={onGo}>{busy ? "Đang chuẩn bị…" : "Xuất kích"}</button>
@@ -250,6 +253,7 @@ export default function ExpeditionApp({ onExit, coopCode = null }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [coop, setCoop] = useState(null); // { roomId, role }
+  const [bay, setBay] = useState(false); // hộp chỉnh drone nhanh (dùng chung giao diện tab Trợ thủ ở Xưởng)
   const [ch, setCh] = useState(() => stageOf(Math.min(cleared + 1, STAGES.length))?.chapter ?? 1); // chương đang xem
   const pickChapter = id => {
     setCh(id);
@@ -260,11 +264,11 @@ export default function ExpeditionApp({ onExit, coopCode = null }) {
 
   useEffect(() => { if (!battle) playMusic({ track: "title" }); }, [battle]);
   useEffect(() => {
-    if (battle || coop) return undefined;
+    if (battle || coop || bay) return undefined; // hộp chỉnh drone đang mở thì Esc chỉ đóng hộp
     const k = e => { if (e.key === "Escape") onExit(); };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [battle, coop, onExit]);
+  }, [battle, coop, bay, onExit]);
 
   const onShip = s => { setShip(s); saveShipLocal(s); };
 
@@ -356,9 +360,15 @@ export default function ExpeditionApp({ onExit, coopCode = null }) {
             </div>
             <StageMap ch={ch} cleared={cleared} sel={sel} onSel={setSel} ship={ship} />
           </section>
-          <StageDetail n={sel} cleared={cleared} user={user} ship={ship} onShip={onShip} onGo={() => go(sel)} busy={busy} err={err} />
+          <StageDetail n={sel} cleared={cleared} user={user} ship={ship} onShip={onShip} onGo={() => go(sel)} onBay={() => setBay(true)} busy={busy} err={err} />
         </div>
       </div>
+      {bay && (
+        <Modal title="Chỉnh drone" wide className="sw-ex-wingmodal" onClose={() => setBay(false)}>
+          <h2 className="sw-room-h">Chỉnh drone bay kèm</h2>
+          <HelperBay ship={ship} />
+        </Modal>
+      )}
       <SocialLayer />
     </Stage>
   );

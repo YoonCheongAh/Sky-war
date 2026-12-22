@@ -255,6 +255,12 @@ button.sw-slot-box{border-style:solid;border-color:var(--ink);background:var(--w
 .sw-wing-slotbox.empty{border-style:dashed;background:var(--well2);}
 .sw-wing-slot.sel .sw-wing-slotbox{outline:4px solid var(--acc);outline-offset:2px;}
 .sw-wing-slotbox:focus-visible{outline:4px solid var(--text);outline-offset:2px;}
+.sw-wing-slotbox.ban{border-style:dashed;background:var(--well2);cursor:not-allowed;}
+.sw-ban{display:block;fill:var(--bad);}
+.sw-wing-need.bad{color:var(--bad-lt);}
+.sw-ex-wingmodal{display:flex;flex-direction:column;gap:10px;}
+.sw-ex-wingmodal .sw-wing{flex:none;height:560px;}
+.sw-exgear-edit{margin-left:auto;}
 .sw-wing-swap{align-self:center;}
 .sw-wing-kinds{width:100%;border-collapse:collapse;font-size:var(--fs-xs);}
 .sw-wing-kinds caption{text-align:left;color:var(--faint);padding-bottom:4px;}

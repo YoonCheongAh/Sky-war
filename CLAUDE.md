@@ -77,7 +77,9 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
   - Đông người: thêm quái thường (`coopWaves`, +50% mỗi người thêm), tinh anh/trùm trâu hơn (`coopMul`).
   - Bị hạ thì xem tiếp; nhóm quét sạch đợt thì người bị hạ hồi sinh với nửa máu (đầu đợt sau). Cả nhóm bị hạ là thua. Không tạm dừng khi mở Esc.
 - **Trợ thủ:** người dùng muốn là **máy bay nhỏ (drone) bay kèm**, không phải người. 13 chiếc (thường / hiếm / sử thi), 4 dáng theo vai trò (tấn công / hỗ trợ / tiện ích / kinh tế), cấp 1–10. Thuê = vàng; nâng = vàng + mảnh trợ thủ (thường `lv`, hiếm `lv+1`, sử thi `lv+2` mảnh).
-  - Mang tối đa 2; số ô theo **cấp máy bay đang lái**: Lv3 → 1 ô, Lv5 → 2 ô (người dùng chọn). Có tác dụng ở **mọi chế độ**, kể cả PvP.
+  - Mang tối đa 2; số ô theo **cấp máy bay đang lái**: Lv1 → 1 ô, Lv5 → 2 ô (`SLOT_LEVELS = [1, 5]`, người dùng đổi ngày 22/12/2026 để thống nhất). Có tác dụng ở **mọi chế độ** (PvP, rank, ải một mình, ải cùng nhau), cùng một luật `activeHelpers`.
+  - Cấm lắp ô chưa mở: `equipCap(planes)` = số ô theo máy bay cấp cao nhất; Xưởng / Cửa hàng hiện biểu tượng cấm (`BanIcon` trong `HelperBay.jsx`), máy chủ `setEquip` cũng chặn.
+  - Bảng chọn ải có nút "Chỉnh drone" mở hộp thoại dùng lại `HelperBay` (truyền `ship` đang chọn).
 - **Xưởng máy bay:** mỗi kiểu (nặng / cân bằng / cơ động) Lv1–10, 4 màu dùng chung cấp. Nâng = vàng + mảnh sắt.
   - **Cộng điểm tự chọn** (người dùng muốn người chơi "flex" chỉ số): mỗi lần lên cấp được `POINTS_PER_LV` = 3 điểm, bấm +/− cộng vào máu / sát thương / tốc bắn / tốc bay / đạn (`PLANE_STATS`, mỗi lần +1% / +1% / +1% / +0,8% / +4%). Mỗi chỉ số có giới hạn số lần theo kiểu (`STAT_CAPS`, giao diện hiện "còn N"), tổng giới hạn > tổng điểm nên phải chọn. Đặt lại miễn phí.
   - Lưu ở `users.alloc` (`[[5 số] × 3 kiểu]`), lệnh `POST /hangar/alloc` (`setAlloc`, kiểm `allocOk`). Gear thêm `a`; `planeCfg` = kiểu → `applyAlloc` → trợ thủ. Màn Xưởng giữ bản nháp, bấm "Lưu điểm" mới gửi, rời màn thì tự lưu.

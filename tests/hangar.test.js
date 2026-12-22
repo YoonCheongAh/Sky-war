@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   PLANE_MAX_LV, PLANE_STATS, STAT_CAPS, POINTS_PER_LV, planeUpCost, planeTotalCost, cleanPlanes, cleanAlloc, allocOk,
-  pointsOf, freePoints, applyAlloc, gearOf, cleanGear, activeHelpers, planeLvOf, planeCfg, kindIdx, testGear,
+  pointsOf, freePoints, applyAlloc, gearOf, cleanGear, activeHelpers, planeLvOf, planeCfg, kindIdx, testGear, equipCap,
 } from "../src/SkyWar/skyWarHangar.js";
 import { HELPER_IDS, HELPER_MAX_LV, applyHelpers } from "../src/SkyWar/skyWarHelpers.js";
 import { normCfg } from "../src/SkyWar/skyWarConfig.js";
@@ -84,17 +84,21 @@ test("trợ thủ bay theo tuỳ cấp máy bay đang lái", () => {
   assert.equal(kindIdx(7), 1);
   assert.equal(kindIdx(11), 2);
   assert.equal(planeLvOf(gear, 6), 3);
-  assert.deepEqual(activeHelpers(gear, 0), [], "hạng nặng Lv1: chưa có ô");
+  assert.deepEqual(activeHelpers(gear, 0), [{ id: "gunner", lv: 4 }], "hạng nặng Lv1: một ô");
   assert.deepEqual(activeHelpers(gear, 5), [{ id: "gunner", lv: 4 }], "cân bằng Lv3: một ô");
   assert.equal(activeHelpers(gear, 9).length, 2, "cơ động Lv5: hai ô");
   assert.equal(activeHelpers(null, 9).length, 0);
+  // lắp được mấy ô: theo máy bay cấp cao nhất; chưa có máy bay Lv5 thì cấm lắp ô 2
+  assert.equal(equipCap(undefined), 1);
+  assert.equal(equipCap([4, 4, 4]), 1);
+  assert.equal(equipCap([1, 5, 2]), 2);
 });
 
 test("chỉ số trận = kiểu máy bay → cấp máy bay → trợ thủ đang bay theo", () => {
   const cfg = normCfg(null);
   const gear = { p: [1, 5, 1], a: [null, [4, 0, 4, 4, 0]], h: [{ id: "gunner", lv: 10 }] };
   assert.deepEqual(planeCfg(cfg, 4, null), shipCfg(cfg, 4));
-  assert.deepEqual(planeCfg(cfg, 0, gear), shipCfg(cfg, 0), "Lv1, chưa có ô: như gốc");
+  assert.deepEqual(planeCfg(cfg, 0, gear), applyHelpers(shipCfg(cfg, 0), gear.h), "Lv1: ô 1 đã có trợ thủ bay theo");
   assert.deepEqual(planeCfg(cfg, 4, gear), applyHelpers(applyAlloc(shipCfg(cfg, 4), [4, 0, 4, 4, 0]), gear.h));
   // phòng tập thử drone: máy bay tạm đủ cấp mở 2 ô, giữ nguyên điểm đã cộng
   const t = testGear(gear, [{ id: "medic", lv: 3 }]);

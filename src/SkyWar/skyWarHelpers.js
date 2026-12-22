@@ -3,7 +3,7 @@
 
    Trợ thủ là máy bay nhỏ (drone) bay kèm hai bên máy bay chính, mỗi chiếc một vai trò và dáng riêng.
    Thuê bằng vàng ở Cửa hàng; nâng cấp 1 → 10 cần vàng + mảnh trợ thủ (rơi hiếm từ quái ở ải viễn chinh).
-   Mang theo tối đa 2 chiếc. Số ô theo cấp của máy bay đang lái: Lv3 mở ô 1, Lv5 mở ô 2
+   Mang theo tối đa 2 chiếc. Số ô theo cấp của máy bay đang lái: ô 1 mở sẵn từ Lv1, Lv5 mở ô 2
    (cấp máy bay ở skyWarHangar.js). Có tác dụng ở mọi chế độ.
 
    Tài khoản lưu:  helpers = { [id]: cấp }   equip = [id, id]   shards = số mảnh   (máy chủ là nguồn sự thật)
@@ -18,7 +18,7 @@
 ───────────────────────────────────────────── */
 export const HELPER_MAX_LV = 10;
 /** Cấp máy bay đang lái cần để mở từng ô mang theo */
-export const SLOT_LEVELS = [3, 5];
+export const SLOT_LEVELS = [1, 5];
 
 /* shards: mảnh cần thêm khi nâng từ cấp lv = lv + shards */
 export const RARITIES = {

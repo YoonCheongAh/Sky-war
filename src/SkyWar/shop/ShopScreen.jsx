@@ -1,6 +1,6 @@
 /* ─────────────────────────────────────────────
    Cửa hàng: thuê (vàng) và nâng cấp (vàng + mảnh trợ thủ) trợ thủ, chọn 2 trợ thủ mang theo.
-   Ô 1 bay theo khi máy bay đang lái đạt Lv3, ô 2 khi Lv5 (nâng máy bay ở Xưởng).
+   Ô 1 bay theo ngay từ máy bay Lv1, ô 2 khi máy bay đang lái đạt Lv5 (nâng máy bay ở Xưởng).
    Máy chủ trừ vàng/mảnh và lưu (skyWarHelpers.js là bảng giá, hiệu ứng dùng chung).
 ───────────────────────────────────────────── */
 import { useEffect, useMemo, useState } from "react";
@@ -8,7 +8,8 @@ import { useAuth } from "../../auth/AuthContext";
 import {
   HELPERS, RARITIES, ROLES, HELPER_MAX_LV, SLOT_LEVELS, helperOf, helperCost, effectText, helperBonus, BONUS_LABEL,
 } from "../skyWarHelpers";
-import { cleanPlanes } from "../skyWarHangar";
+import { cleanPlanes, equipCap } from "../skyWarHangar";
+import { BanIcon } from "./HelperBay";
 import { KINDS } from "../skyWarTeams";
 import { BitIcon } from "../SkyWarArt";
 import { HelperFace, StatIcon, Shard, Wallet } from "./HelperArt";
@@ -34,7 +35,7 @@ export default function ShopScreen({ onExit, onBay }) {
   const gold = user?.gold ?? 0;
   const shards = user?.shards ?? 0;
   const planes = cleanPlanes(user?.planes);
-  const slots = SLOT_LEVELS.length;
+  const slots = equipCap(user?.planes); // ô chưa có máy bay đủ cấp thì cấm lắp
   const [pick, setPick] = useState(() => equip[0] ?? HELPERS[0].id);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null); // { text, bad }
@@ -63,13 +64,13 @@ export default function ShopScreen({ onExit, onBay }) {
   const toggle = () => {
     if (isOn) return run(() => equipHelpers(equip.filter(id => id !== pick)), `${h.name} ở lại căn cứ.`);
     if (equip.length >= slots) {
-      setMsg({ text: "Hết ô: bỏ bớt một trợ thủ để đổi.", bad: true });
+      setMsg({ text: slots < SLOT_LEVELS.length ? `Ô ${slots + 1} cần một máy bay Lv${SLOT_LEVELS[slots]}: nâng máy bay ở Xưởng trước nhé.` : "Hết ô: bỏ bớt một trợ thủ để đổi.", bad: true });
       return null;
     }
     return run(() => equipHelpers([...equip, pick]), `${h.name} sẽ bay cùng bạn.`);
   };
 
-  const bonus = helperBonus(equip.map(id => ({ id, lv: owned[id] })));
+  const bonus = helperBonus(equip.slice(0, slots).map(id => ({ id, lv: owned[id] })));
   return (
     <div className="sw-shop">
       <header className="sw-shop-head">
@@ -104,7 +105,7 @@ export default function ShopScreen({ onExit, onBay }) {
         <aside className="sw-shop-side">
           <section className="sw-panel sw-shop-slots" aria-labelledby="sw-slots-h">
             <div className="sw-slots-head">
-              <h2 className="sw-room-h" id="sw-slots-h">Mang theo · {equip.length}/{slots}</h2>
+              <h2 className="sw-room-h" id="sw-slots-h">Mang theo · {Math.min(equip.length, slots)}/{slots}</h2>
               {onBay && <button type="button" className="sw-btn sw-btn-sm" onClick={onBay} title="Xưởng máy bay → Trợ thủ">Sắp xếp đội</button>}
             </div>
             <div className="sw-slots">
@@ -113,7 +114,9 @@ export default function ShopScreen({ onExit, onBay }) {
                 const x = id && helperOf(id);
                 return x
                   ? <button key={i} className="sw-slot-box" onClick={() => setPick(id)} aria-label={`Ô ${i + 1}: ${x.name}, bay theo khi máy bay Lv${need}`} title={`Bay theo khi máy bay Lv${need}`}><HelperFace helper={x} size={56} /></button>
-                  : <span key={i} className="sw-slot-box empty" title={`Bay theo khi máy bay Lv${need}`}>Lv{need}</span>;
+                  : i >= slots
+                    ? <span key={i} className="sw-slot-box empty ban" title={`Cấm lắp: cần một máy bay Lv${need}`} aria-label={`Ô ${i + 1} bị khoá: cần một máy bay Lv${need}`}><BanIcon size={36} /></span>
+                    : <span key={i} className="sw-slot-box empty" title={`Bay theo khi máy bay Lv${need}`}>Lv{need}</span>;
               })}
             </div>
             <p className="sw-slot-note">Ô 1 bay theo khi máy bay đạt Lv{SLOT_LEVELS[0]}, ô 2 khi Lv{SLOT_LEVELS[1]}. Máy bay của bạn:{" "}
