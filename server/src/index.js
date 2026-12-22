@@ -7,7 +7,7 @@
      PORT             — cổng (Render tự đặt), mặc định 2567
      ALLOWED_ORIGINS  — các trang được phép kết nối, cách nhau dấu phẩy
                         (vd. https://skywar.io.vn,https://www.skywar.io.vn). Bỏ trống = cho tất cả (lúc phát triển).
-     MONGODB_URI      — chuỗi kết nối MongoDB Atlas. Bỏ trống = chỉ chơi kiểu khách
+     MONGODB_URI      — chuỗi kết nối MongoDB Atlas. Bỏ trống = không có tài khoản nên không vào phòng được (trang web vẫn mở phòng tập)
      JWT_SECRET       — khoá ký vé đăng nhập (chuỗi ngẫu nhiên dài)
      GOOGLE_CLIENT_ID — client id OAuth của Google để đăng nhập bằng Gmail
 ───────────────────────────────────────────── */
@@ -18,6 +18,7 @@ import { handle, closed, tickAll, roomOfCid, roomCount, setUser } from "./rooms.
 import { connectDb } from "./db.js";
 import { makeApi } from "./api.js";
 import { readToken, getUser } from "./auth.js";
+import { gearOf } from "../../src/SkyWar/skyWarHangar.js";
 
 const PORT = Number(process.env.PORT) || 2567;
 const ORIGINS = (process.env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
@@ -33,7 +34,7 @@ const server = http.createServer(async (req, res) => {
   res.end();
 });
 
-/** Đọc vé đăng nhập gửi qua WebSocket; vé sai hoặc không có → khách */
+/** Đọc vé đăng nhập gửi qua WebSocket; vé sai, không có hoặc chưa có phi công → chưa đăng nhập (không vào phòng được) */
 async function authConn(conn, token) {
   const seq = ++conn.authSeq;
   let user = null;
@@ -42,8 +43,8 @@ async function authConn(conn, token) {
     try {
       const doc = await getUser(uid);
       // chưa đặt tên phi công thì chưa được vào phòng
-      if (doc?.pilot) user = { id: uid, name: doc.pilot, avatar: doc.avatar || "", level: doc.level ?? 1 };
-    } catch { /* cơ sở dữ liệu lỗi: chơi như khách */ }
+      if (doc?.pilot) user = { id: uid, name: doc.pilot, avatar: doc.avatar || "", level: doc.level ?? 1, gear: gearOf(doc), cleared: doc.exped?.cleared ?? 0 };
+    } catch { /* cơ sở dữ liệu lỗi: coi như chưa đăng nhập */ }
   }
   if (seq !== conn.authSeq) return; // đã có lần đăng nhập mới hơn
   setUser(conn, user);

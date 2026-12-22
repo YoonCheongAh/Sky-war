@@ -35,13 +35,21 @@ export async function createSkyRoom(name, { avatar = "", ship, cfg = DEFAULT_CFG
   return (await ask("create", { name, avatar, ship: ship ?? null, cfg }, "Không tạo được phòng — thử lại.")).room;
 }
 
-export async function joinSkyRoom(roomId, name, { avatar = "", ship } = {}) {
-  return (await ask("join", { room: roomId, name, avatar, ship: ship ?? null }, "Không vào được phòng — thử lại.")).role;
+export async function joinSkyRoom(roomId, name, { avatar = "", ship, exped = false } = {}) {
+  return (await ask("join", { room: roomId, name, avatar, ship: ship ?? null, exped }, "Không vào được phòng — thử lại.")).role;
 }
+
+/** Ải viễn chinh đánh cùng nhau: tạo phòng ải (tối đa 3 người), chủ phòng đổi ải */
+export async function createExpRoom(stage, { ship } = {}) {
+  return (await ask("create", { exped: stage, ship: ship ?? null }, "Không tạo được phòng ải — thử lại.")).room;
+}
+/** Chủ phòng ải xuất kích (báo rõ lý do nếu chưa được, vd. có người chưa mở ải) */
+export const startCoop = () => request("start").then(r => (r.ok ? true : Promise.reject(new Error(r.err || "Chưa xuất kích được."))));
+export const setExpStage = stage => request("expStage", { stage }).then(r => (r.ok ? true : Promise.reject(new Error(r.err || "Không đổi được ải."))));
 
 /** Nghe trạng thái phòng (phòng chờ + ván đấu) */
 export function listenSkyMeta(roomId, cb) {
-  const toState = m => ({ status: m.status, players: m.players, sky: m.sky, skycfg: m.skycfg, cfg: normCfg(m.skycfg) });
+  const toState = m => ({ status: m.status, players: m.players, sky: m.sky, skycfg: m.skycfg, cfg: normCfg(m.skycfg), exped: m.exped ?? 0 });
   const lost = () => cb({ status: "lost", players: {}, sky: null, skycfg: null, cfg: normCfg(null) });
   if (lastMeta?.room === roomId) cb(toState(lastMeta));
   const offs = [

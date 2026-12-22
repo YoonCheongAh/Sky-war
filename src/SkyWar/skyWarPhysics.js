@@ -91,21 +91,23 @@ function segSeg([ax, ay, bx, by], [cx, cy, dx, dy]) {
   );
 }
 
-/** Hitbox của máy bay {x, y, a, sh, ship} thành các đoạn thẳng có bán kính */
+/** Hitbox của máy bay {x, y, a, sh, ship, scale?} thành các đoạn thẳng có bán kính.
+    scale: quái tinh anh / trùm trong ải viễn chinh to hơn (người chơi luôn là 1) */
 function hitShapes(p) {
   if (p.sh > 0) return [{ seg: [p.x, p.y, p.x, p.y], r: SHIELD_R }];
   const c = Math.cos(p.a), s = Math.sin(p.a);
+  const k = p.scale ?? 1;
   const wing = WING_AT[(p.ship ?? 0) % 12]; // 12..23 là bản xám của 0..11
   return HULL.map(({ a, b, r }, i) => {
     const f = i ? wing : 0;
-    const a0 = a[0] + f, b0 = b[0] + f;
-    return { seg: [p.x + a0 * c - a[1] * s, p.y + a0 * s + a[1] * c, p.x + b0 * c - b[1] * s, p.y + b0 * s + b[1] * c], r };
+    const a0 = (a[0] + f) * k, b0 = (b[0] + f) * k, a1 = a[1] * k, b1 = b[1] * k;
+    return { seg: [p.x + a0 * c - a1 * s, p.y + a0 * s + a1 * c, p.x + b0 * c - b1 * s, p.y + b0 * s + b1 * c], r: r * k };
   });
 }
 
 /** Khoảng hở giữa hai máy bay; âm = đang chồng lên nhau */
 export function planeGap(p, q) {
-  if (Math.hypot(p.x - q.x, p.y - q.y) > 100) return 100;
+  if (Math.hypot(p.x - q.x, p.y - q.y) > 100 * Math.max(p.scale ?? 1, q.scale ?? 1)) return 100;
   let gap = Infinity;
   const other = hitShapes(q);
   for (const m of hitShapes(p)) for (const n of other) gap = Math.min(gap, segSeg(m.seg, n.seg) - m.r - n.r);

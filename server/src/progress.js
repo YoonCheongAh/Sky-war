@@ -1,0 +1,178 @@
+/* ─────────────────────────────────────────────
+   Sky War: cửa hàng trợ thủ, xưởng máy bay và ải viễn chinh trên máy chủ.
+
+   Tài khoản (users) thêm các trường:
+     helpers  { [id]: cấp }                    trợ thủ đã thuê
+     equip    [id, id]                         trợ thủ đang mang theo (ô nào dùng được tuỳ cấp máy bay)
+     planes   [cấp nặng, cân bằng, cơ động]     cấp từng kiểu máy bay (thiếu = 1)
+     scrap    số mảnh sắt                       nâng cấp máy bay
+     shards   số mảnh trợ thủ                   nâng cấp trợ thủ
+     exped    { cleared, day, n }              số ải đã qua; ngày (giờ VN) và số lượt thưởng lặp lại đã nhận hôm đó
+     expRun   { id, stage, at, ship, loot }    vé của lượt vào ải đang chơi (mỗi tài khoản một vé), kèm bảng rơi đã gieo
+
+   Vàng và mảnh chỉ trừ/cộng bằng một lệnh cập nhật có điều kiện (đủ vàng, đúng cấp, đúng vé)
+   nên bấm hai lần, mở hai tab hay gửi lại yêu cầu cũng không bị trừ hay cộng hai lần.
+───────────────────────────────────────────── */
+import { randomBytes } from "node:crypto";
+import { users } from "./db.js";
+import { AuthError, getUser } from "./auth.js";
+import { addExp } from "../../src/SkyWar/skyWarProgress.js";
+import { helperOf, helperCost, cleanOwned, cleanEquip, rewardBonus, HELPER_MAX_LV } from "../../src/SkyWar/skyWarHelpers.js";
+import { KINDS } from "../../src/SkyWar/skyWarTeams.js";
+import { gearOf, activeHelpers, cleanPlanes, planeUpCost, PLANE_MAX_LV } from "../../src/SkyWar/skyWarHangar.js";
+import {
+  stageOf, canPlay, stageReward, withBonus, stageMinMs, RUN_MAX_MS, REPLAY_CAP, vnDay, rollLoot, lootTotal,
+} from "../../src/SkyWar/skyWarExpedition.js";
+
+const vn = v => v.toLocaleString("vi-VN");
+
+const mustUser = uid => getUser(uid).then(u => {
+  if (!u) throw new AuthError(401, "Tài khoản không còn tồn tại.");
+  return u;
+});
+function col() {
+  const c = users();
+  if (!c) throw new AuthError(503, "Máy chủ tài khoản đang bận, thử lại sau.");
+  return c;
+}
+
+/* ── Cửa hàng ── */
+
+/** Thuê (cấp 0 → 1, chỉ vàng) hoặc nâng cấp một trợ thủ (vàng + mảnh trợ thủ) */
+export async function levelHelper(uid, { id } = {}) {
+  const h = helperOf(id);
+  if (!h) throw new AuthError(400, "Không có trợ thủ này.");
+  const c = col();
+  const u = await mustUser(uid);
+  const lv = cleanOwned(u.helpers)[id] ?? 0;
+  if (lv >= HELPER_MAX_LV) throw new AuthError(400, `${h.name} đã đạt cấp tối đa.`);
+  const cost = helperCost(id, lv);
+  if ((u.gold ?? 0) < cost.gold) throw new AuthError(400, `Chưa đủ vàng: cần ${vn(cost.gold)} vàng.`);
+  if ((u.shards ?? 0) < cost.shards) throw new AuthError(400, `Chưa đủ mảnh trợ thủ: cần ${cost.shards} mảnh (hạ quái ở ải viễn chinh để nhặt).`);
+  const key = `helpers.${id}`;
+  const cond = { _id: u._id, gold: { $gte: cost.gold }, [key]: lv === 0 ? { $exists: false } : lv };
+  if (cost.shards) cond.shards = { $gte: cost.shards };
+  const res = await c.findOneAndUpdate(cond,
+    { $inc: { gold: -cost.gold, shards: -cost.shards }, $set: { [key]: lv + 1 } },
+    { returnDocument: "after" },
+  );
+  if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi ở nơi khác, thử lại nhé.");
+  // thuê trợ thủ mà còn ô trống thì mang theo luôn
+  if (lv === 0) {
+    const equip = cleanEquip(res.equip, res.helpers);
+    const next = cleanEquip([...equip, id], res.helpers);
+    if (next.length > equip.length) return (await c.findOneAndUpdate({ _id: u._id }, { $set: { equip: next } }, { returnDocument: "after" })) ?? res;
+  }
+  return res;
+}
+
+/** Chọn trợ thủ mang theo (theo thứ tự ô) */
+export async function setEquip(uid, { ids } = {}) {
+  const c = col();
+  const u = await mustUser(uid);
+  const equip = cleanEquip(ids, u.helpers);
+  return (await c.findOneAndUpdate({ _id: u._id }, { $set: { equip } }, { returnDocument: "after" })) ?? u;
+}
+
+/* ── Xưởng máy bay ── */
+
+/** Nâng một kiểu máy bay lên một cấp (vàng + mảnh sắt) */
+export async function levelPlane(uid, { kind } = {}) {
+  const k = Number(kind);
+  if (!KINDS[k]) throw new AuthError(400, "Không có kiểu máy bay này.");
+  const c = col();
+  const u = await mustUser(uid);
+  const planes = cleanPlanes(u.planes);
+  const lv = planes[k];
+  if (lv >= PLANE_MAX_LV) throw new AuthError(400, `Máy bay ${KINDS[k].name.toLowerCase()} đã đạt cấp tối đa.`);
+  const cost = planeUpCost(lv);
+  if ((u.gold ?? 0) < cost.gold) throw new AuthError(400, `Chưa đủ vàng: cần ${vn(cost.gold)} vàng.`);
+  if ((u.scrap ?? 0) < cost.scrap) throw new AuthError(400, `Chưa đủ mảnh sắt: cần ${vn(cost.scrap)} mảnh (hạ quái ở ải viễn chinh để nhặt).`);
+  const next = planes.slice();
+  next[k] = lv + 1;
+  // so khớp cả mảng planes cũ: hai yêu cầu cùng lúc chỉ một cái được nâng
+  const cur = Array.isArray(u.planes) ? { planes: u.planes } : { planes: { $exists: false } };
+  const res = await c.findOneAndUpdate(
+    { _id: u._id, gold: { $gte: cost.gold }, scrap: { $gte: cost.scrap }, ...cur },
+    { $inc: { gold: -cost.gold, scrap: -cost.scrap }, $set: { planes: next } },
+    { returnDocument: "after" },
+  );
+  if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi ở nơi khác, thử lại nhé.");
+  return res;
+}
+
+/* ── Ải viễn chinh ── */
+
+/** Vào ải: kiểm tra đã mở chưa, cấp vé mới (vé cũ chưa dùng bị thay) và gieo bảng rơi */
+export async function startRun(uid, { stage, ship } = {}) {
+  const n = Number(stage);
+  if (!stageOf(n)) throw new AuthError(400, "Không có ải này.");
+  const c = col();
+  const u = await mustUser(uid);
+  if (!canPlay(u.exped?.cleared ?? 0, n)) throw new AuthError(403, "Ải này chưa mở: vượt ải trước đã.");
+  const sh = Number.isInteger(ship) && ship >= 0 && ship < 12 ? ship : 4;
+  // hết lượt thưởng hôm nay (và đã qua ải này) thì không rơi gì
+  const today = vnDay();
+  const used = u.exped?.day === today ? u.exped?.n ?? 0 : 0;
+  const noLoot = n <= (u.exped?.cleared ?? 0) && used >= REPLAY_CAP;
+  const loot = noLoot ? [] : rollLoot(n);
+  const run = { id: randomBytes(9).toString("hex"), stage: n, at: Date.now(), ship: sh, loot };
+  await c.updateOne({ _id: u._id }, { $set: { expRun: run } });
+  return { run: { id: run.id, stage: n, loot } };
+}
+
+/** Báo thắng: đúng vé, đủ thời gian tối thiểu → cộng thưởng một lần */
+export async function finishRun(uid, { run, stage } = {}, now = Date.now()) {
+  const n = Number(stage);
+  const c = col();
+  const u = await mustUser(uid);
+  const r = u.expRun;
+  if (!r || typeof run !== "string" || r.id !== run || r.stage !== n) throw new AuthError(409, "Lượt chơi này đã nhận thưởng hoặc đã hết hạn.");
+  const took = now - r.at;
+  if (took > RUN_MAX_MS) {
+    await c.updateOne({ _id: u._id, "expRun.id": run }, { $unset: { expRun: "" } });
+    throw new AuthError(409, "Lượt chơi quá lâu nên đã hết hạn, vào lại ải nhé.");
+  }
+  if (took < stageMinMs(n)) throw new AuthError(400, "Kết quả không hợp lệ: qua ải nhanh hơn mức có thể.");
+
+  const pay = payout(u, n, now, r.ship ?? 4, lootTotal(r.loot));
+  const res = await c.findOneAndUpdate(
+    { _id: u._id, "expRun.id": run }, // chỉ một yêu cầu khớp vé được cộng
+    { $unset: { expRun: "" }, ...pay.update },
+    { returnDocument: "after" },
+  );
+  if (!res) throw new AuthError(409, "Lượt chơi này đã nhận thưởng rồi.");
+  return { user: res, reward: pay.reward };
+}
+
+/** Thưởng qua ải n của một tài khoản: lần đầu đủ, chơi lại giảm, hết lượt trong ngày thì không có gì */
+function payout(u, n, now, ship, lootSum) {
+  const cleared = u.exped?.cleared ?? 0;
+  const first = n > cleared;
+  const today = vnDay(now);
+  const used = u.exped?.day === today ? u.exped?.n ?? 0 : 0;
+  const capped = !first && used >= REPLAY_CAP;
+  const base = capped ? { gold: 0, exp: 0 } : stageReward(n, first);
+  const reward = withBonus(base, rewardBonus(activeHelpers(gearOf(u), ship)));
+  const loot = capped ? { scrap: 0, shards: 0 } : lootSum;
+  const lv = addExp(u.level ?? 1, u.exp ?? 0, reward.exp);
+  const exped = { cleared: Math.max(cleared, n), day: today, n: used + (first || capped ? 0 : 1) };
+  return {
+    update: { $inc: { gold: reward.gold, scrap: loot.scrap, shards: loot.shards }, $set: { level: lv.level, exp: lv.exp, exped } },
+    reward: { ...reward, ...loot, first, capped, up: lv.up, level: lv.level, left: Math.max(0, REPLAY_CAP - exped.n) },
+    cleared: exped.cleared,
+  };
+}
+
+/** Ải đánh cùng nhau: máy chủ chạy trận nên cộng thẳng, không cần vé (gọi một lần mỗi người mỗi lượt thắng) */
+export async function grantCoop(uid, { stage, loot, ship }, now = Date.now()) {
+  const n = Number(stage);
+  const c = col();
+  const u = await mustUser(uid);
+  if (!canPlay(u.exped?.cleared ?? 0, n)) throw new AuthError(403, "Ải này chưa mở với tài khoản này.");
+  const pay = payout(u, n, now, ship, { scrap: loot?.scrap ?? 0, shards: loot?.shards ?? 0 });
+  // so khớp exped cũ: hai lần cộng đồng thời (hiếm) không đè lên nhau
+  const res = await c.findOneAndUpdate({ _id: u._id, exped: u.exped ?? { $exists: false } }, pay.update, { returnDocument: "after" });
+  if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi, thưởng chưa được cộng.");
+  return { reward: pay.reward, cleared: pay.cleared };
+}

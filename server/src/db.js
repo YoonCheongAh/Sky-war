@@ -8,8 +8,8 @@
              Một tài khoản có thể có cả hai: đăng nhập cách nào cũng vào cùng một chỗ.
    matches — mỗi trận đã xong { mid, room, at, mode, rounds, winner, players: [{ uid?, name, side, won, kills, deaths, assists }] }
 
-   Không có MONGODB_URI (lúc phát triển) hoặc mất kết nối: game vẫn chơi được kiểu khách,
-   chỉ là không đăng nhập, không lưu trận.
+   Không có MONGODB_URI (lúc phát triển) hoặc mất kết nối: máy chủ vẫn chạy nhưng không đăng nhập được,
+   nên không vào phòng, không mua trợ thủ, không nhận thưởng ải (trang web vẫn mở phòng tập).
 ───────────────────────────────────────────── */
 import { MongoClient } from "mongodb";
 

@@ -10,7 +10,8 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 - Không tạo phòng hay tài khoản thử trên server/DB thật. Thử thì dựng server cục bộ (xem bên dưới).
 - Chuỗi kết nối MongoDB là bí mật: không dán vào chat, không ghi vào code.
 - Chỉ dừng tiến trình do mình tự mở.
-- Người dùng đã **từ chối**: bot, kỹ năng lướt (dash), còi báo vùng bo, tự tải ffmpeg để nén lại nhạc.
+- Người dùng đã **từ chối**: bot trong trận PvP, kỹ năng lướt (dash), còi báo vùng bo, tự tải ffmpeg để nén lại nhạc.
+  - Bot (quái) **chỉ có ở ải viễn chinh**, do người dùng yêu cầu ngày 22/12/2026.
 - Chỉ nhắm máy tính (chuột + bàn phím), chưa làm cảm ứng/điện thoại.
 
 ## Kiến trúc
@@ -19,12 +20,19 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
   - `SkyWarApp.jsx`: phòng và trận. `SkyWarGame.jsx`: canvas trận + HUD + menu Esc.
   - `hub/`: `Stage.jsx` (sân khấu 1280×720 co giãn), Hub, đảo, màn đăng nhập, loading, `Modal.jsx` dùng chung.
   - `room/RoomScreen.jsx`; `skyWarEngine.js` / `skyWarAmbient.js` / `skyWarSprites.js` (vẽ); `skyWarPhysics.js` (luật + hằng số dùng chung với server); `skyWarMaps.js`; `skyWarNet.js` (WebSocket).
+  - `expedition/ExpeditionApp.jsx`: bản đồ 10 ải, chọn máy bay, xin vé, kết quả. `shop/ShopScreen.jsx`: cửa hàng trợ thủ. `shop/HangarScreen.jsx`: xưởng máy bay (toà "Xưởng máy bay" ở sảnh). `shop/HelperArt.jsx`: hình drone trong khung, mảnh sắt/mảnh trợ thủ, ví (`Wallet`).
+  - Dùng chung với server (import luôn ghi đuôi `.js`): `skyWarHelpers.js` (trợ thủ: hiệu ứng theo cấp, giá `{gold, shards}`, ô), `skyWarHangar.js` (cấp máy bay, `gearOf`, `activeHelpers`, `planeCfg` = kiểu → cấp máy bay → trợ thủ đang bay theo), `skyWarExpedition.js` (ải, quái, thưởng, bảng rơi `rollLoot`, `stageMinMs`).
+  - Drone: `skyWarDroneShapes.js` (dáng/màu thuần, test được), `skyWarDroneArt.js` (vẽ + bay kèm, `s.drones` trong SkyWarGame). Mảnh: `skyWarLootArt.js`. Các file có `skyWarSprites.js` không import được trong test (ảnh .png).
+  - `skyWarBots.js` (AI quái, thuần) và `skyWarFoeArt.js` (hình quái/tinh anh/trùm tự vẽ).
+  - `SkyWarGame.jsx` có 3 chế độ: online, `practice`, `expedition={{ stage, onResult, loot }}`. Biến `offline` = phòng tập hoặc ải; quái nằm trong `s.targets` (có `d.f`, `d.li` = ô bảng rơi, lính trùm gọi ra `-1`), đạn quái có `b.foe`. Ải tạm dừng khi mở menu Esc (đồng hồ `pause` trong vòng lặp, giữ nguyên khung cuối).
   - `src/auth/AuthContext.jsx`: đăng nhập.
 - **Server:** `server/src/` (Node + `ws`, đường dẫn `/ws`), server nắm luật.
   - JWT + scrypt + Google ID token, MongoDB lưu users/matches.
   - Bắt buộc có tên phi công, không có khách.
   - Lệnh chờ `conn.authing` xong mới xử lý.
-  - `match.js`: ván đầu cộng `ENTER_MS=1500` vào `startAt`.
+  - `match.js`: ván đầu cộng `ENTER_MS=1500` vào `startAt`. Chỉ số máy bay = `planeCfg(cfg, ship, players[role].gear)`.
+  - `progress.js`: cửa hàng trợ thủ, xưởng máy bay, vé/thưởng ải. Mọi thay đổi vàng/mảnh là một `findOneAndUpdate` có điều kiện (đủ vàng, đủ mảnh, đúng cấp, đúng vé).
+  - Đồ mang vào trận `gear = { p: [3 cấp máy bay], h: [{id, lv}] }` đọc từ tài khoản lúc nhận vé WS (`index.js` → `gearOf`), gửi kèm người chơi trong meta phòng. AuthContext gửi lại vé khi đổi trợ thủ / nâng cấp.
 - **Hằng số trong `skyWarPhysics.js`:** `W=1280, H=720`, `COUNTDOWN_MS=3000`, `RESTART_MS=1800`, `ROUND_END_MS=8300`.
 
 ## Quy ước giao diện
@@ -50,6 +58,25 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
   - Dải trên cùng một dòng: thẻ người chơi hai bên, giữa là "Ván N" và ô "Bo m:ss".
   - Đếm 3-2-1 trước trận. Phòng tập thả đồ bằng phím 4–0.
 
+## Ải viễn chinh & trợ thủ
+- **Ải:** 10 ải chương 1, ký hiệu quái `b h a` (thường), `B H A` (tinh anh), `X` (trùm Thiết Ưng). Bị hạ là thua.
+  - Trận chạy trên trình duyệt; server cấp vé (`expRun`), chỉ nhận thắng khi qua ải không nhanh hơn `stageMinMs` và vé chưa dùng.
+  - Thưởng: lần đầu đủ, chơi lại 40% vàng / 50% EXP, tối đa `REPLAY_CAP = 20` lượt mỗi ngày (ngày giờ VN).
+  - Mảnh: server gieo bảng rơi lúc cấp vé (`expRun.loot`, mỗi quái một ô theo thứ tự đợt), chỉ cộng khi thắng; hết lượt thưởng thì không rơi. Hai loại riêng (người dùng yêu cầu): sắt phổ thông (thường 2–3, tinh anh 5–8, trùm 20–30), mảnh trợ thủ hiếm (thường 3% do người dùng chọn, tinh anh 8%, trùm đúng 1). Bảng chọn ải hiện dự kiến rơi riêng từng loại (`lootPreview`), trong trận chữ bay lên và ô HUD cũng tách riêng.
+  - Esc tạm dừng ải (người dùng yêu cầu); vé hạn `RUN_MAX_MS` = 60 phút.
+  - Hitbox quái to theo `p.scale` (trong `hitShapes` của physics).
+  - Quái thường / tinh anh nhặt được vật phẩm (máu, khiên, bắn nhanh, ba tia, tên lửa, tàng hình); trùm không nhặt (người dùng yêu cầu). Quái rơi vật phẩm: tinh anh luôn rơi, quái thường 15%, trùm không (`dropsItem`). Luật chung ở `skyWarBots.js` (`foeTakeItem`, `foeAbsorb`…).
+- **Đánh ải cùng nhau** (tối đa `COOP_MAX` = 3, mời bằng mã phòng): phòng có `room.exped = n`, mở từ khu ải (nút "Tạo phòng" / ô nhập mã), giao diện `expedition/CoopRoom.jsx`.
+  - Khác ải một mình: **server chạy quái** (`server/src/coop.js`, gọi từ `fight` trong `match.js`), trình duyệt chỉ vẽ theo `snap.f`. Cả nhóm chung phe `left`, `mode` vẫn `solo` để giữ màu máy bay.
+  - Cả nhóm phải đã mở ải (`coopProblem`, kiểm cả lúc vào phòng / đổi ải / xuất kích). Người đã qua ải nhận thưởng mức chơi lại (người dùng chọn). Thưởng cộng thẳng ở server (`grantCoop`), mỗi người nhận đủ mảnh cả nhóm nhặt.
+  - Đông người: thêm quái thường (`coopWaves`, +50% mỗi người thêm), tinh anh/trùm trâu hơn (`coopMul`).
+  - Bị hạ thì xem tiếp; nhóm quét sạch đợt thì người bị hạ hồi sinh với nửa máu (đầu đợt sau). Cả nhóm bị hạ là thua. Không tạm dừng khi mở Esc.
+- **Trợ thủ:** người dùng muốn là **máy bay nhỏ (drone) bay kèm**, không phải người. 13 chiếc (thường / hiếm / sử thi), 4 dáng theo vai trò (tấn công / hỗ trợ / tiện ích / kinh tế), cấp 1–10. Thuê = vàng; nâng = vàng + mảnh trợ thủ (thường `lv`, hiếm `lv+1`, sử thi `lv+2` mảnh).
+  - Mang tối đa 2; số ô theo **cấp máy bay đang lái**: Lv3 → 1 ô, Lv5 → 2 ô (người dùng chọn). Có tác dụng ở **mọi chế độ**, kể cả PvP.
+- **Xưởng máy bay:** mỗi kiểu (nặng / cân bằng / cơ động) Lv1–10, 4 màu dùng chung cấp. Nâng = vàng + mảnh sắt. Lv10 mạnh thêm ~25% theo thế mạnh kiểu (`PLANE_GROWTH`).
+  - Giới hạn cân bằng có test: 2 trợ thủ cấp tối đa < 30%; máy bay Lv10 + 2 trợ thủ tối đa < 60% (máu × tốc độ bắn × sát thương).
+- Tài khoản thêm `helpers`, `equip`, `planes`, `scrap`, `shards`, `exped`, `expRun` (mô tả đầu `server/src/progress.js`).
+
 ## Hiệu năng (đã tối ưu)
 - Canvas trận vẽ cố định 1280×720 (`dpr = 1`), trình duyệt phóng lên bằng `image-rendering:pixelated`. Trước đó nhân theo devicePixelRatio, màn dpr 2 phải tô 2560×1440 và máy không GPU tụt còn ~44 fps.
 - Lúc tải, `drawMap` vẽ thử mọi bản đồ lên canvas phụ để nền, sóng biển và ánh nước dựng sẵn (cache trong `mapLayer` / `skyWarAmbient`). Nhờ vậy vào trận không giật khung đầu.
@@ -59,27 +86,27 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 1. MongoDB trong bộ nhớ (vd. `mongodb-memory-server`) ở cổng 27999.
 2. Server: `PORT=2599 MONGODB_URI=mongodb://127.0.0.1:27999/ MONGODB_DB=skywar JWT_SECRET=local-test-secret-0123456789abcdef node server/src/index.js`
 3. Client: `VITE_SKYWAR_SERVER=ws://localhost:2599/ws npx vite --port 4319 --strictPort`
-4. Kiểm tra: `npx eslint src server/src` và `npx vite build`.
+4. Kiểm tra: `npm test`, `npx eslint src server/src tests` và `npx vite build`.
 
-Các script thử tự động trước đây (Chrome headless, hai người chơi FFA/đồng đội, đo khung hình) nằm trong thư mục tạm của phiên cũ, có thể đã bị xoá: cần thì viết lại.
+- Test ở `tests/*.test.js` (`node --test`): luật chung, trợ thủ, xưởng, ải + bảng rơi, AI quái. Không cần server.
+- Các script thử tự động khác (Chrome headless, hai người chơi FFA/đồng đội, đo khung hình) nằm trong thư mục tạm của phiên cũ, có thể đã bị xoá: cần thì viết lại.
 
 ## Triển khai
 - **Server:** Render https://sky-war-server.onrender.com (free, Singapore, `/health`).
   - `ALLOWED_ORIGINS` so khớp chính xác, các origin ngăn bằng dấu phẩy.
   - Có workflow ping keepalive hằng ngày để Atlas không tạm dừng.
 - **DB:** MongoDB Atlas M0. **Google OAuth:** đã publish.
-- **Web:** Vercel, biến môi trường `VITE_SKYWAR_SERVER=wss://sky-war-server.onrender.com/ws`. Domain `skywar.io.vn` vẫn chờ duyệt; hiện người dùng thử qua URL `.vercel.app`.
-- **Người dùng còn phải tự làm:**
-  - Chuyển nhánh Blueprint trên Render từ `server` sang `main`.
-  - Thêm URL `.vercel.app` vào `ALLOWED_ORIGINS` trên Render và vào Authorized JavaScript origins của Google OAuth.
+- **Web:** Vercel, biến môi trường `VITE_SKYWAR_SERVER=wss://sky-war-server.onrender.com/ws`. Domain `skywar.io.vn`: người dùng báo đã xong (22/12/2026); vẫn dùng được URL `.vercel.app`.
+- Người dùng đã tự làm xong (22/12/2026): chuyển Blueprint Render sang `main`, thêm URL `.vercel.app` vào `ALLOWED_ORIGINS` và Google OAuth, đã thử bản deploy.
 
 ## Lộ trình
 1. ✅ Sân khấu toàn cửa sổ, loading, đăng nhập, phi công, hub (vẫn đang chỉnh giao diện theo góp ý).
-2. ⏭ **Đấu thường:**
+2. ✅ Ải viễn chinh (chương 1) + Cửa hàng trợ thủ (drone) + Xưởng nâng cấp máy bay + mảnh rơi.
+3. ⏭ **Đấu thường:**
    - Ghép tự do, đi nhóm tối đa 4 người (mời tối đa 3 bạn).
    - Danh sách phòng, bảng tổng kết sau trận, cộng EXP/vàng.
-3. Rank + bảng xếp hạng.
-4. Xưởng (workshop) + chân dung.
-5. Bạn bè + chat.
+4. Rank + bảng xếp hạng.
+5. Chân dung (xưởng nâng cấp máy bay đã làm ở đợt 2).
+6. Bạn bè + chat.
 
-Việc lặt vặt còn tồn: cập nhật các test cũ đã lỗi thời.
+Ý tưởng sau: thêm chương ải, quầy "Máy bay"/"Vật phẩm" trong cửa hàng (đang để nút "Sắp có"), vàng thưởng cho trận PvP.

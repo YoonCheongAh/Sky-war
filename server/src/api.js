@@ -12,15 +12,22 @@
      GET   /pilot/check?name=…                                 tên phi công còn trống không
      PATCH /me              { avatar }                         đổi ảnh đại diện: "px:0".."px:11" hoặc "google" (cần vé)
      GET   /me/matches      20 trận gần nhất (cần vé)
+     POST  /shop/helper     { id }                             thuê hoặc nâng cấp một trợ thủ (cần vé)
+     POST  /hangar/plane    { kind }                           nâng cấp một kiểu máy bay (cần vé)
+     POST  /me/equip        { ids }                            chọn trợ thủ mang theo (cần vé)
+     POST  /exped/start     { stage, ship }                    vào ải viễn chinh, nhận vé + bảng rơi (cần vé)
+     POST  /exped/finish    { run, stage }                     báo qua ải, nhận vàng + EXP + mảnh (cần vé)
 
    Vé gửi bằng header  Authorization: Bearer <token>
 ───────────────────────────────────────────── */
 import { dbReady, pingDb, matches } from "./db.js";
 import { AuthError, register, login, loginGoogle, setPassword, setPilot, checkPilot, setAvatar, getUser, readToken, signToken, publicUser } from "./auth.js";
 import { ObjectId } from "mongodb";
+import { levelHelper, setEquip, levelPlane, startRun, finishRun } from "./progress.js";
 
 const BODY_MAX = 8 * 1024;
 const AUTH_PER_MIN = 20; // mỗi IP được thử đăng nhập / đăng ký chừng này lần mỗi phút
+const GAME_PER_MIN = 90;
 
 export function makeApi({ origins = [], stats = () => ({}) } = {}) {
   const hits = new Map(); // ip → { n, at }
@@ -31,6 +38,16 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
     const h = hits.get(ip);
     if (!h || now - h.at > 60_000) { hits.set(ip, { n: 1, at: now }); return false; }
     return ++h.n > AUTH_PER_MIN;
+  };
+
+  // cửa hàng / ải: mỗi tài khoản tối đa GAME_PER_MIN yêu cầu mỗi phút
+  const calls = new Map(); // uid → { n, at }
+  setInterval(() => { const now = Date.now(); for (const [k, h] of calls) if (now - h.at > 60_000) calls.delete(k); }, 60_000).unref();
+  const busy = uid => {
+    const now = Date.now();
+    const h = calls.get(uid);
+    if (!h || now - h.at > 60_000) { calls.set(uid, { n: 1, at: now }); return false; }
+    return ++h.n > GAME_PER_MIN;
   };
 
   const cors = (req, res) => {
@@ -128,6 +145,17 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
       }
       if (path === "/pilot/check" && method === "GET") {
         return send(res, 200, await checkPilot(url.searchParams.get("name") ?? "")), true;
+      }
+      if (method === "POST" && (path === "/shop/helper" || path === "/hangar/plane" || path === "/me/equip" || path === "/exped/start" || path === "/exped/finish")) {
+        const uid = await needUid(req);
+        if (busy(uid)) throw new AuthError(429, "Bấm chậm lại một chút nhé.");
+        const body = await readBody(req);
+        if (path === "/shop/helper") return send(res, 200, { user: publicUser(await levelHelper(uid, body)) }), true;
+        if (path === "/hangar/plane") return send(res, 200, { user: publicUser(await levelPlane(uid, body)) }), true;
+        if (path === "/me/equip") return send(res, 200, { user: publicUser(await setEquip(uid, body)) }), true;
+        if (path === "/exped/start") return send(res, 200, await startRun(uid, body)), true;
+        const done = await finishRun(uid, body);
+        return send(res, 200, { user: publicUser(done.user), reward: done.reward }), true;
       }
       if (path === "/me/matches" && method === "GET") {
         const uid = await needUid(req);

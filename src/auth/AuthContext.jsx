@@ -51,8 +51,11 @@ export function AuthProvider({ children }) {
 
   // Báo máy chủ game (WebSocket) đang chơi bằng tài khoản nào. Chỉ khi đã có phi công;
   // tạo phi công hoặc đổi ảnh xong thì gửi lại để máy chủ cập nhật tên, ảnh
+  // đổi trợ thủ mang theo hoặc lên cấp cũng gửi lại: máy chủ đọc trợ thủ từ tài khoản lúc nhận vé
   const pilot = user?.pilot ?? null, pic = user?.avatar ?? "";
-  useEffect(() => { setNetToken(pilot ? token : null, true); }, [token, pilot, pic]);
+  // đồ mang vào trận (cấp máy bay + trợ thủ) đổi thì gửi lại vé để máy chủ đọc lại từ tài khoản
+  const gear = `${(user?.planes ?? []).join(".")}|${(user?.equip ?? []).map(id => `${id}${user?.helpers?.[id] ?? 0}`).join(",")}`;
+  useEffect(() => { setNetToken(pilot ? token : null, true); }, [token, pilot, pic, gear]);
 
   // Máy chủ có bật tài khoản / Google không
   useEffect(() => {
@@ -129,6 +132,35 @@ export function AuthProvider({ children }) {
     return d.user;
   }, [token]);
 
+  /** Cửa hàng: thuê (chưa có) hoặc nâng cấp một trợ thủ */
+  const levelHelper = useCallback(async id => {
+    const d = await apiCall("POST", "/shop/helper", { id }, token);
+    setUser(d.user);
+    return d.user;
+  }, [token]);
+
+  /** Xưởng: nâng một kiểu máy bay (0 nặng, 1 cân bằng, 2 cơ động) */
+  const levelPlane = useCallback(async kind => {
+    const d = await apiCall("POST", "/hangar/plane", { kind }, token);
+    setUser(d.user);
+    return d.user;
+  }, [token]);
+
+  /** Chọn trợ thủ mang theo, theo thứ tự ô */
+  const equipHelpers = useCallback(async ids => {
+    const d = await apiCall("POST", "/me/equip", { ids }, token);
+    setUser(d.user);
+    return d.user;
+  }, [token]);
+
+  /** Ải viễn chinh: xin vé lúc vào ải, báo thắng để nhận thưởng */
+  const startExpedition = useCallback(async (stage, ship) => (await apiCall("POST", "/exped/start", { stage, ship }, token)).run, [token]);
+  const finishExpedition = useCallback(async (run, stage) => {
+    const d = await apiCall("POST", "/exped/finish", { run, stage }, token);
+    setUser(d.user);
+    return d.reward;
+  }, [token]);
+
   const value = useMemo(() => ({
     user,
     isLoggedIn: !!user,
@@ -143,7 +175,9 @@ export function AuthProvider({ children }) {
     displayName: user?.name ?? "",
     avatar: user?.avatar || DEFAULT_AVATAR,
     register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar, retry,
-  }), [user, initializing, config, meError, retry, register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar]);
+    levelHelper, equipHelpers, levelPlane, startExpedition, finishExpedition,
+  }), [user, initializing, config, meError, retry, register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar,
+    levelHelper, equipHelpers, levelPlane, startExpedition, finishExpedition]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

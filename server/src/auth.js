@@ -14,6 +14,9 @@ import { promisify } from "node:util";
 import { SignJWT, jwtVerify, createRemoteJWKSet } from "jose";
 import { ObjectId } from "mongodb";
 import { users } from "./db.js";
+import { cleanOwned, cleanEquip } from "../../src/SkyWar/skyWarHelpers.js";
+import { cleanPlanes } from "../../src/SkyWar/skyWarHangar.js";
+import { REPLAY_CAP, vnDay } from "../../src/SkyWar/skyWarExpedition.js";
 
 const scrypt = promisify(scryptCb);
 const TOKEN_DAYS = 30;
@@ -90,12 +93,17 @@ export function publicUser(u) {
     id: String(u._id), username: u.username ?? null, pilot: u.pilot ?? null, name: u.pilot ?? u.name, avatar: u.avatar || "",
     google: !!u.googleSub, googlePhoto: u.googlePicture || "", email: u.email ?? null, hasPassword: !!u.passHash,
     level: u.level ?? 1, exp: u.exp ?? 0, gold: u.gold ?? 0, stats: { matches: 0, wins: 0, kills: 0, deaths: 0, ...u.stats }, createdAt: u.createdAt,
+    // trợ thủ đã thuê { id: cấp }, đang mang theo [id], cấp 3 kiểu máy bay, mảnh sắt / mảnh trợ thủ,
+    // ải viễn chinh đã qua + lượt thưởng lặp lại còn lại hôm nay
+    helpers: cleanOwned(u.helpers), equip: cleanEquip(u.equip, u.helpers),
+    planes: cleanPlanes(u.planes), scrap: u.scrap ?? 0, shards: u.shards ?? 0,
+    exped: { cleared: u.exped?.cleared ?? 0, replaysLeft: Math.max(0, REPLAY_CAP - (u.exped?.day === vnDay() ? u.exped?.n ?? 0 : 0)) },
   };
 }
 
 function col() {
   const c = users();
-  if (!c) throw new AuthError(503, "Máy chủ tài khoản đang bận, thử lại sau (vẫn chơi được kiểu khách).");
+  if (!c) throw new AuthError(503, "Máy chủ tài khoản đang bận, thử lại sau.");
   return c;
 }
 const newUser = fields => ({ gold: 0, level: 1, exp: 0, stats: { matches: 0, wins: 0, kills: 0, deaths: 0 }, createdAt: new Date(), lastLoginAt: new Date(), avatar: "", ...fields });

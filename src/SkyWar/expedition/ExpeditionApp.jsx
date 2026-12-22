@@ -1,0 +1,306 @@
+/* ─────────────────────────────────────────────
+   Ải viễn chinh: bản đồ các ải → chọn máy bay → xuất kích (SkyWarGame chạy offline) → nhận thưởng.
+   Máy chủ cấp vé (kèm bảng rơi mảnh) lúc xuất kích và chỉ cộng vàng + EXP + mảnh khi vé hợp lệ (server/src/progress.js).
+───────────────────────────────────────────── */
+import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "../../auth/AuthContext";
+import Stage from "../hub/Stage";
+import { SEA } from "../hub/hubMap";
+import SkyWarGame from "../SkyWarGame";
+import PixelSprite from "../PixelSprite";
+import { MapArt, BitIcon, TrophyIcon } from "../SkyWarArt";
+import { MATCH_SAFE } from "../matchSafe";
+import { playMusic } from "../skyWarMusic";
+import { getMap } from "../skyWarMaps";
+import { loadShipLocal, saveShipLocal } from "../skyWarConfig";
+import { lookOfShip, KINDS, COLOR_IDS } from "../skyWarTeams";
+import { helperOf, rewardBonus, SLOT_LEVELS } from "../skyWarHelpers";
+import { gearOf, planeCfg, activeHelpers, planeLvOf } from "../skyWarHangar";
+import {
+  CHAPTERS, STAGES, FOES, REPLAY_CAP, COOP_MAX, stageOf, stageLabel, stageReward, withBonus, expeditionCfg, hasBoss, hasElite, canPlay, cleanLoot, lootPreview,
+} from "../skyWarExpedition";
+import { HelperFace, Scrap, Shard, Wallet } from "../shop/HelperArt";
+import { createExpRoom, joinSkyRoom } from "../skyWarService";
+import CoopRoom from "./CoopRoom";
+
+const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
+const Coin = ({ size = 3 }) => <BitIcon rows={COIN} size={size} colors={{ "#": "#b07a0c", y: "#ffbd20", w: "#fff3c4" }} />;
+const SKULL = [".ooooo.", "owwwwwo", "owowowo", "owwwwwo", ".owowo.", "..ooo.."];
+const Skull = () => <BitIcon rows={SKULL} size={3} colors={{ o: "#2a2f42", w: "#ffd0d8" }} />;
+const vn = n => n.toLocaleString("vi-VN");
+const mmss = ms => { const n = Math.round(ms / 1000); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`; };
+
+/* Vị trí 10 nút ải trên bản đồ (khung 740×520), đường đi uốn lượn từ dưới trái lên trên phải */
+const NODES = [[70, 450], [190, 395], [130, 285], [255, 210], [385, 270], [515, 345], [640, 275], [600, 160], [470, 95], [665, 70]];
+
+/** Biểu tượng một con quái trong đợt */
+function FoeIcon({ code }) {
+  const f = FOES[code];
+  if (f.boss) return <span className="sw-foe-ic boss" title={f.name}><Skull /></span>;
+  return (
+    <span className={`sw-foe-ic${f.elite ? " elite" : ""}`} title={f.name}>
+      <PixelSprite sheet="ship" i={12 + 4 * f.kind} scale={0.75} />
+    </span>
+  );
+}
+
+function StageMap({ cleared, sel, onSel }) {
+  const pts = NODES.map(([x, y]) => `${x},${y}`).join(" ");
+  return (
+    <div className="sw-exmap" role="radiogroup" aria-label="Các ải">
+      <svg className="sw-exmap-path" viewBox="0 0 740 520" aria-hidden="true">
+        <polyline points={pts} />
+      </svg>
+      {STAGES.slice(0, NODES.length).map(st => {
+        const [x, y] = NODES[st.n - 1];
+        const open = canPlay(cleared, st.n), done = st.n <= cleared, boss = hasBoss(st);
+        return (
+          <button key={st.n} role="radio" aria-checked={sel === st.n} disabled={!open}
+            className={`sw-exnode${done ? " done" : ""}${open && !done ? " next" : ""}${boss ? " boss" : hasElite(st) ? " elite" : ""}${sel === st.n ? " sel" : ""}`}
+            style={{ left: x, top: y }} onClick={() => onSel(st.n)}
+            aria-label={`Ải ${stageLabel(st.n)}: ${st.name}${done ? ", đã qua" : open ? ", đang mở" : ", chưa mở"}`}>
+            {boss ? <Skull /> : <span className="sw-num">{st.n}</span>}
+            {done && <i className="sw-exnode-ok" aria-hidden="true">✓</i>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Chọn máy bay: 3 kiểu × 4 màu, gọn trong khung bên phải */
+function ShipPick({ ship, onShip, gear }) {
+  const color = ship % 4, kind = Math.floor(ship / 4);
+  return (
+    <div className="sw-exship">
+      <div className="sw-exship-kinds" role="radiogroup" aria-label="Kiểu máy bay">
+        {KINDS.map((k, i) => (
+          <button key={k.name} role="radio" aria-checked={i === kind} className={`sw-btn sw-btn-sm${i === kind ? " on" : ""}`}
+            onClick={() => onShip(color + 4 * i)} title={k.note}>
+            <PixelSprite sheet="ship" i={color + 4 * i} scale={1} />{k.name}<span className="sw-exship-lv sw-num">Lv{gear.p[i]}</span>
+          </button>
+        ))}
+      </div>
+      <div className="sw-exship-colors" role="radiogroup" aria-label="Màu máy bay">
+        {COLOR_IDS.map(c => (
+          <button key={c} role="radio" aria-checked={c === color} className={`sw-swatch${c === color ? " on" : ""}`}
+            style={{ "--pc": lookOfShip(c).body }} aria-label={lookOfShip(c).label} onClick={() => onShip(c + 4 * kind)} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Đánh cùng bạn: tạo phòng ải (gửi mã) hoặc nhập mã phòng của bạn */
+function CoopBox({ busy, onCreate, onJoin }) {
+  const [code, setCode] = useState("");
+  const ok = /^[A-Z0-9]{6}$/.test(code);
+  return (
+    <div className="sw-excoop" aria-label="Đánh cùng bạn">
+      <span className="sw-excoop-h" title={`Tối đa ${COOP_MAX} người, cả nhóm phải đã mở ải`}>Đánh cùng bạn <small>≤{COOP_MAX}</small></span>
+      <div className="sw-excoop-row">
+        <button className="sw-btn sw-btn-sm" disabled={busy} onClick={onCreate} title="Tạo phòng ải đang chọn rồi gửi mã cho bạn">Tạo phòng</button>
+        <form className="sw-excoop-join" onSubmit={e => { e.preventDefault(); if (ok) onJoin(code); }}>
+          <input className="sw-input sw-code" value={code} maxLength={6} placeholder="Mã" aria-label="Mã phòng ải của bạn"
+            onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
+          <button className="sw-btn sw-btn-sm" type="submit" disabled={busy || !ok}>Vào</button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function StageDetail({ n, cleared, user, ship, onShip, onGo, busy, err }) {
+  const st = stageOf(n);
+  const first = n > cleared;
+  const gear = gearOf(user);
+  const active = activeHelpers(gear, ship);
+  const planeLv = planeLvOf(gear, ship);
+  const bonus = rewardBonus(active);
+  const reward = withBonus(stageReward(n, first), bonus);
+  const loot = lootPreview(n);
+  const left = user?.exped?.replaysLeft ?? REPLAY_CAP;
+  const capped = !first && left <= 0;
+  const c = planeCfg(expeditionCfg(n), ship, gear);
+  return (
+    <aside className="sw-panel sw-exside" aria-labelledby="sw-ex-h">
+      <div className="sw-exside-top">
+        <MapArt ids={[st.map]} className="sw-exside-map" />
+        <div>
+          <span className="sw-exside-no sw-num">Ải {stageLabel(n)}</span>
+          <h2 id="sw-ex-h">{st.name}</h2>
+          <span className="sw-exside-sub">{getMap(st.map).name} · {st.waves.length} đợt</span>
+        </div>
+      </div>
+      <ol className="sw-waves" aria-label="Các đợt địch">
+        {st.waves.map((w, i) => (
+          <li key={i}><span>Đợt {i + 1}</span><span className="sw-waves-foes">{[...w].map((code, j) => <FoeIcon key={j} code={code} />)}</span></li>
+        ))}
+      </ol>
+      <div className="sw-exreward" aria-label="Phần thưởng">
+        <span className="sw-exreward-tag">{first ? "Thưởng lần đầu" : capped ? "Hết lượt thưởng hôm nay" : `Chơi lại · còn ${left}/${REPLAY_CAP} lượt`}</span>
+        {!capped && <><b><Coin /> <span className="sw-num">+{vn(reward.gold)}</span></b><b className="sw-exreward-exp"><span className="sw-num">+{vn(reward.exp)}</span> EXP</b></>}
+      </div>
+      {!capped && (
+        <ul className="sw-exloot" aria-label="Quái rơi">
+          <li className="scrap" title="Phổ thông: quái nào cũng rơi. Dùng nâng máy bay ở Xưởng.">
+            <Scrap size={3} /><span>Mảnh sắt</span><em>Phổ thông</em><b className="sw-num">{loot.scrap.lo}–{loot.scrap.hi}</b>
+          </li>
+          <li className="shard" title="Hiếm. Dùng nâng cấp trợ thủ ở Cửa hàng.">
+            <Shard size={3} /><span>Mảnh trợ thủ</span><em>Hiếm</em>
+            <b className="sw-num">{loot.shards.sure ? `${loot.shards.sure}${loot.shards.chance ? ` + ${loot.shards.chance}%` : ""}` : `${loot.shards.chance}%`}</b>
+          </li>
+        </ul>
+      )}
+      <h3 className="sw-room-h">Máy bay</h3>
+      <ShipPick ship={ship} onShip={onShip} gear={gear} />
+      <dl className="sw-exstats">
+        <div><dt>Máu</dt><dd className="sw-num">{c.hp}</dd></div>
+        <div><dt>Sát thương</dt><dd className="sw-num">{String(c.bulletDmg).replace(".", ",")}</dd></div>
+        <div><dt>Bắn/giây</dt><dd className="sw-num">{String(Math.round(c.fireRate * 100) / 100).replace(".", ",")}</dd></div>
+        <div><dt>Tốc độ</dt><dd className="sw-num">{c.speed}</dd></div>
+      </dl>
+      <div className="sw-exgear" aria-label="Trợ thủ bay kèm">
+        {SLOT_LEVELS.map((need, i) => {
+          const h = gear.h[i];
+          if (planeLv < need) return <span key={i} className="sw-exgear-lock">Ô {i + 1}: máy bay Lv{need}</span>;
+          return h ? <HelperFace key={i} helper={helperOf(h.id)} size={40} /> : <span key={i} className="sw-exgear-lock">Ô {i + 1} trống</span>;
+        })}
+      </div>
+      {err && <p className="sw-load-err" role="alert">{err}</p>}
+      <button className="sw-btn sw-btn-primary sw-btn-block" disabled={busy} onClick={onGo}>{busy ? "Đang chuẩn bị…" : "Xuất kích"}</button>
+    </aside>
+  );
+}
+
+/** Bảng kết quả hiện đè lên màn trận */
+function ResultCard({ n, result, onNext, onRetry, onMap }) {
+  const { won, ms, kills, reward, claiming, error } = result;
+  const next = stageOf(n + 1);
+  return (
+    <div className="sw-overlay sw-exresult">
+      <div className={`sw-card${won ? " win" : ""}`} role="dialog" aria-labelledby="sw-exr-h">
+        {won && <TrophyIcon />}
+        <h2 className="sw-card-title" id="sw-exr-h">{won ? `Qua ải ${stageLabel(n)}!` : "Máy bay bị hạ"}</h2>
+        <p className="sw-card-sub">{won ? `${stageOf(n).name} · ${mmss(ms)} · hạ ${kills} máy bay địch` : `Hạ được ${kills} máy bay địch, mảnh nhặt được bị mất. Thử nâng máy bay ở Xưởng hoặc mang trợ thủ khác.`}</p>
+        {won && (
+          <div className="sw-exgot" role="status">
+            {claiming ? <span>Đang nhận thưởng…</span>
+              : error ? <span className="sw-load-err">{error}</span>
+              : reward && (reward.capped ? <span>Hết lượt thưởng chơi lại hôm nay ({REPLAY_CAP} lượt). Mai quay lại nhé!</span> : (
+                <>
+                  {reward.first && <em>Lần đầu qua ải</em>}
+                  <b><Coin size={4} /> <span className="sw-num">+{vn(reward.gold)}</span></b>
+                  <b className="sw-exreward-exp"><span className="sw-num">+{vn(reward.exp)}</span> EXP</b>
+                  {reward.scrap > 0 && <b className="sw-exgot-loot"><Scrap size={3} /> <span className="sw-num">+{reward.scrap}</span></b>}
+                  {reward.shards > 0 && <b className="sw-exgot-loot shard"><Shard size={3} /> <span className="sw-num">+{reward.shards}</span></b>}
+                  {reward.up > 0 && <strong>Lên cấp {reward.level}!</strong>}
+                </>
+              ))}
+          </div>
+        )}
+        <div className="sw-card-actions">
+          {won && next && <button className="sw-btn sw-btn-primary" autoFocus disabled={claiming} onClick={onNext}>Ải tiếp theo</button>}
+          <button className={`sw-btn${won ? "" : " sw-btn-primary"}`} autoFocus={!won} disabled={claiming} onClick={onRetry}>{won ? "Chơi lại" : "Thử lại"}</button>
+          <button className="sw-btn sw-btn-ghost" disabled={claiming} onClick={onMap}>Về bản đồ ải</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function ExpeditionApp({ onExit }) {
+  const { user, displayName, avatar, startExpedition, finishExpedition, refresh } = useAuth();
+  const cleared = user?.exped?.cleared ?? 0;
+  const [sel, setSel] = useState(() => Math.min(cleared + 1, STAGES.length));
+  const [ship, setShip] = useState(() => loadShipLocal() ?? 1);
+  const [battle, setBattle] = useState(null); // { n, run, key }
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [coop, setCoop] = useState(null); // { roomId, role }
+
+  useEffect(() => { if (!battle) playMusic({ track: "title" }); }, [battle]);
+  useEffect(() => {
+    if (battle || coop) return undefined;
+    const k = e => { if (e.key === "Escape") onExit(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [battle, coop, onExit]);
+
+  const onShip = s => { setShip(s); saveShipLocal(s); };
+
+  const go = async n => {
+    setBusy(true);
+    setErr("");
+    try {
+      const run = await startExpedition(n, ship);
+      setResult(null);
+      setSel(n);
+      setBattle(b => ({ n, run, key: (b?.key ?? 0) + 1 }));
+    } catch (e) {
+      setErr(e?.message || "Chưa vào được ải, thử lại nhé.");
+      setBattle(null);
+    } finally { setBusy(false); }
+  };
+
+  const onResult = useCallback(r => {
+    if (!battle) return;
+    if (!r.won) { setResult({ ...r }); return; }
+    setResult({ ...r, claiming: true });
+    finishExpedition(battle.run.id, battle.n)
+      .then(reward => setResult({ ...r, reward }))
+      .catch(e => setResult({ ...r, error: e?.message || "Không nhận được thưởng, nhưng ải vẫn tính là đã qua lần sau." }));
+  }, [battle, finishExpedition]);
+
+  const openCoop = async (code) => {
+    setBusy(true);
+    setErr("");
+    try {
+      if (code) setCoop({ roomId: code, role: await joinSkyRoom(code, displayName, { avatar, ship, exped: true }) });
+      else setCoop({ roomId: await createExpRoom(sel, { ship }), role: "player1" });
+    } catch (e) {
+      setErr(e?.message || "Chưa vào được phòng ải, thử lại nhé.");
+    } finally { setBusy(false); }
+  };
+  const closeCoop = useCallback(() => { setCoop(null); refresh(); }, [refresh]);
+
+  if (coop) return <CoopRoom roomId={coop.roomId} myRole={coop.role} onExit={closeCoop} />;
+
+  if (battle) {
+    const me = { name: displayName || "Bạn", avatar, online: true, ship, gear: gearOf(user) };
+    return (
+      <Stage bg="#12142a" label={`Ải viễn chinh ${stageLabel(battle.n)}`} safe={MATCH_SAFE}>
+        <SkyWarGame key={battle.key} myRole="player1" meta={{ players: { player1: me } }} expedition={{ stage: battle.n, onResult, loot: cleanLoot(battle.run.loot, battle.n) }}
+          onLeave={() => { setBattle(null); setResult(null); }} />
+        {result && (
+          <ResultCard n={battle.n} result={result}
+            onNext={() => go(battle.n + 1)} onRetry={() => go(battle.n)} onMap={() => { setBattle(null); setResult(null); setSel(Math.min((user?.exped?.cleared ?? 0) + 1, STAGES.length)); }} />
+        )}
+        {busy && <div className="sw-overlay" role="status"><div className="sw-card"><p className="sw-card-sub">Đang chuẩn bị ải…</p></div></div>}
+        {err && !busy && result && <p className="sw-load-err sw-exerr" role="alert">{err}</p>}
+      </Stage>
+    );
+  }
+
+  const chapter = CHAPTERS[0];
+  return (
+    <Stage bg={SEA} label="Ải viễn chinh">
+      <div className="sw-expedition">
+        <header className="sw-shop-head">
+          <button className="sw-btn sw-btn-sm" onClick={onExit}>← Về sảnh</button>
+          <h1 className="sw-title">Ải viễn chinh</h1>
+          <CoopBox busy={busy} onCreate={() => openCoop()} onJoin={openCoop} />
+          <Wallet user={user} />
+        </header>
+        <div className="sw-exbody">
+          <section className="sw-panel sw-exmap-wrap" aria-label={chapter.name}>
+            <p className="sw-exmap-note"><b>{chapter.name}</b> · đã qua <span className="sw-num">{Math.min(cleared, STAGES.length)}/{STAGES.length}</span> · {chapter.note}</p>
+            <StageMap cleared={cleared} sel={sel} onSel={setSel} />
+          </section>
+          <StageDetail n={sel} cleared={cleared} user={user} ship={ship} onShip={onShip} onGo={() => go(sel)} busy={busy} err={err} />
+        </div>
+      </div>
+    </Stage>
+  );
+}

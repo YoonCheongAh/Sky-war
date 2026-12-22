@@ -1,0 +1,200 @@
+/* ─────────────────────────────────────────────
+   Sky War: ải viễn chinh (dùng chung cho trình duyệt, máy chủ và test).
+
+   Mỗi ải gồm vài đợt quái. Hạ hết một đợt thì đợt sau bay vào; hạ hết đợt cuối là qua ải.
+   Bị hạ là thua (không hồi sinh). Trận chạy trên trình duyệt; máy chủ cấp vé lúc vào ải,
+   khi báo thắng thì kiểm tra vé, thời gian tối thiểu và giới hạn thưởng mỗi ngày rồi mới cộng vàng + EXP.
+
+   Ký hiệu quái trong một đợt (mỗi ký tự một chiếc):
+     b cân bằng · h hạng nặng · a cơ động        (quái thường, máy bay xám)
+     B H A                                     (tinh anh: to hơn, trâu hơn, bắn kiểu riêng)
+     X                                         (trùm)
+───────────────────────────────────────────── */
+import { DEFAULT_CFG, normCfg } from "./skyWarConfig.js";
+import { COUNTDOWN_MS } from "./skyWarPhysics.js";
+
+/* ── Quái: chỉ số gốc trước khi nhân độ khó của ải ──
+   kind: kiểu máy bay (0 nặng, 1 cân bằng, 2 cơ động) → chọn sprite xám cùng dáng
+   style: cách bay (skyWarBots.js) · range: bắn khi mục tiêu trong tầm này · turn: tốc độ quay mũi (rad/s)
+   aim: độ lệch ngắm tối đa (rad) · fire: kiểu bắn */
+export const FOES = {
+  b: { name: "Tiêm kích", kind: 1, hp: 45, speed: 175, fireRate: 0.9, dmg: 6, bulletSpeed: 460, range: 520, turn: 4.5, aim: 0.12, style: "orbit", fire: "single" },
+  h: { name: "Pháo hạm", kind: 0, hp: 75, speed: 125, fireRate: 0.65, dmg: 10, bulletSpeed: 400, range: 600, turn: 3, aim: 0.09, style: "turret", fire: "single" },
+  a: { name: "Ong bắp cày", kind: 2, hp: 32, speed: 235, fireRate: 1.3, dmg: 4, bulletSpeed: 520, range: 420, turn: 6.5, aim: 0.16, style: "dive", fire: "single" },
+  B: { name: "Tinh anh tiêm kích", kind: 1, elite: true, hp: 120, speed: 190, fireRate: 1, dmg: 7, bulletSpeed: 480, range: 540, turn: 5, aim: 0.1, style: "orbit", fire: "spread" },
+  H: { name: "Tinh anh pháo hạm", kind: 0, elite: true, hp: 200, speed: 130, fireRate: 0.75, dmg: 12, bulletSpeed: 420, range: 640, turn: 3.2, aim: 0.07, style: "turret", fire: "volley" },
+  A: { name: "Tinh anh ong bắp cày", kind: 2, elite: true, hp: 85, speed: 255, fireRate: 0.7, dmg: 5, bulletSpeed: 560, range: 460, turn: 7, aim: 0.14, style: "dive", fire: "burst" },
+  X: { name: "Thiết Ưng", kind: 0, boss: true, hp: 1400, speed: 95, fireRate: 0.75, dmg: 8, bulletSpeed: 380, range: 900, turn: 2.2, aim: 0.05, style: "boss", fire: "boss" },
+};
+/** Độ to khi vẽ và hitbox (1 = máy bay người chơi) */
+export const foeScale = f => (f.boss ? 2.6 : f.elite ? 1.25 : 1);
+
+/* ── Các ải ── */
+export const CHAPTERS = [
+  {
+    id: 1, name: "Chương 1 · Quần đảo Thiết Ưng",
+    note: "Phi đội Thiết Ưng chiếm các đảo phía đông. Quét sạch từng ải, hạ trùm ở ải cuối.",
+    stages: [
+      { name: "Cửa biển", map: "hills", waves: ["bb", "bbb"] },
+      { name: "Đàn ong", map: "hills", waves: ["aa", "aab", "aaa"] },
+      { name: "Pháo đài cát", map: "canyon", waves: ["hh", "bhb", "hhb"] },
+      { name: "Hẻm gió", map: "canyon", waves: ["aab", "bbh", "aaaa"] },
+      { name: "Tinh anh băng giá", map: "frost", waves: ["bbb", "aah", "Bb"] },
+      { name: "Đêm trắng", map: "frost", waves: ["hhb", "aaab", "Hbb"] },
+      { name: "Phố đèn", map: "neon", waves: ["aaaa", "bbhh", "Aab"] },
+      { name: "Mạng lưới", map: "neon", waves: ["bbbb", "hhaa", "BHa"] },
+      { name: "Hạm đội", map: "hills", waves: ["hhhb", "aaaaa", "BAH"] },
+      { name: "Trùm Thiết Ưng", map: "canyon", waves: ["bba", "X"] },
+    ],
+  },
+];
+
+/** Danh sách phẳng: số ải từ 1 */
+export const STAGES = CHAPTERS.flatMap(c => c.stages.map(s => ({ ...s, chapter: c.id })))
+  .map((s, i) => ({ ...s, n: i + 1 }));
+export const stageOf = n => (Number.isInteger(n) ? STAGES[n - 1] ?? null : null);
+export const stageLabel = n => `${stageOf(n)?.chapter ?? 1}-${((n - 1) % 10) + 1}`;
+export const hasElite = s => s.waves.some(w => /[A-Z]/.test(w) && !w.includes("X"));
+export const hasBoss = s => s.waves.some(w => w.includes("X"));
+
+/** Độ khó tăng dần theo ải: máu và sát thương quái */
+export const stageMul = n => ({ hp: 1 + 0.07 * (n - 1), dmg: 1 + 0.05 * (n - 1) });
+
+/** Chỉ số thật của một quái trong ải n, khi nhóm có k người (1–3) */
+export function foeStats(code, n, k = 1) {
+  const f = FOES[code];
+  if (!f) return null;
+  const m = stageMul(n);
+  const c = coopMul(k, f);
+  return { ...f, code, hp: Math.round(f.hp * m.hp * c.hp), dmg: Math.round(f.dmg * m.dmg * c.dmg * 10) / 10, fireRate: f.fireRate * c.fire, scale: foeScale(f) };
+}
+
+/* ── Đạn quái và đồ quái rơi (dùng chung trình duyệt + máy chủ) ── */
+export const FOE_BULLET_LIFE = 2.2;   // s — đạn quái bay xa hơn đạn người chơi một chút
+export const FOE_MISSILE_LIFE = 4;    // s — tên lửa của trùm / quái nhặt được
+export const DROP_TYPES = ["heal", "heal", "ammo", "ammo", "rapid", "triple", "shield", "missile", "stealth"];
+export const DROP_MS = 12000;
+/** Quái bị hạ có rơi vật phẩm không: tinh anh luôn rơi, quái thường 15%, trùm thì không */
+export const dropsItem = (f, rnd = Math.random) => !f.boss && (f.elite || rnd() < 0.15);
+
+/* ── Đánh ải cùng nhau (tối đa COOP_MAX người) ──
+   Quái thường đông hơn (mỗi người thêm một nửa số quái thường của đợt), tinh anh và trùm trâu hơn hẳn
+   vì không nhân bản: mỗi người thêm 60% máu trùm, 45% máu tinh anh, quái thường thêm 10% máu.
+   Sát thương mỗi viên giữ gần như cũ (+5% mỗi người) để không bị hạ quá nhanh; trùm bắn nhanh hơn chút. */
+export const COOP_MAX = 3;
+export function coopMul(k, f = {}) {
+  const e = Math.max(0, Math.min(COOP_MAX, k) - 1);
+  return {
+    hp: 1 + e * (f.boss ? 0.6 : f.elite ? 0.45 : 0.1),
+    dmg: 1 + e * 0.05,
+    fire: 1 + e * (f.boss ? 0.12 : 0),
+  };
+}
+/** Các đợt của ải n khi nhóm có k người: thêm quái thường (lấy xoay vòng theo quái thường có trong đợt) */
+export function coopWaves(n, k = 1) {
+  const waves = stageOf(n)?.waves ?? [];
+  const e = Math.max(0, Math.min(COOP_MAX, k) - 1);
+  return waves.map(w => {
+    const grunts = [...w].filter(c => FOES[c] && !FOES[c].elite && !FOES[c].boss);
+    const pool = grunts.length ? grunts : ["b", "a"];
+    const extra = Math.round(Math.max(grunts.length, 1) * 0.5 * e);
+    return w + Array.from({ length: extra }, (_, i) => pool[i % pool.length]).join("");
+  });
+}
+
+/** Chỉ số trận của người chơi trong ải (trước khi áp kiểu máy bay và trợ thủ) */
+export const expeditionCfg = n => normCfg({
+  ...DEFAULT_CFG, map: stageOf(n)?.map ?? "hills", mode: "solo", classes: true,
+  ammoStart: 100, ammoPick: 30, collideDmg: 25, itemEvery: 7, zoneAfter: 0, wins: 1,
+});
+
+/* ── Thưởng ──
+   Lần đầu qua ải: đủ thưởng. Chơi lại: 40% vàng, 50% EXP, tối đa REPLAY_CAP lần có thưởng mỗi ngày.
+   Ải có trùm hoặc tinh anh cuối thưởng thêm 50%. */
+export const REPLAY_CAP = 20;
+export function stageReward(n, first = true) {
+  const s = stageOf(n);
+  if (!s) return { gold: 0, exp: 0 };
+  const big = hasBoss(s) || n % 5 === 0 ? 1.5 : 1;
+  const gold = Math.round(((60 + 20 * (n - 1)) * big) / 5) * 5;
+  const exp = Math.round(((40 + 20 * (n - 1)) * big) / 5) * 5;
+  return first ? { gold, exp } : { gold: Math.round((gold * 0.4) / 5) * 5, exp: Math.round((exp * 0.5) / 5) * 5 };
+}
+
+/** Cộng phần trăm của trợ thủ thưởng (Thương nhân, Học giả) */
+export const withBonus = (reward, bonus) => ({
+  gold: Math.round(reward.gold * (1 + (bonus?.gold ?? 0) / 100)),
+  exp: Math.round(reward.exp * (1 + (bonus?.exp ?? 0) / 100)),
+});
+
+/* ── Chiến lợi phẩm: hai loại riêng ──
+   Mảnh sắt (nâng máy bay): phổ thông, quái nào cũng rơi.
+   Mảnh trợ thủ (nâng trợ thủ): hiếm, quái thường 3%, tinh anh 8%, trùm chắc chắn 1 mảnh.
+   Máy chủ gieo sẵn bảng rơi lúc cấp vé (mỗi quái một ô, theo thứ tự các đợt; lính trùm gọi ra không rơi gì).
+   Trình duyệt chỉ hiện mảnh rơi theo bảng đó; qua ải mới được cộng, thua hay bỏ ải thì mất.
+   Hết lượt thưởng trong ngày thì không rơi gì. */
+export const LOOT = {
+  grunt: { scrap: [2, 3], shard: 0.03 },
+  elite: { scrap: [5, 8], shard: 0.08 },
+  boss: { scrap: [20, 30], shard: 1 },
+};
+const tierOf = f => (f.boss ? "boss" : f.elite ? "elite" : "grunt");
+/** Danh sách mã quái của ải theo thứ tự xuất hiện */
+export const stageFoes = (n, k = 1) => coopWaves(n, k).join("").split("");
+/** Gieo bảng rơi: [{ s: mảnh sắt, h: mảnh trợ thủ }] mỗi quái một ô (k: số người khi đánh cùng nhau) */
+export function rollLoot(n, rnd = Math.random, k = 1) {
+  return stageFoes(n, k).map(code => rollFoeLoot(code, rnd));
+}
+/** Gieo đồ rơi của một con quái */
+export function rollFoeLoot(code, rnd = Math.random) {
+  const t = LOOT[tierOf(FOES[code] ?? FOES.b)];
+  const [lo, hi] = t.scrap;
+  const s = lo + Math.floor(rnd() * (hi - lo + 1));
+  const h = rnd() < t.shard ? 1 : 0;
+  return { s, h };
+}
+/** Dự kiến rơi của một ải (hiện cho người chơi): mảnh sắt { lo, hi }, mảnh trợ thủ: số chắc chắn + xác suất có thêm */
+export function lootPreview(n) {
+  let lo = 0, hi = 0, sure = 0, none = 1;
+  for (const code of stageFoes(n)) {
+    const t = LOOT[tierOf(FOES[code])];
+    lo += t.scrap[0];
+    hi += t.scrap[1];
+    if (t.shard >= 1) sure += 1; else none *= 1 - t.shard;
+  }
+  return { scrap: { lo, hi }, shards: { sure, chance: Math.round((1 - none) * 100) } };
+}
+/** Chuẩn hoá bảng rơi nhận từ máy chủ (đúng số quái của ải) */
+export function cleanLoot(plan, n) {
+  const len = stageFoes(n).length;
+  if (!Array.isArray(plan) || plan.length !== len) return [];
+  const int = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : 0);
+  return plan.map(x => ({ s: int(x?.s, 99), h: int(x?.h, 9) }));
+}
+/** Tổng một bảng rơi: { scrap, shards } */
+export const lootTotal = plan => (Array.isArray(plan) ? plan : []).reduce(
+  (t, x) => ({ scrap: t.scrap + (x?.s ?? 0), shards: t.shards + (x?.h ?? 0) }), { scrap: 0, shards: 0 });
+
+/* ── Chống báo thắng giả ──
+   Thời gian ngắn nhất có thể qua ải: đếm ngược + mỗi đợt 2 giây bay vào + hạ hết máu quái với
+   sức bắn rất cao (MAX_DPS, đã tính cả trợ thủ, bắn nhanh, đạn chùm). Nhanh hơn thì máy chủ không nhận. */
+const MAX_DPS = 80;
+export const WAVE_GAP_MS = 2000;
+export function stageMinMs(n) {
+  const s = stageOf(n);
+  if (!s) return Infinity;
+  let ms = COUNTDOWN_MS;
+  for (const w of s.waves) {
+    const hp = [...w].reduce((sum, c) => sum + (foeStats(c, n)?.hp ?? 0), 0);
+    ms += WAVE_GAP_MS + (hp / MAX_DPS) * 1000;
+  }
+  return Math.round(ms);
+}
+/** Vé quá hạn này thì bỏ (bỏ dở, treo máy) */
+export const RUN_MAX_MS = 60 * 60 * 1000; // tính cả lúc tạm dừng
+
+/** Được vào ải n khi đã qua ải n − 1 */
+export const canPlay = (cleared, n) => !!stageOf(n) && n <= (cleared ?? 0) + 1;
+
+/** Ngày theo giờ Việt Nam (UTC+7), để tính lượt thưởng lặp lại mỗi ngày */
+export const vnDay = (ms = Date.now()) => new Date(ms + 7 * 3600 * 1000).toISOString().slice(0, 10);

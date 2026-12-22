@@ -12,6 +12,7 @@ import { THEME_STYLES } from "./skyWarTheme";
 import { ACCOUNT_STYLES } from "./accountStyles";
 import { HUB_STYLES } from "./hub/hubStyles";
 import { FONT_STYLES } from "./fontRoles";
+import { PROGRESS_STYLES } from "./progressStyles";
 import { prepareHub } from "./hub/hubArt";
 import { MAP_IDS, getMap } from "./skyWarMaps";
 import { drawMap } from "./skyWarEngine";
@@ -23,6 +24,9 @@ import LoadingScreen from "./hub/LoadingScreen";
 import LoginScreen from "./hub/LoginScreen";
 import PilotSetup from "./hub/PilotSetup";
 import HubScreen from "./hub/HubScreen";
+import ExpeditionApp from "./expedition/ExpeditionApp";
+import ShopScreen from "./shop/ShopScreen";
+import HangarScreen from "./shop/HangarScreen";
 import SkyWarApp from "./SkyWarApp";
 
 /** Nạp đủ 3 font (chữ, tiêu đề, số) trong màn tải: vào sảnh không bị nháy đổi font */
@@ -32,7 +36,7 @@ const loadAllFonts = () => Promise.all([
   document.fonts?.load("20px 'SW Num'", "0123456789"),
   document.fonts?.load("20px 'SW Code'", "SKY WAR"),
 ]);
-const STYLES = THEME_STYLES + GAME_STYLES + ACCOUNT_STYLES + HUB_STYLES + FONT_STYLES; // phân vai font đè sau cùng
+const STYLES = THEME_STYLES + GAME_STYLES + ACCOUNT_STYLES + HUB_STYLES + PROGRESS_STYLES + FONT_STYLES; // phân vai font đè sau cùng
 // vùng phải luôn thấy trọn khi phóng lấp cửa sổ: các toà nhà ở sảnh / logo + thanh tải
 const HUB_SAFE = { w: 1160, h: 640 }, LOAD_SAFE = { w: 1000, h: 600 };
 const MIN_LOADING = 1200; // ms: không để màn tải chớp qua
@@ -77,7 +81,7 @@ export default function SkyWarShell() {
   const [minDone, setMinDone] = useState(false);
   const [slow, setSlow] = useState(false);
   const [barFull, setBarFull] = useState(false); // thanh tải đã chạy tới 100%
-  const [place, setPlace] = useState({ screen: "hub" }); // { screen: "hub" | "custom" | "practice", joinCode? }
+  const [place, setPlace] = useState({ screen: "hub" }); // { screen: "hub" | "custom" | "practice" | "expedition" | "shop" | "hangar", joinCode? }
   useGameStyles("skywar-styles", STYLES);
 
   useEffect(() => {
@@ -125,6 +129,10 @@ export default function SkyWarShell() {
   }
   if (auth.needsPilot) return <Stage bg={SEA} label="Tạo phi công" safe={HUB_SAFE}><PilotSetup /></Stage>;
 
+  const toHub = () => setPlace({ screen: "hub" });
+  if (place.screen === "expedition") return <ExpeditionApp onExit={toHub} />;
+  if (place.screen === "shop") return <Stage bg="#262c42" label="Cửa hàng"><ShopScreen onExit={toHub} /></Stage>;
+  if (place.screen === "hangar") return <Stage bg="#262c42" label="Xưởng máy bay"><HangarScreen onExit={toHub} /></Stage>;
   if (place.screen === "custom" || place.screen === "practice") {
     return (
       <SkyWarApp key={`${place.screen}-${place.joinCode ?? ""}`} practice={place.screen === "practice"} joinCode={place.joinCode}

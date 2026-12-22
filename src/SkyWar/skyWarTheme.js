@@ -21,6 +21,8 @@ export const THEME_STYLES = `
   --zone:#4b2080;--zone-mid:#b06bff;--zone-lt:#e9c8ff;
   --sky:#8bd3e6;--sky2:#64bcd9;--exp:#7fd0ff;
   --scrim:rgba(26,30,46,.88);
+  /* độ hiếm trợ thủ */
+  --r-common:#b9c2d6;--r-rare:#5fbcff;--r-epic:#c58bff;--gold:#ffbd20;
   /* font theo vai trò (tự host, khai báo ở index.html):
      --font-ui    Pixelify Sans VN: mọi chữ giao diện, câu chữ tiếng Việt
      --font-title Handjet 800: tiêu đề, nhãn in hoa, chữ lớn (có dấu tiếng Việt)

@@ -16,14 +16,17 @@ import {
 } from "../../src/SkyWar/skyWarPhysics.js";
 import { getMap, resolveMap } from "../../src/SkyWar/skyWarMaps.js";
 import {
-  TEAM_IDS, onlineRoles, teamOf, startProblem, assignShips, applyDeath, randomSpawns, spawnOf, shipIn, shipCfg, sameTeam, isAlly,
+  TEAM_IDS, onlineRoles, teamOf, startProblem, assignShips, applyDeath, randomSpawns, spawnOf, shipIn, sameTeam, isAlly,
 } from "../../src/SkyWar/skyWarTeams.js";
 import { normCfg, ammoCap } from "../../src/SkyWar/skyWarConfig.js";
+import { planeCfg } from "../../src/SkyWar/skyWarHangar.js";
 import { zoneAt, outsideZone } from "../../src/SkyWar/skyWarZone.js";
 import { MISSILE_SPEED, MISSILE_R, pickLock, closerTarget, steerMissile } from "../../src/SkyWar/skyWarMissile.js";
 import { makeCrashBook } from "../../src/SkyWar/skyWarCrash.js";
 import { newTally, bump, recordDeath } from "../../src/SkyWar/skyWarStats.js";
 import { EMOTES, EMOTE_GAP_MS } from "../../src/SkyWar/skyWarEmotes.js";
+import { coopSky, coopStart, coopTick, coopDeath, coopProblem, hitFoe, foeOf, foeHull, isFoeKey, nameIn, foesSnap } from "./coop.js";
+import { foeHidden } from "../../src/SkyWar/skyWarBots.js";
 
 export { COUNTDOWN_MS, RESTART_MS, ROUND_END_MS };
 
@@ -63,6 +66,13 @@ export function freshSky(players, round, wins, cfg, prevMap, now, mid = newMatch
 /** Bắt đầu trận mới từ phòng chờ */
 const ENTER_MS = 1500; // ván đầu: thêm thời gian chuyển từ phòng chờ sang màn trận, để vẫn thấy đủ 3, 2, 1
 export function startMatch(room, now) {
+  if (room.exped) { // ải viễn chinh đánh cùng nhau
+    room.sky = coopSky(room, now);
+    room.stats = {};
+    room.round = null;
+    coopStart(room);
+    return;
+  }
   room.sky = freshSky(room.players, 1, undefined, room.cfg, null, now);
   room.sky.startAt += ENTER_MS;
   room.stats = {};
@@ -89,6 +99,13 @@ function nextRound(room, now) {
 
 function rematch(room, now) {
   const { sky, players } = room;
+  if (room.exped) {
+    room.sky = coopSky(room, now, (sky.round ?? 0) + 1);
+    room.stats = {};
+    coopStart(room);
+    room.metaDirty = true;
+    return;
+  }
   const next = freshSky(players, (sky.round ?? 0) + 1, undefined, sky.cfg, sky.map, now);
   room.sky = { ...next, was: sky.wins ?? null, startAt: next.startAt + RESTART_MS };
   room.stats = {};
@@ -110,7 +127,7 @@ export function voteRematch(room, role, yes) {
 function makePlane(room, role) {
   const { sky, players } = room;
   const ship = shipIn(sky, players, role);
-  const cfg = shipCfg(sky.cfg, ship);
+  const cfg = planeCfg(sky.cfg, ship, players[role]?.gear); // kiểu máy bay + cấp máy bay + trợ thủ
   const s = spawnOf(sky, role);
   return {
     role, ship, cfg, x: s.x, y: s.y, vx: 0, vy: 0, a: s.a, hp: cfg.hp, alive: !!sky.alive?.[role],
@@ -178,7 +195,7 @@ function damage(room, p, amt, by, weapon) {
   p.alive = false;
   if (by === "zone") tally.zone += 1;
   recordDeath(tally, sky.round, by !== "zone" && !sameTeam(sky, p.role, foe) ? foe : null, p.hurtBy);
-  const name = r => room.players[r]?.name ?? r;
+  const name = r => nameIn(room, r);
   const me = name(p.role);
   room.feed(by === "zone" ? `${me} chết ngoài bo`
     : isCrash ? `${me} đâm vào ${sameTeam(sky, p.role, foe) ? "đồng đội " : ""}${name(foe)}`
@@ -188,6 +205,7 @@ function damage(room, p, amt, by, weapon) {
 
 /** Đánh dấu một máy bay bị hạ trên sky; luật chốt ván nằm ở applyDeath */
 function kill(room, role, byCrash = false) {
+  if (room.exped) return coopDeath(room, role, room.now); // ải: cả nhóm bị hạ mới thua
   if (applyDeath(room.sky, role, room.sky.round, byCrash, room.now)) room.metaDirty = true;
 }
 
@@ -267,11 +285,15 @@ export function onFire(room, role, m, now, lag) {
 
 /** Danh sách kẻ địch tên lửa của `owner` khoá được: [[role, plane]] */
 function lockable(room, owner, now) {
-  return Object.values(room.planes)
+  const out = Object.values(room.planes)
     .filter(p => p.role !== owner && p.alive && !vanished(p, now) && !sameTeam(room.sky, owner, p.role))
     .map(p => [p.role, p]);
+  // ải: tên lửa người chơi khoá quái (quái tàng hình thì không)
+  if (room.co && !isFoeKey(owner)) for (const d of room.co.foes) if (d.alive && !foeHidden(d, now)) out.push([d.key, d]);
+  return out;
 }
 function targetPos(room, key, now) {
+  if (isFoeKey(key)) { const d = foeOf(room, key); return d && !foeHidden(d, now) ? d : null; }
   const p = room.planes[key];
   return p?.alive && !vanished(p, now) ? p : null;
 }
@@ -285,7 +307,7 @@ export function onMissile(room, role, m, now) {
   const c = Math.cos(p.a), s = Math.sin(p.a);
   const b = {
     id: ++room.bid, r: role, m: 1, tg, px: p.x, py: p.y, x: p.x + c * MUZZLE, y: p.y + s * MUZZLE, a: p.a,
-    v: MISSILE_SPEED, life: room.sky.cfg.missileLife, dmg: room.sky.cfg.missileDmg, swap: 0, lag: 0,
+    v: MISSILE_SPEED, life: room.sky.cfg.missileLife, dmg: p.cfg.missileDmg, swap: 0, lag: 0,
   };
   room.bullets.push(b);
   room.broadcast({ t: "shot", r: role, x: r1(b.x), y: r1(b.y), a: r3(b.a), at: now, rd: room.sky.round, m: 1, tg, id: b.id });
@@ -323,11 +345,15 @@ export function tick(room, now, dt) {
   if (!sky) return;
   if (room.round !== sky.round) startRound(room);
   if (sky.phase === "fight") {
-    if (now >= sky.startAt) fight(room, now, dt);
+    if (now >= sky.startAt) {
+      fight(room, now, dt);
+      if (room.co && room.sky.phase === "fight") coopTick(room, now, dt, { vanished, hull, damage, crashDmg: sky.cfg.collideDmg });
+    }
   } else if (sky.phase === "roundEnd") {
     if (now >= (sky.endAt ?? 0) + ROUND_END_MS) nextRound(room, now);
   } else if (sky.phase === "matchEnd") {
-    if (!startProblem(room.players, sky.cfg) && !notAgreed(sky, room.players).length) rematch(room, now);
+    const problem = room.exped ? coopProblem(room.players, room.exped) : startProblem(room.players, sky.cfg);
+    if (!problem && !notAgreed(sky, room.players).length) rematch(room, now);
   }
 }
 
@@ -421,6 +447,19 @@ function fight(room, now, dt) {
         damage(room, p, b.dmg, b.r, b.m ? "missile" : "gun");
         break;
       }
+      // ải: đạn người chơi trúng quái
+      if (!gone && room.co && !b.foe) {
+        for (const d of room.co.foes) {
+          if (!d.alive || !planeTouches(foeHull(d), x0, y0, x1, y1, r)) continue;
+          gone = true;
+          const t = statOf(room, b.r);
+          if (!b.m) bump(t.hits, d.key);
+          bump(t.dmg, d.key, Math.min(b.dmg, d.hp));
+          room.broadcast({ t: "hit", id: b.id, r: b.r, v: d.key, x: r1(x1), y: r1(y1), rd: sky.round, m: b.m ? 1 : 0 });
+          hitFoe(room, d, b.dmg, b.r, now);
+          break;
+        }
+      }
     }
     if (wall || b.life <= 0) gone = true; // hết giờ bay thì biến mất luôn, tên lửa cũng không nổ
     if (gone) room.bullets.splice(i, 1);
@@ -442,6 +481,9 @@ export function snapshot(room, now) {
   }
   return p;
 }
+
+/** Quái của ải đánh cùng nhau (null nếu không phải ải) */
+export const foes = (room, now) => (room.co && room.round === room.sky?.round ? foesSnap(room, now) : null);
 
 export function mine(room, role) {
   const q = room.planes?.[role];

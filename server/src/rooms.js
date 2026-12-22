@@ -6,6 +6,7 @@
      players  — { player1..4: { name, avatar, level, online, ship, team, cid } }; cid là mã của tab trình duyệt
                 (lưu trong sessionStorage) để rớt mạng vào lại đúng ghế. cid không gửi cho người khác.
      cfg      — chỉ số chủ phòng chỉnh ở phòng chờ (skycfg cũ)
+     exped    — số ải nếu là phòng ải viễn chinh đánh cùng nhau (tối đa 3 người, xem coop.js), 0 = phòng đấu
      sky      — trạng thái ván, y như bản Firebase trước (xem match.js)
    Mọi thay đổi chạy tuần tự trên một luồng nên không cần transaction như Firebase.
 ───────────────────────────────────────────── */
@@ -13,6 +14,8 @@ import { SLOTS, onlineRoles, smallerTeam, startProblem, takeShip, changeTeam, sh
 import { normCfg, normField } from "../../src/SkyWar/skyWarConfig.js";
 import * as match from "./match.js";
 import { recordMatch } from "./history.js";
+import { coopCfg, coopProblem, COOP_MAX } from "./coop.js";
+import { stageOf, canPlay } from "../../src/SkyWar/skyWarExpedition.js";
 
 export const MAX_PLAYERS = SLOTS.length;
 const LOBBY_SEAT_MS = 30_000;  // ở phòng chờ mà mất kết nối chừng này thì nhả ghế
@@ -25,7 +28,9 @@ const rooms = new Map();
 const seats = new Map();
 
 /** Tên + ảnh của người vào phòng: luôn theo tài khoản (không còn chơi kiểu khách) */
-const identity = conn => ({ name: conn.user.name, avatar: conn.user.avatar || "/none.png", uid: conn.user.id, level: conn.user.level ?? 1 });
+/*  gear: cấp máy bay + trợ thủ mang theo { p, h }, đọc từ tài khoản (không tin trình duyệt) */
+/*  cleared: số ải viễn chinh đã qua (phòng ải cần cả nhóm đã mở ải) */
+const identity = conn => ({ name: conn.user.name, avatar: conn.user.avatar || "/none.png", uid: conn.user.id, level: conn.user.level ?? 1, gear: conn.user.gear ?? null, cleared: conn.user.cleared ?? 0 });
 const NEED_LOGIN = "Cần đăng nhập và có phi công mới vào phòng được.";
 const cleanShip = v => (Number.isInteger(v) && v >= 0 && v < 12 ? v : null);
 
@@ -43,6 +48,7 @@ class Room {
     this.status = "waiting";
     this.players = {};
     this.cfg = normCfg(null);
+    this.exped = 0;
     this.sky = null;
     this.stats = {};
     this.conns = new Map();
@@ -70,12 +76,12 @@ class Room {
 
   publicPlayers() {
     const out = {};
-    for (const [role, p] of Object.entries(this.players)) out[role] = { name: p.name, avatar: p.avatar, level: p.level ?? 1, online: p.online, ship: p.ship, team: p.team, acc: !!p.uid };
+    for (const [role, p] of Object.entries(this.players)) out[role] = { name: p.name, avatar: p.avatar, level: p.level ?? 1, online: p.online, ship: p.ship, team: p.team, acc: !!p.uid, gear: p.gear ?? null, cl: p.cleared ?? 0 };
     return out;
   }
 
   meta() {
-    return { t: "meta", room: this.id, status: this.status, players: this.publicPlayers(), sky: this.sky, skycfg: this.cfg };
+    return { t: "meta", room: this.id, status: this.status, players: this.publicPlayers(), sky: this.sky, skycfg: this.cfg, exped: this.exped };
   }
 
   /** Gửi những gì đã đổi trong nhịp này */
@@ -90,7 +96,8 @@ class Room {
       this.snapAt = now;
       const p = match.snapshot(this, now);
       if (!p) return;
-      for (const [role, conn] of this.conns) conn.send({ t: "snap", now, p, me: match.mine(this, role) });
+      const fo = match.foes(this, now);
+      for (const [role, conn] of this.conns) conn.send({ t: "snap", now, p, me: match.mine(this, role), ...(fo ?? {}) });
     }
   }
 
@@ -165,9 +172,13 @@ export function handle(conn, m) {
     case "create": {
       if (!conn.user) return fail(NEED_LOGIN);
       if (room) room.leave(conn);
+      const n = Number(m.exped) || 0;
+      if (n && !stageOf(n)) return fail("Không có ải này.");
+      if (n && !canPlay(conn.user.cleared ?? 0, n)) return fail("Bạn chưa mở ải này.");
       const r = new Room(genRoomId());
       rooms.set(r.id, r);
-      r.cfg = normCfg(m.cfg);
+      r.exped = n;
+      r.cfg = n ? coopCfg(n) : normCfg(m.cfg);
       r.players.player1 = { ...identity(conn), online: true, ship: cleanShip(m.ship), team: "left", cid: conn.cid };
       r.seat("player1", conn);
       return reply({ ok: true, room: r.id, role: "player1" });
@@ -180,8 +191,11 @@ export function handle(conn, m) {
       const mineRole = Object.keys(r.players).find(x => r.players[x].cid === conn.cid);
       if (mineRole) { if (room && room !== r) room.leave(conn); r.seat(mineRole, conn); return reply({ ok: true, room: r.id, role: mineRole }); }
       if (r.status === "playing") return fail("Trận đang diễn ra — chờ hết trận rồi vào lại.");
-      const slot = SLOTS.find(s => !r.players[s]);
-      if (!slot) return fail(`Phòng đã đầy (${MAX_PLAYERS}/${MAX_PLAYERS}).`);
+      if (!!m.exped !== !!r.exped) return fail(r.exped ? "Đây là phòng ải viễn chinh: vào từ khu Ải viễn chinh nhé." : "Đây là phòng đấu, không phải phòng ải.");
+      if (r.exped && !canPlay(conn.user.cleared ?? 0, r.exped)) return fail("Bạn chưa mở tới ải phòng này đang chọn.");
+      const cap = r.exped ? COOP_MAX : MAX_PLAYERS;
+      const slot = SLOTS.slice(0, cap).find(s => !r.players[s]);
+      if (!slot) return fail(`Phòng đã đầy (${cap}/${cap}).`);
       if (room) room.leave(conn);
       r.players[slot] = { ...identity(conn), online: true, ship: cleanShip(m.ship), team: smallerTeam(r.players), cid: conn.cid };
       r.status = "ready";
@@ -197,7 +211,18 @@ export function handle(conn, m) {
 
   switch (m.t) {
     /* phòng chờ */
+    case "expStage": {
+      const n = Number(m.stage);
+      if (!room.exped || !isHost() || room.status === "playing") return fail("Chỉ chủ phòng đổi được.");
+      const problem = coopProblem(room.players, n);
+      if (problem) return fail(problem);
+      room.exped = n;
+      room.cfg = coopCfg(n);
+      room.metaDirty = true;
+      return reply({ ok: true });
+    }
     case "cfg":
+      if (room.exped) return fail("Phòng ải không chỉnh chỉ số.");
       if (!isHost() || room.status === "playing" || typeof m.key !== "string" || !(m.key in room.cfg)) return fail("Chỉ chủ phòng đổi được.");
       room.cfg = normCfg({ ...room.cfg, [m.key]: normField(m.key, m.value) });
       room.metaDirty = true;
@@ -233,7 +258,7 @@ export function handle(conn, m) {
     case "start": {
       if (!isHost()) return fail("Chỉ chủ phòng bắt đầu được.");
       if (room.status === "playing") return fail("Trận đã bắt đầu.");
-      const problem = startProblem(room.players, room.cfg);
+      const problem = room.exped ? coopProblem(room.players, room.exped) : startProblem(room.players, room.cfg);
       if (problem) return fail(problem);
       room.status = "playing";
       match.startMatch(room, now);
@@ -252,6 +277,7 @@ export function handle(conn, m) {
       room.stats = {};
       room.round = null;
       room.planes = null;
+      room.co = null;
       for (const r of SLOTS) if (room.players[r] && !room.players[r].online) room.removeSeat(r);
       room.status = Object.keys(room.players).length >= 2 ? "ready" : "waiting";
       room.metaDirty = true;
@@ -280,7 +306,7 @@ export function tickAll() {
     if (room.status === "playing") {
       try { match.tick(room, now, dt); } catch (e) { console.error(`[room ${room.id}] tick`, e); }
       const sky = room.sky;
-      if (sky?.phase === "matchEnd" && room.savedMid !== sky.mid) {
+      if (sky?.phase === "matchEnd" && room.savedMid !== sky.mid && !room.exped) {
         room.savedMid = sky.mid;
         recordMatch(room).catch(e => console.error("[history]", e.message));
       }
@@ -309,6 +335,8 @@ export function setUser(conn, user) {
     p.name = user.name;
     if (user.avatar) p.avatar = user.avatar;
     if (user.level) p.level = user.level;
+    p.gear = user.gear ?? null;
+    p.cleared = user.cleared ?? 0;
   }
   room.metaDirty = true;
 }

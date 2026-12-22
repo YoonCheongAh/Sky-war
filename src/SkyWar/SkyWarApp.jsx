@@ -3,23 +3,19 @@ import { useAuth } from "../auth/AuthContext";
 import { loadSavedCfg, loadShipLocal } from "./skyWarConfig";
 import { createSkyRoom, joinSkyRoom, listenSkyMeta, leaveSkyRoom, holdSkyRoom } from "./skyWarService";
 import SkyWarGame from "./SkyWarGame";
-import Stage, { STAGE_W, STAGE_H } from "./hub/Stage";
+import Stage from "./hub/Stage";
+import { MATCH_SAFE } from "./matchSafe";
+import { gearOf } from "./skyWarHangar";
 import { SEA } from "./hub/hubMap";
 import RoomScreen from "./room/RoomScreen";
 import { playMusic } from "./skyWarMusic";
-
-/** Màn trận: lấp kín cửa sổ, chỉ cắt tối đa ~1 thân máy bay ở mép (24px ngang, 30px dọc), rồi giãn thêm tối đa 10%.
-    Cửa sổ lệch tỉ lệ hơn nữa (vd. 21:9) thì phần dư hiện nền bản đồ mờ */
-const MATCH_SAFE = { w: STAGE_W - 48, h: STAGE_H - 60, stretch: 1.1 };
-
-
 
 /**
  * Phòng tuỳ chọn (tạo mới hoặc vào bằng mã) và phòng tập.
  * Sảnh đảo (SkyWarShell) mở màn này; rời phòng thì gọi onExit để về sảnh.
  */
 export default function SkyWarApp({ onExit, joinCode = "", practice = false }) {
-  const { displayName, avatar, isLoggedIn, refresh } = useAuth();
+  const { displayName, avatar, isLoggedIn, refresh, user } = useAuth();
   const [roomId, setRoomId] = useState("");
   const [myRole, setMyRole] = useState("");
   const [meta, setMeta] = useState(null);
@@ -74,7 +70,7 @@ export default function SkyWarApp({ onExit, joinCode = "", practice = false }) {
 
   /* ════════ Phòng tập (offline, không cần phòng) ════════ */
   if (practice) {
-    const me = { name: displayName || "Bạn", avatar, online: true, ship: loadShipLocal() };
+    const me = { name: displayName || "Bạn", avatar, online: true, ship: loadShipLocal(), gear: gearOf(user) };
     return (
       // đổi: trận đấu nằm trong khung 1280×720 như sảnh và phòng chờ (trước là trang cuộn, canvas co nhỏ)
       <Stage bg="#12142a" label="Phòng tập" safe={MATCH_SAFE}>
