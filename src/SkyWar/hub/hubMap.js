@@ -8,8 +8,8 @@
     locked = chưa làm, bấm chỉ báo "sắp ra mắt". */
 export const BUILDINGS = [
   { id: "arena", name: "Đấu thường", hint: "Ghép trận và phòng tuỳ chọn", x: 470, y: 352, plaza: 50, screen: "custom" },
-  { id: "rank", name: "Đấu rank", hint: "Leo hạng 1v1 · 2v2", x: 806, y: 300, plaza: 24, locked: "Đợt 3" },
-  { id: "podium", name: "Bảng xếp hạng", hint: "Ai đang đứng đầu", x: 640, y: 462, plaza: 30, locked: "Đợt 3" },
+  { id: "rank", name: "Đấu rank", hint: "Leo hạng 1v1 · 2v2", x: 806, y: 300, plaza: 24, screen: "rank" },
+  { id: "podium", name: "Bảng xếp hạng", hint: "Ai đang đứng đầu", x: 640, y: 462, plaza: 30 },
   { id: "hangar", name: "Phòng tập", hint: "Bay một mình, bắn mục tiêu", x: 382, y: 560, plaza: 38, screen: "practice" },
   { id: "workshop", name: "Xưởng máy bay", hint: "Nâng cấp máy bay bằng mảnh sắt", x: 880, y: 548, plaza: 38, screen: "hangar" },
   { id: "shop", name: "Cửa hàng", hint: "Thuê và nâng cấp trợ thủ", x: 640, y: 232, plaza: 26, screen: "shop" },

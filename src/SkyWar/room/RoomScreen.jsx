@@ -17,6 +17,7 @@ import MusicButton from "../MusicButton";
 import { MapArt, CrownIcon } from "../SkyWarArt";
 import UserAvatar from "../../components/UserAvatar";
 import { ControlsHelp } from "./ControlsHelp";
+import ChatBox from "../social/ChatBox";
 import Modal from "../hub/Modal";
 
 /** Luật có khác mặc định không (phòng đổi luật thì sau này không tính EXP / vàng) */
@@ -53,6 +54,7 @@ function Slot({ p, me, host, ship, compact }) {
 }
 
 export default function RoomScreen({ roomId, myRole, meta, onLeave }) {
+  const [chat, setChat] = useState(false);
   const [modal, setModal] = useState(null); // null | "rules" | "plane" | "help"
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -92,6 +94,7 @@ export default function RoomScreen({ roomId, myRole, meta, onLeave }) {
           <span>MÃ</span><strong>{roomId}</strong><small aria-live="polite">{copied ? "Đã chép!" : "Bấm để chép"}</small>
         </button>
         <span className="sw-room-count">{online.length}/{MAX_PLAYERS} phi công</span>
+        <button className={`sw-btn sw-btn-sm${chat ? " on" : ""}`} onClick={() => setChat(v => !v)} aria-expanded={chat}>Chat</button>
         <button className="sw-btn sw-btn-sm" onClick={() => setModal("help")}>Cách chơi</button>
         <MusicButton />
       </header>
@@ -190,6 +193,10 @@ export default function RoomScreen({ roomId, myRole, meta, onLeave }) {
           : <div className="sw-takeoff wait" aria-hidden="true">CHỜ LỆNH</div>}
       </footer>
 
+      {/* luôn gắn để không lỡ tin khi đang đóng; chỉ ẩn đi */}
+      <div className="sw-room-chat sw-panel" hidden={!chat}>
+        <ChatBox ch="room" />
+      </div>
       {modal === "rules" && (
         <Modal title="Bản đồ và luật" wide onClose={() => setModal(null)}>
           <SkyWarSettings cfg={cfg} onChange={isHost ? changeCfg : null}

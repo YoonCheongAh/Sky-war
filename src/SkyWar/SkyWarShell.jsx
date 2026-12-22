@@ -13,6 +13,7 @@ import { ACCOUNT_STYLES } from "./accountStyles";
 import { HUB_STYLES } from "./hub/hubStyles";
 import { FONT_STYLES } from "./fontRoles";
 import { PROGRESS_STYLES } from "./progressStyles";
+import { SOCIAL_STYLES } from "./social/socialStyles";
 import { prepareHub } from "./hub/hubArt";
 import { MAP_IDS, getMap } from "./skyWarMaps";
 import { drawMap } from "./skyWarEngine";
@@ -29,6 +30,7 @@ import ShopScreen from "./shop/ShopScreen";
 import HangarScreen from "./shop/HangarScreen";
 import SkyWarApp from "./SkyWarApp";
 import QueueScreen from "./arena/QueueScreen";
+import { SocialProvider } from "./social/SocialContext";
 
 /** Nạp đủ 3 font (chữ, tiêu đề, số) trong màn tải: vào sảnh không bị nháy đổi font */
 const loadAllFonts = () => Promise.all([
@@ -37,7 +39,7 @@ const loadAllFonts = () => Promise.all([
   document.fonts?.load("20px 'SW Num'", "0123456789"),
   document.fonts?.load("20px 'SW Code'", "SKY WAR"),
 ]);
-const STYLES = THEME_STYLES + GAME_STYLES + ACCOUNT_STYLES + HUB_STYLES + PROGRESS_STYLES + FONT_STYLES; // phân vai font đè sau cùng
+const STYLES = THEME_STYLES + GAME_STYLES + ACCOUNT_STYLES + HUB_STYLES + PROGRESS_STYLES + SOCIAL_STYLES + FONT_STYLES; // phân vai font đè sau cùng
 // vùng phải luôn thấy trọn khi phóng lấp cửa sổ: các toà nhà ở sảnh / logo + thanh tải
 const HUB_SAFE = { w: 1160, h: 640 }, LOAD_SAFE = { w: 1000, h: 600 };
 const MIN_LOADING = 1200; // ms: không để màn tải chớp qua
@@ -130,11 +132,22 @@ export default function SkyWarShell() {
   }
   if (auth.needsPilot) return <Stage bg={SEA} label="Tạo phi công" safe={HUB_SAFE}><PilotSetup /></Stage>;
 
+  /* bấm "Vào" ở lời mời của bạn: sang màn ghép trận vào tổ của bạn, hoặc khu ải vào phòng ải */
+  const accept = inv => setPlace(inv.kind === "party" ? { screen: "queue", partyCode: inv.code, n: Date.now() } : { screen: "expedition", coopCode: inv.code, n: Date.now() });
+  return <SocialProvider onAcceptInvite={accept}>{screen(place, setPlace)}</SocialProvider>;
+}
+
+function screen(place, setPlace) {
   const toHub = () => setPlace({ screen: "hub" });
-  if (place.screen === "expedition") return <ExpeditionApp onExit={toHub} />;
+  if (place.screen === "expedition") return <ExpeditionApp key={place.n ?? 0} coopCode={place.coopCode} onExit={toHub} />;
   if (place.screen === "shop") return <Stage bg="#262c42" label="Cửa hàng"><ShopScreen onExit={toHub} /></Stage>;
   if (place.screen === "hangar") return <Stage bg="#262c42" label="Xưởng máy bay"><HangarScreen onExit={toHub} /></Stage>;
-  if (place.screen === "queue") return <QueueScreen onExit={toHub} onMatched={room => setPlace({ screen: "custom", joinCode: room, back: "queue" })} />;
+  if (place.screen === "queue" || place.screen === "rank") {
+    return (
+      <QueueScreen key={place.n ?? place.screen} ranked={place.screen === "rank"} partyCode={place.partyCode} onExit={toHub}
+        onMatched={room => setPlace({ screen: "custom", joinCode: room, back: place.screen })} />
+    );
+  }
   if (place.screen === "custom" || place.screen === "practice") {
     return (
       <SkyWarApp key={`${place.screen}-${place.joinCode ?? ""}`} practice={place.screen === "practice"} joinCode={place.joinCode}

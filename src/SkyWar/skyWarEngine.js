@@ -97,6 +97,17 @@ export function drawWeather(g, map, t, calm) {
       sw = 6 + Math.floor(a * 4) * 2;
       sh = 2;
       alpha = 0.3 + b * 0.3;
+    } else if (w.kind === "ember") { // tàn lửa bốc lên, lắc lư, lập loè
+      x = b * W + Math.sin(t * 1.3 + i) * 16 + t * 6;
+      y = c * H - t * (30 + a * 50);
+      sw = sh = a > 0.75 ? 4 : 2;
+      alpha = 0.45 + 0.45 * Math.abs(Math.sin(t * 4 + i * 1.7));
+    } else if (w.kind === "gale") { // sợi mây xé theo gió
+      x = b * W + t * (160 + a * 140);
+      y = c * H + t * 24 + Math.sin(t * 0.8 + i) * 8;
+      sw = 10 + Math.floor(a * 5) * 4;
+      sh = 2;
+      alpha = 0.18 + b * 0.22;
     } else if (w.kind === "rain") {
       x = b * W - t * 60;
       y = c * H + t * (420 + a * 160);

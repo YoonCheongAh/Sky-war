@@ -42,7 +42,8 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 - **Font:** 3 font tự host trong `public/fonts` (đều OFL, có file giấy phép), khai báo `@font-face` trong `index.html`, phân vai tập trung ở `src/SkyWar/fontRoles.js` (ghép CSS sau cùng). Không tải font từ Google nữa.
   - `--font-ui` **Pixelify Sans VN** (bản Việt hoá, đủ dấu): mọi chữ giao diện. Bản web đã chỉnh số đo dòng (ascent 950 / descent −300, USE_TYPO_METRICS) cho chữ nằm giữa nút; gốc ở `D:\Word - Chain\font\pixelify-sans\pixelify-sans-vn`.
   - `--font-title` **Handjet 800** (`SW Title`, có tiếng Việt): tiêu đề, nhãn in hoa, h2/h3 hộp thoại.
-  - `--font-num` **Jersey 20** (`SW Num`, unicode-range chỉ chữ số và `+ - . / : % ×`): máu, đạn, giờ, vàng, cấp, chỉ số. Chữ cái trong cùng ô tự rơi về Pixelify. Lý do: chữ số Pixelify "5" giống "S", "2" giống "Z".
+  - Tiêu đề màn (`.sw-title`: Ải viễn chinh, Xưởng, Cửa hàng, Ghép tự do…) dùng **Pixelify**, viền mực 3px + khối nổi mực + gạch chân vàng (người dùng chê bản Handjet có bóng đỏ bị nhòe; chữ "i" của Handjet trông như "l").
+  - `--font-num` **Jersey 20** (`SW Num`, unicode-range chỉ chữ số và `+ - . / : % ×`): máu, đạn, giờ, vàng, cấp, chỉ số. Chữ cái trong cùng ô tự rơi về Pixelify. Lý do: chữ số Pixelify "5" giống "S", "2" giống "Z". File riêng `public/fonts/Jersey20-num.woff2` (chỉ chữ số) có **số 2 vẽ lại đầu phẳng** vì ở cỡ nhỏ số 2 gốc trông như 8 (người dùng báo). `SW Code` vẫn dùng file gốc vì mã phòng có cả 2 lẫn Z.
   - `--font-code` **Jersey 20** đủ Latin (`SW Code`): logo SKY WAR, mã phòng (không dấu).
   - `--font-title-num`: tiêu đề có chữ số ("Ván 3"): số Jersey, chữ Handjet (số 0 của Handjet có chấm, nhỏ thì giống 8).
   - Chỉ có độ đậm 400, đừng đặt bold. Cỡ chữ tối thiểu 16px (phím `kbd` 14px); thang `--fs-*` = 16/17/19/22/29. Canvas trận vẽ tên bằng `19px 'Pixelify Sans VN'`. Màn tải nạp đủ 4 mặt font (`loadAllFonts` trong SkyWarShell).
@@ -59,7 +60,9 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
   - Đếm 3-2-1 trước trận. Phòng tập thả đồ bằng phím 4–0.
 
 ## Ải viễn chinh & trợ thủ
-- **Ải:** 10 ải chương 1, ký hiệu quái `b h a` (thường), `B H A` (tinh anh), `X` (trùm Thiết Ưng). Bị hạ là thua.
+- **Ải:** 2 chương × 10 ải (`CHAPTERS`), ký hiệu quái `b h a s m` (thường), `B H A S M` (tinh anh), `X` (trùm Thiết Ưng, chương 1), `Y` (trùm Hoả Long, chương 2). Bị hạ là thua.
+  - Chương 2 (ải 11–20) chơi trên map `volcano` / `storm`. `s` xạ thủ: ngắm `SNIPE_CHARGE` = 1,2 giây (`d.charge`, vẽ tia đỏ; đánh cùng nhau gửi cờ 8 trong `snap.f`), khoá hướng `SNIPE_LOCK` = 0,4 giây cuối rồi bắn viên `sn` rất nhanh. `m` pháo tên lửa: tên lửa đuổi (`f.multi` quả). `Y`: lượn elip (`boss2`), xoắn ốc đạn, gọi lính theo `f.minions` (`minionOf`).
+  - Màn ải có nút chọn chương; bản đồ ải mỗi chương ở `exMapArt.js` (`LAYOUTS`, `nodesOf`, `regionsOf`, `mapArtUrl(ch, cleared)`).
   - Trận chạy trên trình duyệt; server cấp vé (`expRun`), chỉ nhận thắng khi qua ải không nhanh hơn `stageMinMs` và vé chưa dùng.
   - Thưởng: lần đầu đủ, chơi lại 40% vàng / 50% EXP, tối đa `REPLAY_CAP = 20` lượt mỗi ngày (ngày giờ VN).
   - Mảnh: server gieo bảng rơi lúc cấp vé (`expRun.loot`, mỗi quái một ô theo thứ tự đợt), chỉ cộng khi thắng; hết lượt thưởng thì không rơi. Hai loại riêng (người dùng yêu cầu): sắt phổ thông (thường 2–3, tinh anh 5–8, trùm 20–30), mảnh trợ thủ hiếm (thường 3% do người dùng chọn, tinh anh 8%, trùm đúng 1). Bảng chọn ải hiện dự kiến rơi riêng từng loại (`lootPreview`), trong trận chữ bay lên và ô HUD cũng tách riêng.
@@ -73,9 +76,29 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
   - Bị hạ thì xem tiếp; nhóm quét sạch đợt thì người bị hạ hồi sinh với nửa máu (đầu đợt sau). Cả nhóm bị hạ là thua. Không tạm dừng khi mở Esc.
 - **Trợ thủ:** người dùng muốn là **máy bay nhỏ (drone) bay kèm**, không phải người. 13 chiếc (thường / hiếm / sử thi), 4 dáng theo vai trò (tấn công / hỗ trợ / tiện ích / kinh tế), cấp 1–10. Thuê = vàng; nâng = vàng + mảnh trợ thủ (thường `lv`, hiếm `lv+1`, sử thi `lv+2` mảnh).
   - Mang tối đa 2; số ô theo **cấp máy bay đang lái**: Lv3 → 1 ô, Lv5 → 2 ô (người dùng chọn). Có tác dụng ở **mọi chế độ**, kể cả PvP.
-- **Xưởng máy bay:** mỗi kiểu (nặng / cân bằng / cơ động) Lv1–10, 4 màu dùng chung cấp. Nâng = vàng + mảnh sắt. Lv10 mạnh thêm ~25% theo thế mạnh kiểu (`PLANE_GROWTH`).
+- **Xưởng máy bay:** mỗi kiểu (nặng / cân bằng / cơ động) Lv1–10, 4 màu dùng chung cấp. Nâng = vàng + mảnh sắt.
+  - **Cộng điểm tự chọn** (người dùng muốn người chơi "flex" chỉ số): mỗi lần lên cấp được `POINTS_PER_LV` = 3 điểm, bấm +/− cộng vào máu / sát thương / tốc bắn / tốc bay / đạn (`PLANE_STATS`, mỗi lần +1% / +1% / +1% / +0,8% / +4%). Mỗi chỉ số có giới hạn số lần theo kiểu (`STAT_CAPS`, giao diện hiện "còn N"), tổng giới hạn > tổng điểm nên phải chọn. Đặt lại miễn phí.
+  - Lưu ở `users.alloc` (`[[5 số] × 3 kiểu]`), lệnh `POST /hangar/alloc` (`setAlloc`, kiểm `allocOk`). Gear thêm `a`; `planeCfg` = kiểu → `applyAlloc` → trợ thủ. Màn Xưởng giữ bản nháp, bấm "Lưu điểm" mới gửi, rời màn thì tự lưu.
+  - Dồn điểm mạnh nhất vào máu × tốc bắn × sát thương: +20–25% (test giữ < 30%).
   - Giới hạn cân bằng có test: 2 trợ thủ cấp tối đa < 30%; máy bay Lv10 + 2 trợ thủ tối đa < 60% (máu × tốc độ bắn × sát thương).
-- Tài khoản thêm `helpers`, `equip`, `planes`, `scrap`, `shards`, `exped`, `expRun` (mô tả đầu `server/src/progress.js`).
+- Tài khoản thêm `helpers`, `equip`, `planes`, `alloc`, `scrap`, `shards`, `exped`, `expRun`, `rank` (mô tả đầu `server/src/progress.js`), `friends`, `freqIn`, `freqOut`, `frame` (`server/src/social.js`).
+
+## Bản đồ có cơ chế riêng
+- 6 map: `hills canyon frost neon` (chỉ khác hình) + `volcano` (Hoả Sơn) + `storm` (Mắt Bão), người dùng muốn map khác nhau về lối chơi chứ không chỉ đồ hoạ.
+- Luật ở `skyWarHazards.js` (thuần, dùng chung): `vents` miệng núi lửa phun theo nhịp tính từ `sky.startAt` (nghỉ → sôi 1,7 giây → phun 2,3 giây, chu kỳ 9 giây, lệch pha `ph`), đứng trong miệng đang phun mất `VENT.dmg` mỗi `VENT.tick` (nguồn sát thương `"lava"`, khiên không đỡ, như `"zone"`). `winds` luồng gió chữ nhật đẩy máy bay (`windAt`), máy chủ nới giới hạn tốc độ bằng `windMax`. Đạn không bị gió đẩy.
+- Online: máy chủ trừ máu dung nham trong `fight`; trình duyệt chỉ trừ khi offline. Quái né miệng sắp phun (`hotVent`, cần `ctx.t0 = sky.startAt` khi gọi `stepFoe`), bị gió đẩy 70% (trùm 15%).
+- Vẽ: `skyWarHazardArt.js` (`drawHazards`, gọi sau `drawZone`; xem trước map trong `MapArt` cũng vẽ). Biome mới `volcano` / `sky` trong `skyWarScenery.js` + `skyWarTerrain.js`; vật cản mới `cone` / `islet` trong `skyWarPeaks.js`. Thời tiết mới `ember` / `gale`.
+- Test: `tests/hazards.test.js` (nhịp phun, đối xứng tâm, điểm xuất phát không sát miệng phun, chiều gió, quái chương 2).
+
+## Rank, hồ sơ, bạn bè (đợt 4–6)
+- **Rank** (`skyWarRank.js`, test `tests/rank.test.js`): hai bảng riêng `r1` (1 đấu 1, đi một mình) và `r2` (2 đấu 2, đi một mình hoặc tổ 2 người), người dùng chọn. Giữ nguyên đồ (cấp máy bay + trợ thủ) vì đã ghép theo điểm. Elo bắt đầu 1000, 10 trận xếp hạng K=40 rồi K=24; bậc Đồng/Bạc 1100/Vàng 1250/Bạch kim 1400/Kim cương 1550/Cao thủ 1700, chia III/II/I. Thắng `RANK_WINS` = 5 ván.
+  - Hàng chờ rank chạy chung `queueTick` (`rankMatch`, khoảng điểm nới theo thời gian chờ `rankWindow`). Phòng có `room.ranked = "r1" | "r2"`, vẫn `mm` nên cũng nhận thưởng như ghép tự do. Hết trận `payRank` → `progress.grantRank`: người đã thoát luôn thua. Kết quả gửi trong `sky.rank`, hiện ở `RankResult` (SkyWarGame).
+  - Độ chính xác (người dùng yêu cầu) **chỉ đếm trong trận rank**: `users.rank.{r1,r2}.shots / hits`.
+  - Màn rank dùng chung `arena/QueueScreen.jsx` (tab "Đấu thường / Đấu rank", toà "Đấu rank" ở sảnh mở `screen: "rank"`).
+- **Hồ sơ + khung chân dung** (`skyWarProfile.js`, `social/ProfileCard.jsx`): bấm tên/ảnh mở hồ sơ (hạng, chính xác, trận, mạng hạ, ải, máy bay, trợ thủ). Khung mở theo cấp 10, qua chương 1 / 2, 200 mạng, chính xác ≥ 35% sau 500 phát rank, từng bậc rank; `POST /me/frame` kiểm `ok(p)`.
+- **Bạn bè + chat** (người dùng chọn: kết bạn + mời vào tổ, nhắn riêng, chat tổ/phòng; **không** có kênh thế giới): server `social.js` (bạn bè `friends/freqIn/freqOut`, tin riêng collection `dms`, 100 tin gần nhất), `presence.js` (ai online), lệnh WS `chat` / `dm` / `invite` trong `socialCmd` (`rooms.js`). Client `social/` (`SocialProvider` bọc ở SkyWarShell, mỗi màn tự đặt `<SocialLayer/>` để hộp thoại nằm trong Stage).
+  - `SocialProvider` gọi `connect()` ngay khi có phi công: WebSocket vốn chỉ mở khi có lệnh đầu tiên, người ngồi ở sảnh sẽ bị tính offline, bạn bè không mời được.
+- Bảng xếp hạng `GET /top?mode=r1|r2|lv` (top 50 + thứ hạng của mình), toà "Bảng xếp hạng" ở sảnh.
 
 ## Đấu thường (ghép tự do, danh sách phòng)
 - Luật dùng chung ở `src/SkyWar/skyWarArena.js` (`MM_FULL`=4, `PARTY_MAX`=4, `MM_WAIT_MS`=45s, `MM_WINS`=5, `PVP_CAP`=10, `PARTY_BONUS`=0.15, `pvpReward`, `modeLock`, `teamMatch`, `soloMatch`), có test `tests/arena.test.js`. Mọi chế độ mặc định thắng 5 ván (người dùng yêu cầu).
@@ -84,7 +107,7 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 - Thưởng (người dùng hạ vàng): thắng 60 vàng/60 EXP, thua 20/30, +4/+4 mỗi mạng (tối đa 5), +15% khi có người cùng tổ trong trận. Chỉ trận ghép (`payPvp` → `progress.grantPvp`, đếm `users.pvp {day, n}`), khi có người thắng đủ ván; người đã thoát không nhận, người ở lại vẫn nhận (người dùng bỏ luật "trận bỏ dở không thưởng"). Phòng tuỳ chọn không thưởng (chống cày bằng tài khoản phụ). Tài khoản trả thêm `pvpLeft`.
 - Client: `arena/QueueScreen.jsx` (màn tổ bay: ghế, nhập mã tổ, chọn chế độ, bảng thưởng, radar; nhận tin `party` / `queue` / `matched` rồi mở `SkyWarApp` với mã phòng), `arena/RoomList.jsx` (hộp thoại từ "Đấu thường" ở sảnh). Thưởng hiện trong bảng hết trận (`PvpReward` trong SkyWarGame).
 - Phòng tập: menu Esc → "Thử trợ thủ (drone)" (`shop/DroneTester.jsx`), lắp drone bất kỳ cấp bất kỳ qua `testGear` (`skyWarHangar.js`, ép máy bay ≥ Lv5 để đủ 2 ô); "Về đồ của tôi" trả lại đồ thật.
-- Chưa làm: bảng tổng kết riêng cho trận ghép, mời bạn vào tổ bằng danh sách bạn bè (đợt 6).
+- Mời bạn vào tổ / phòng ải: nút trong màn tổ bay và phòng ải (danh sách bạn online). Chưa làm: bảng tổng kết riêng cho trận ghép.
 
 ## Hiệu năng (đã tối ưu)
 - Canvas trận vẽ cố định 1280×720 (`dpr = 1`), trình duyệt phóng lên bằng `image-rendering:pixelated`. Trước đó nhân theo devicePixelRatio, màn dpr 2 phải tô 2560×1440 và máy không GPU tụt còn ~44 fps.
@@ -97,7 +120,7 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 3. Client: `VITE_SKYWAR_SERVER=ws://localhost:2599/ws npx vite --port 4319 --strictPort`
 4. Kiểm tra: `npm test`, `npx eslint src server/src tests` và `npx vite build`.
 
-- Test ở `tests/*.test.js` (`node --test`): luật chung, trợ thủ, xưởng, ải + bảng rơi, AI quái. Không cần server.
+- Test ở `tests/*.test.js` (`node --test`): luật chung, trợ thủ, xưởng, ải + bảng rơi, AI quái, đấu thường, rank + khung chân dung, cơ chế map + quái chương 2. Không cần server.
 - Các script thử tự động khác (Chrome headless, hai người chơi FFA/đồng đội, đo khung hình) nằm trong thư mục tạm của phiên cũ, có thể đã bị xoá: cần thì viết lại.
 
 ## Triển khai
@@ -110,12 +133,13 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 
 ## Lộ trình
 1. ✅ Sân khấu toàn cửa sổ, loading, đăng nhập, phi công, hub (vẫn đang chỉnh giao diện theo góp ý).
-2. ✅ Ải viễn chinh (chương 1) + Cửa hàng trợ thủ (drone) + Xưởng nâng cấp máy bay + mảnh rơi.
+2. ✅ Ải viễn chinh (chương 1, chương 2) + Cửa hàng trợ thủ (drone) + Xưởng nâng cấp máy bay + mảnh rơi.
 3. ✅ **Đấu thường:**
    - ✅ Ghép tự do (2 đấu 2 / đấu đơn khi chờ lâu), danh sách phòng, cộng EXP/vàng sau trận ghép.
    - ✅ Tổ bay: đi nhóm tối đa 4 người bằng mã tổ, chủ tổ chọn chế độ, +15% thưởng.
-4. Rank + bảng xếp hạng.
-5. Chân dung (xưởng nâng cấp máy bay đã làm ở đợt 2).
-6. Bạn bè + chat.
+4. ✅ Rank (1 đấu 1, 2 đấu 2) + bảng xếp hạng.
+5. ✅ Hồ sơ phi công + khung chân dung + độ chính xác (chỉ trận rank).
+6. ✅ Bạn bè + nhắn riêng + chat tổ/phòng + mời vào tổ / phòng ải.
+7. ✅ Hai map có cơ chế riêng (Hoả Sơn, Mắt Bão) + chương 2.
 
-Ý tưởng sau: thêm chương ải, quầy "Máy bay"/"Vật phẩm" trong cửa hàng (đang để nút "Sắp có"), vàng thưởng cho trận PvP.
+Ý tưởng sau: quầy "Máy bay"/"Vật phẩm" trong cửa hàng (đang để nút "Sắp có", người dùng đang bí ý tưởng vì ít art; đã gợi ý hướng ít cần vẽ), thêm map cơ chế riêng, chương 3.

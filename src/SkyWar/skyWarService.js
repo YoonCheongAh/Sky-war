@@ -62,9 +62,18 @@ export const onParty = fn => on("party", fn);
 export const onQueue = fn => on("queue", fn);
 export const onMatched = fn => on("matched", fn);
 
+/* Chat tổ / phòng, nhắn riêng bạn bè, mời bạn (máy chủ kiểm là bạn bè) */
+export const sendChat = (ch, text) => request("chat", { ch, text }).then(must("Chưa gửi được."));
+export const sendDm = (to, text) => request("dm", { to, text }).then(must("Chưa gửi được."));
+export const inviteFriend = (to, kind) => request("invite", { to, kind }).then(must("Chưa mời được."));
+export const onChat = fn => on("chat", fn);
+export const onDm = fn => on("dm", fn);
+export const onInvite = fn => on("invite", fn);
+export const onSocial = fn => on("social", fn);
+
 /** Nghe trạng thái phòng (phòng chờ + ván đấu) */
 export function listenSkyMeta(roomId, cb) {
-  const toState = m => ({ status: m.status, players: m.players, sky: m.sky, skycfg: m.skycfg, cfg: normCfg(m.skycfg), exped: m.exped ?? 0, open: m.open !== false, mm: !!m.mm });
+  const toState = m => ({ status: m.status, players: m.players, sky: m.sky, skycfg: m.skycfg, cfg: normCfg(m.skycfg), exped: m.exped ?? 0, open: m.open !== false, mm: !!m.mm, ranked: m.ranked ?? null });
   const lost = () => cb({ status: "lost", players: {}, sky: null, skycfg: null, cfg: normCfg(null) });
   if (lastMeta?.room === roomId) cb(toState(lastMeta));
   const offs = [

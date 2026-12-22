@@ -17,8 +17,14 @@ test("dữ liệu ải: bản đồ có thật, đợt không rỗng, ký hiệu
     assert.ok(s.waves.length >= 2);
     for (const w of s.waves) { assert.ok(w.length >= 1 && w.length <= 5, `${s.name}: tối đa 5 quái một đợt`); for (const c of w) assert.ok(FOES[c], c); }
   });
-  assert.ok(hasBoss(STAGES.at(-1)));
+  for (const c of CHAPTERS) { // mỗi chương 10 ải, ải cuối có trùm, chỉ ải cuối có trùm
+    assert.equal(c.stages.length, 10, c.name);
+    const list = STAGES.filter(s => s.chapter === c.id);
+    assert.ok(hasBoss(list.at(-1)), c.name);
+    assert.ok(list.slice(0, -1).every(s => !hasBoss(s)), c.name);
+  }
   assert.equal(stageLabel(3), "1-3");
+  assert.equal(stageLabel(14), "2-4");
   assert.equal(stageOf(0), null);
   assert.equal(stageOf(999), null);
 });
@@ -36,11 +42,15 @@ test("mở ải tuần tự", () => {
   assert.ok(!canPlay(0, 2));
   assert.ok(canPlay(4, 5));
   assert.ok(canPlay(10, 3), "ải đã qua chơi lại được");
-  assert.ok(!canPlay(10, 11), "không có ải 11");
+  assert.ok(canPlay(10, 11), "qua trùm chương 1 thì mở chương 2");
+  assert.ok(!canPlay(9, 11));
+  assert.ok(!canPlay(STAGES.length, STAGES.length + 1), "không có ải sau ải cuối");
 });
 
 test("thưởng: tăng dần, chơi lại ít hơn, ải trùm thưởng thêm, trợ thủ cộng phần trăm", () => {
-  for (let n = 1; n < STAGES.length; n++) assert.ok(stageReward(n + 1).gold > stageReward(n).gold || n + 1 === 6);
+  // tăng dần, trừ ải ngay sau ải có thưởng thêm (ải 5, 10, 15…)
+  for (let n = 1; n < STAGES.length; n++) assert.ok(stageReward(n + 1).gold > stageReward(n).gold || n % 5 === 0, `ải ${n + 1}`);
+  assert.ok(stageReward(11).gold > stageReward(9).gold, "chương 2 thưởng nhiều hơn ải thường chương 1");
   const first = stageReward(3), again = stageReward(3, false);
   assert.ok(again.gold < first.gold && again.exp < first.exp && again.gold > 0);
   assert.ok(stageReward(10).gold > stageReward(9).gold * 1.3);
@@ -129,11 +139,13 @@ test("điểm xuất phát nằm ngoài mép và điểm bay vào không trong n
 test("bảng rơi: mảnh sắt phổ thông, mảnh trợ thủ hiếm; trùm chắc chắn rơi 1 mảnh trợ thủ", () => {
   for (const t of Object.values(LOOT)) assert.ok(t.scrap[0] >= 2, "quái nào cũng rơi vài mảnh sắt");
   assert.ok(LOOT.grunt.shard <= 0.03 && LOOT.elite.shard < 0.1, "mảnh trợ thủ hiếm");
-  const n = STAGES.length; // ải trùm
-  const plan = rollLoot(n, mulberry32(7));
-  assert.equal(plan.length, stageFoes(n).length);
-  const bossAt = stageFoes(n).indexOf("X");
-  assert.ok(plan[bossAt].h === 1 && plan[bossAt].s >= 20);
+  for (const n of [10, 20]) { // ải trùm của từng chương
+    const plan = rollLoot(n, mulberry32(7));
+    assert.equal(plan.length, stageFoes(n).length);
+    const bossAt = stageFoes(n).findIndex(c => FOES[c].boss);
+    assert.ok(plan[bossAt].h === 1 && plan[bossAt].s >= 20);
+  }
+  const plan = rollLoot(STAGES.length, mulberry32(7));
   for (const x of plan) assert.ok(x.s >= 1, "quái nào cũng rơi mảnh sắt");
   // tỉ lệ mảnh trợ thủ của quái thường ~3%
   const rnd = mulberry32(42);

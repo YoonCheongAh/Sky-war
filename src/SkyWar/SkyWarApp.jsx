@@ -26,6 +26,8 @@ export default function SkyWarApp({ onExit, joinCode = "", practice = false }) {
   const matchOver = meta?.sky?.phase === "matchEnd";
   const pvpIn = !!meta?.sky?.pvp?.rewards?.[myRole];
   useEffect(() => { if (pvpIn) refresh(); }, [pvpIn, refresh]);
+  const rankIn = !!meta?.sky?.rank?.res?.[myRole];
+  useEffect(() => { if (rankIn) refresh(); }, [rankIn, refresh]);
   useEffect(() => {
     if (!isLoggedIn || !matchOver) return;
     const t = setTimeout(refresh, 1500);

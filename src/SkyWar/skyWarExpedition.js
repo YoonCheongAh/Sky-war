@@ -7,8 +7,9 @@
 
    Ký hiệu quái trong một đợt (mỗi ký tự một chiếc):
      b cân bằng · h hạng nặng · a cơ động        (quái thường, máy bay xám)
-     B H A                                     (tinh anh: to hơn, trâu hơn, bắn kiểu riêng)
-     X                                         (trùm)
+     s xạ thủ (ngắm tia đỏ rồi bắn tỉa) · m pháo tên lửa (tên lửa đuổi)   (quái thường, từ chương 2)
+     B H A S M                                 (tinh anh: to hơn, trâu hơn, bắn kiểu riêng)
+     X Y                                       (trùm chương 1, chương 2)
 ───────────────────────────────────────────── */
 import { DEFAULT_CFG, normCfg } from "./skyWarConfig.js";
 import { COUNTDOWN_MS } from "./skyWarPhysics.js";
@@ -24,8 +25,17 @@ export const FOES = {
   B: { name: "Tinh anh tiêm kích", kind: 1, elite: true, hp: 120, speed: 190, fireRate: 1, dmg: 7, bulletSpeed: 480, range: 540, turn: 5, aim: 0.1, style: "orbit", fire: "spread" },
   H: { name: "Tinh anh pháo hạm", kind: 0, elite: true, hp: 200, speed: 130, fireRate: 0.75, dmg: 12, bulletSpeed: 420, range: 640, turn: 3.2, aim: 0.07, style: "turret", fire: "volley" },
   A: { name: "Tinh anh ong bắp cày", kind: 2, elite: true, hp: 85, speed: 255, fireRate: 0.7, dmg: 5, bulletSpeed: 560, range: 460, turn: 7, aim: 0.14, style: "dive", fire: "burst" },
-  X: { name: "Thiết Ưng", kind: 0, boss: true, hp: 1400, speed: 95, fireRate: 0.75, dmg: 8, bulletSpeed: 380, range: 900, turn: 2.2, aim: 0.05, style: "boss", fire: "boss" },
+  X: { name: "Thiết Ưng", kind: 0, boss: true, hp: 1400, speed: 95, fireRate: 0.75, dmg: 8, bulletSpeed: 380, range: 900, turn: 2.2, aim: 0.05, style: "boss", fire: "boss", minions: "ab" },
+  // chương 2
+  s: { name: "Xạ thủ", kind: 1, hp: 38, speed: 150, fireRate: 0.42, dmg: 15, bulletSpeed: 950, range: 900, turn: 3.4, aim: 0.02, style: "turret", fire: "snipe" },
+  m: { name: "Pháo tên lửa", kind: 0, hp: 70, speed: 120, fireRate: 0.28, dmg: 12, bulletSpeed: 260, range: 760, turn: 3, aim: 0.1, style: "turret", fire: "missile" },
+  S: { name: "Tinh anh xạ thủ", kind: 1, elite: true, hp: 110, speed: 160, fireRate: 0.45, dmg: 13, bulletSpeed: 980, range: 950, turn: 3.6, aim: 0.02, style: "turret", fire: "snipe", multi: 3 },
+  M: { name: "Tinh anh pháo tên lửa", kind: 0, elite: true, hp: 190, speed: 125, fireRate: 0.34, dmg: 12, bulletSpeed: 260, range: 800, turn: 3.2, aim: 0.08, style: "orbit", fire: "missile", multi: 2 },
+  Y: { name: "Hoả Long", kind: 0, boss: true, hp: 1500, speed: 120, fireRate: 0.95, dmg: 8, bulletSpeed: 340, range: 1000, turn: 2.6, aim: 0.05, style: "boss2", fire: "boss2", minions: "sm" },
 };
+/** Giây ngắm của xạ thủ: tia đỏ hiện ra, 0,4 giây cuối khoá hướng (né được nếu thấy) */
+export const SNIPE_CHARGE = 1.2;
+export const SNIPE_LOCK = 0.4;
 /** Độ to khi vẽ và hitbox (1 = máy bay người chơi) */
 export const foeScale = f => (f.boss ? 2.6 : f.elite ? 1.25 : 1);
 
@@ -47,6 +57,22 @@ export const CHAPTERS = [
       { name: "Trùm Thiết Ưng", map: "canyon", waves: ["bba", "X"] },
     ],
   },
+  {
+    id: 2, name: "Chương 2 · Hoả Sơn và Mắt Bão",
+    note: "Tàn quân Thiết Ưng rút về vùng núi lửa và mắt bão, dưới trướng Hoả Long. Xạ thủ ngắm tia đỏ trước khi bắn: thấy tia thì đổi hướng.",
+    stages: [
+      { name: "Bờ tro", map: "volcano", waves: ["bb", "bsb", "aas"] },
+      { name: "Tay súng tỉa", map: "volcano", waves: ["ss", "bss", "hsa"] },
+      { name: "Dòng dung nham", map: "volcano", waves: ["aab", "hmb", "mmb"] },
+      { name: "Lò lửa", map: "volcano", waves: ["hhs", "aamb", "Smb"] },
+      { name: "Tinh anh hoả ngục", map: "volcano", waves: ["mms", "bbha", "SMh"] },
+      { name: "Vào bão", map: "storm", waves: ["aaa", "aabs", "mma"] },
+      { name: "Gió ngược", map: "storm", waves: ["bbss", "aamm", "Asb"] },
+      { name: "Đảo bay", map: "storm", waves: ["hhmm", "sssa", "MSa"] },
+      { name: "Mắt bão", map: "storm", waves: ["aaaab", "ssmmh", "BMS"] },
+      { name: "Trùm Hoả Long", map: "volcano", waves: ["mms", "Y"] },
+    ],
+  },
 ];
 
 /** Danh sách phẳng: số ải từ 1 */
@@ -54,8 +80,10 @@ export const STAGES = CHAPTERS.flatMap(c => c.stages.map(s => ({ ...s, chapter: 
   .map((s, i) => ({ ...s, n: i + 1 }));
 export const stageOf = n => (Number.isInteger(n) ? STAGES[n - 1] ?? null : null);
 export const stageLabel = n => `${stageOf(n)?.chapter ?? 1}-${((n - 1) % 10) + 1}`;
-export const hasElite = s => s.waves.some(w => /[A-Z]/.test(w) && !w.includes("X"));
-export const hasBoss = s => s.waves.some(w => w.includes("X"));
+/** Chương chứa ải n */
+export const chapterOf = n => CHAPTERS.find(c => c.id === (stageOf(n)?.chapter ?? 1)) ?? CHAPTERS[0];
+export const hasElite = s => s.waves.some(w => [...w].some(c => FOES[c]?.elite));
+export const hasBoss = s => s.waves.some(w => [...w].some(c => FOES[c]?.boss));
 
 /** Độ khó tăng dần theo ải: máu và sát thương quái */
 export const stageMul = n => ({ hp: 1 + 0.07 * (n - 1), dmg: 1 + 0.05 * (n - 1) });

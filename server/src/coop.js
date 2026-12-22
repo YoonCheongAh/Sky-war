@@ -21,7 +21,7 @@ import {
   stageOf, expeditionCfg, foeStats, coopWaves, WAVE_GAP_MS, FOE_BULLET_LIFE, FOE_MISSILE_LIFE, DROP_TYPES, DROP_MS,
   dropsItem, rollFoeLoot, COOP_MAX, canPlay,
 } from "../../src/SkyWar/skyWarExpedition.js";
-import { makeFoe, stepFoe, foeCanTake, foeTakeItem, foeAbsorb, foeHidden, foeShielded, pickTarget } from "../../src/SkyWar/skyWarBots.js";
+import { makeFoe, stepFoe, foeCanTake, foeTakeItem, foeAbsorb, foeHidden, foeShielded, pickTarget, minionOf } from "../../src/SkyWar/skyWarBots.js";
 import { grantCoop } from "./progress.js";
 
 export { COOP_MAX };
@@ -194,17 +194,17 @@ export function coopTick(room, now, dt, { vanished, hull, damage, crashDmg }) {
   const targets = planes.map(p => ({ role: p.role, x: p.x, y: p.y, alive: p.alive, hidden: vanished(p, now) }));
   for (const d of [...co.foes]) {
     const target = pickTarget(d, targets);
-    const shots = stepFoe(d, { map, target, others: co.foes, dt, now });
+    const shots = stepFoe(d, { map, target, others: co.foes, dt, now, t0: sky.startAt });
     for (const sh of shots) {
       const b = sh.homing
         ? { id: ++room.bid, r: d.key, m: 1, tg: target?.role ?? null, x: sh.x, y: sh.y, a: sh.a, v: sh.v, life: FOE_MISSILE_LIFE, dmg: sh.dmg, swap: 0, lag: 0 }
-        : { id: ++room.bid, r: d.key, px: sh.x, py: sh.y, x: sh.x, y: sh.y, a: sh.a, v: sh.v, life: FOE_BULLET_LIFE, dmg: sh.dmg, lag: 0, big: sh.big ? 1 : 0 };
+        : { id: ++room.bid, r: d.key, px: sh.x, py: sh.y, x: sh.x, y: sh.y, a: sh.a, v: sh.v, life: FOE_BULLET_LIFE, dmg: sh.dmg, lag: 0, big: sh.big ? 1 : 0, sn: sh.sn ? 1 : 0 };
       b.foe = 1;
       room.bullets.push(b);
-      room.broadcast({ t: "shot", r: d.key, x: r1(b.x), y: r1(b.y), a: r3(b.a), at: now, rd: sky.round, id: b.id, fo: 1, v: Math.round(b.v), ...(b.m ? { m: 1, tg: b.tg } : {}), ...(b.big ? { big: 1 } : {}) });
+      room.broadcast({ t: "shot", r: d.key, x: r1(b.x), y: r1(b.y), a: r3(b.a), at: now, rd: sky.round, id: b.id, fo: 1, v: Math.round(b.v), ...(b.m ? { m: 1, tg: b.tg } : {}), ...(b.big ? { big: 1 } : {}), ...(b.sn ? { sn: 1 } : {}) });
     }
     if (d.summon > 0) { // trùm gọi thêm lính
-      for (let i = 0; i < d.summon; i++) spawnFoe(room, i % 2 ? "b" : "a", true);
+      for (let i = 0; i < d.summon; i++) spawnFoe(room, minionOf(d.f, i), true);
       d.summon = 0;
     }
   }
@@ -236,13 +236,13 @@ export function coopTick(room, now, dt, { vanished, hull, damage, crashDmg }) {
   }
 }
 
-/** Vị trí quái gửi kèm gói "snap": [id, mã, x, y, góc, máu, máu tối đa, sprite, cờ (1 khiên, 2 tàng hình, 4 đang bay vào)] */
+/** Vị trí quái gửi kèm gói "snap": [id, mã, x, y, góc, máu, máu tối đa, sprite, cờ (1 khiên, 2 tàng hình, 4 đang bay vào, 8 xạ thủ đang ngắm)] */
 export function foesSnap(room, now) {
   const co = room.co;
   if (!co) return null;
   return {
     f: co.foes.filter(d => d.alive).map(d => [d.id, d.f.code, r1(d.x), r1(d.y), r3(d.a), Math.round(d.hp), d.maxHp, d.ship,
-      (foeShielded(d, now) ? 1 : 0) | (foeHidden(d, now) ? 2 : 0) | (d.phase === "in" ? 4 : 0)]),
+      (foeShielded(d, now) ? 1 : 0) | (foeHidden(d, now) ? 2 : 0) | (d.phase === "in" ? 4 : 0) | (d.charge > 0 ? 8 : 0)]),
     x: { sc: co.loot.s, sh: co.loot.h, kl: co.kills },
   };
 }

@@ -4,7 +4,6 @@
 ───────────────────────────────────────────── */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
-import UserAvatar from "../../components/UserAvatar";
 import { isSubmitEnter } from "../../shared/gameUi";
 import { AccountModal } from "../AccountPanel";
 import MusicButton from "../MusicButton";
@@ -13,13 +12,14 @@ import { BitIcon } from "../SkyWarArt";
 import HubIsland from "./HubIsland";
 import { Edges } from "./Stage";
 import RoomList from "../arena/RoomList";
+import { useSocial } from "../social/SocialContext";
+import SocialLayer from "../social/SocialLayer";
+import { FramedAvatar, TierIcon } from "../social/SocialArt";
+import { RANK_MODES, rankRec, tierOf } from "../skyWarRank";
 
 const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
 const PRACTICED_KEY = "skywar_practiced";
 const CoinIcon = () => <BitIcon rows={COIN} size={5} colors={{ "#": "#b07a0c", y: "#ffbd20", w: "#fff3c4" }} />;
-/** Huy hiệu hạng (khiên). Chưa có hạng thì khiên xám có dấu ? */
-const SHIELD = [".#######.", "#wssssss#", "#ws???ss#", "#s?sss?s#", "#ssss?ss#", "#sss?sss#", ".#sssss#.", ".#ss?ss#.", "..#sss#..", "...###..."];
-const RankIcon = () => <BitIcon rows={SHIELD} size={2} colors={{ "#": "#2a2f42", s: "#8a92ab", w: "#c9cede", "?": "#e9ecf3" }} />;
 
 /** Hộp chọn khi bấm Đấu thường */
 function ArenaMenu({ onClose, onCustom, onQueue, onList }) {
@@ -52,6 +52,7 @@ function ArenaMenu({ onClose, onCustom, onQueue, onList }) {
 
 export default function HubScreen({ onGo }) {
   const { user, logout } = useAuth();
+  const social = useSocial();
   const [code, setCode] = useState("");
   const [toast, setToast] = useState("");
   const [acc, setAcc] = useState(false);
@@ -73,6 +74,7 @@ export default function HubScreen({ onGo }) {
     if (b.id === "hangar") { try { localStorage.setItem(PRACTICED_KEY, "1"); } catch { /* ignore */ } }
     if (b.locked) { say(`${b.name}: sắp ra mắt!`); return; }
     if (b.id === "arena") setArena(true);
+    else if (b.id === "podium") social.openTop();
     else if (b.screen) onGo({ screen: b.screen });
   };
   const join = () => {
@@ -83,7 +85,10 @@ export default function HubScreen({ onGo }) {
   const lv = user?.level ?? 1;
   const bar = levelBar(lv, user?.exp ?? 0);
   const gold = (user?.gold ?? 0).toLocaleString("vi-VN");
-  const rankName = user?.rank || "Chưa xếp"; // rank làm ở đợt 3
+  // huy hiệu: bậc cao hơn trong hai chế độ rank đã đánh
+  const best = RANK_MODES.map(m => rankRec(user?.rank?.[m])).filter(r => r.n > 0).sort((a, b) => b.rt - a.rt)[0];
+  const tier = best ? tierOf(best.rt, best.n) : tierOf(0, 0);
+  const rankName = tier.label;
   return (
     <div className="sw-hubscreen">
       <HubIsland onPick={pick} hintId={newbie ? "hangar" : null} />
@@ -93,11 +98,13 @@ export default function HubScreen({ onGo }) {
       {/* đổi: thẻ phi công chỉ còn tên + EXP, hạng thành huy hiệu nhỏ cạnh tên; vàng sang góc phải */}
       <header className="sw-hud-top">
         <div className="sw-me sw-panel">
-          <UserAvatar className="sw-me-av" name={user?.name} avatar={user?.avatar || "/none.png"} />
+          <button className="sw-me-av-btn" onClick={() => social.openProfile(user.id)} aria-label="Hồ sơ của bạn" title="Hồ sơ của bạn">
+            <FramedAvatar name={user?.name} avatar={user?.avatar} frame={user?.frame} size={52} />
+          </button>
           <div className="sw-me-info">
             <div className="sw-me-name">
               <b title={user?.name}>{user?.name}</b>
-              <span className="sw-me-rank" title={`Hạng: ${rankName}`} aria-label={`Hạng: ${rankName}`} role="img"><RankIcon /></span>
+              <span className="sw-me-rank"><TierIcon tid={tier.id} label={`Hạng: ${rankName}`} /></span>
               <span className="sw-lv">Lv {lv}</span>
             </div>
             <div className="sw-exp" role="meter" aria-label="Kinh nghiệm" aria-valuemin={0} aria-valuemax={bar.need || 1} aria-valuenow={bar.have}>
@@ -121,6 +128,9 @@ export default function HubScreen({ onGo }) {
           <button className="sw-btn sw-btn-primary sw-btn-sm" type="submit">Vào</button>
         </form>
         <div className="sw-hud-btns">
+          <button className="sw-btn sw-btn-sm sw-btn-friends" onClick={() => social.openFriends()}>
+            Bạn bè{social.incoming.length + social.unreadTotal > 0 && <em className="sw-badge sw-num">{social.incoming.length + social.unreadTotal}</em>}
+          </button>
           <button className="sw-btn sw-btn-sm" onClick={() => setAcc(true)}>Tài khoản</button>
           <MusicButton />
           <button className="sw-btn sw-btn-sm" onClick={logout}>Đăng xuất</button>
@@ -133,6 +143,7 @@ export default function HubScreen({ onGo }) {
       {list && <RoomList onClose={() => setList(false)} onJoin={id => { setList(false); onGo({ screen: "custom", joinCode: id }); }} />}
       {acc && <AccountModal mode="account" onMode={() => {}} onClose={() => setAcc(false)} />}
       </Edges>
+      <SocialLayer />
     </div>
   );
 }

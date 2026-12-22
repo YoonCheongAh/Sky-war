@@ -17,9 +17,11 @@ export const GAME_STYLES = `
 .sw-hero-map{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated;}
 .sw-hero .px-sprite{position:absolute;filter:drop-shadow(10px 14px 0 rgba(20,24,48,.28));}
 .sw-hero-fly{animation:swFly 2.4s steps(4) infinite alternate;}
-.sw-title{position:relative;font-family:var(--font-title);font-weight:400;text-align:center;line-height:1.2;
-  font-size:clamp(26px,6vw,48px);margin:0;color:#fff;
-  text-shadow:4px 0 0 var(--ink),-4px 0 0 var(--ink),0 4px 0 var(--ink),0 -4px 0 var(--ink),4px 4px 0 var(--ink),-4px 4px 0 var(--ink),4px -4px 0 var(--ink),-4px -4px 0 var(--ink),0 10px 0 #de4b1e;}
+/* Tiêu đề màn: Pixelify (dấu tiếng Việt rõ, chữ "i" không lẫn "l" như Handjet), viền mực 3px + khối nổi mực, gạch chân vàng */
+.sw-title{position:relative;font-family:var(--font-ui);font-weight:400;text-align:center;line-height:1.15;
+  font-size:clamp(26px,5vw,38px);margin:0 auto;width:fit-content;padding-bottom:12px;color:#fff;
+  text-shadow:3px 0 0 var(--ink),-3px 0 0 var(--ink),0 3px 0 var(--ink),0 -3px 0 var(--ink),3px 3px 0 var(--ink),-3px 3px 0 var(--ink),3px -3px 0 var(--ink),-3px -3px 0 var(--ink),0 6px 0 var(--ink),3px 6px 0 var(--ink),-3px 6px 0 var(--ink);}
+.sw-title::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--acc);box-shadow:0 0 0 3px var(--ink);}
 .sw-sub{text-align:center;color:var(--dim);font-size:17px;margin:0 0 20px;}
 .sw-hero .sw-sub{position:relative;margin:8px 12px 0;padding:2px 12px;background:var(--ink);color:#fff;}
 

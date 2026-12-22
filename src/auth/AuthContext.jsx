@@ -54,7 +54,7 @@ export function AuthProvider({ children }) {
   // đổi trợ thủ mang theo hoặc lên cấp cũng gửi lại: máy chủ đọc trợ thủ từ tài khoản lúc nhận vé
   const pilot = user?.pilot ?? null, pic = user?.avatar ?? "";
   // đồ mang vào trận (cấp máy bay + trợ thủ) đổi thì gửi lại vé để máy chủ đọc lại từ tài khoản
-  const gear = `${(user?.planes ?? []).join(".")}|${(user?.equip ?? []).map(id => `${id}${user?.helpers?.[id] ?? 0}`).join(",")}`;
+  const gear = `${(user?.planes ?? []).join(".")}|${(user?.alloc ?? []).flat().join(".")}|${(user?.equip ?? []).map(id => `${id}${user?.helpers?.[id] ?? 0}`).join(",")}`;
   useEffect(() => { setNetToken(pilot ? token : null, true); }, [token, pilot, pic, gear]);
 
   // Máy chủ có bật tài khoản / Google không
@@ -146,6 +146,13 @@ export function AuthProvider({ children }) {
     return d.user;
   }, [token]);
 
+  /** Lưu điểm chỉ số của một kiểu máy bay: alloc = [5 số theo PLANE_STATS] */
+  const setPlaneAlloc = useCallback(async (kind, alloc) => {
+    const d = await apiCall("POST", "/hangar/alloc", { kind, alloc }, token);
+    setUser(d.user);
+    return d.user;
+  }, [token]);
+
   /** Chọn trợ thủ mang theo, theo thứ tự ô */
   const equipHelpers = useCallback(async ids => {
     const d = await apiCall("POST", "/me/equip", { ids }, token);
@@ -159,6 +166,22 @@ export function AuthProvider({ children }) {
     const d = await apiCall("POST", "/exped/finish", { run, stage }, token);
     setUser(d.user);
     return d.reward;
+  }, [token]);
+
+  /* Xã hội: bảng xếp hạng, hồ sơ, bạn bè, tin nhắn riêng, khung chân dung */
+  const social = useMemo(() => ({
+    top: mode => apiCall("GET", `/top?mode=${mode}`, undefined, token),
+    pilot: id => apiCall("GET", `/pilots/${encodeURIComponent(id)}`).then(d => d.pilot),
+    friends: () => apiCall("GET", "/friends", undefined, token),
+    addFriend: name => apiCall("POST", "/friends/add", { name }, token),
+    acceptFriend: id => apiCall("POST", "/friends/accept", { id }, token),
+    dropFriend: id => apiCall("POST", "/friends/drop", { id }, token),
+    dmHistory: id => apiCall("GET", `/dm?with=${encodeURIComponent(id)}`, undefined, token).then(d => d.msgs),
+  }), [token]);
+  const setFrame = useCallback(async id => {
+    const d = await apiCall("POST", "/me/frame", { id }, token);
+    setUser(d.user);
+    return d.user;
   }, [token]);
 
   const value = useMemo(() => ({
@@ -175,8 +198,8 @@ export function AuthProvider({ children }) {
     displayName: user?.name ?? "",
     avatar: user?.avatar || DEFAULT_AVATAR,
     register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar, retry,
-    levelHelper, equipHelpers, levelPlane, startExpedition, finishExpedition,
-  }), [user, initializing, config, meError, retry, register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar,
+    levelHelper, equipHelpers, levelPlane, setPlaneAlloc, startExpedition, finishExpedition, social, setFrame,
+  }), [social, setFrame, setPlaneAlloc, user, initializing, config, meError, retry, register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar,
     levelHelper, equipHelpers, levelPlane, startExpedition, finishExpedition]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

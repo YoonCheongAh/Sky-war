@@ -46,6 +46,34 @@ export const BIOMES = {
     pine: pal(["#2f5a6b", "#417383", "#eef6ff"]),
     trunk: rgb("#5b4a55"), ink: rgb("#263a5c"),
   },
+  // "nước" là sông dung nham: càng xa bờ càng nóng sáng; bờ là vỏ đá nguội
+  volcano: {
+    water: pal(["#6a2626", "#c2402a", "#e8642e", "#ff8f3a", "#ffb84d"]),
+    ground: pal(["#3f3740", "#473e48", "#504650", "#5a4f59"]),
+    tuft: pal(["#332b34", "#ff7a3a"]),
+    shore: pal(["#241c24", "#2e252e", "#383039"]),
+    bank: pal(["#1e1620", "#2a1e24", "#3a2228"]),
+    path: pal(["#5e5258", "#6e6066"]),
+    scree: pal(["#352d36", "#40363f"]),
+    flowers: pal(["#ff9a3c", "#ffc85a", "#d9542f"]),
+    tree: [pal(["#2a2329", "#3a3138", "#4b4049"]), pal(["#2a2329", "#3a3138", "#4b4049"])],
+    pine: pal(["#2a2329", "#3a3138", "#4b4049"]),
+    trunk: rgb("#2a2329"), ink: rgb("#1e1620"),
+  },
+  // "nước" là biển mây nhìn từ trên cao; đất là các đảo bay, vách đá lộ ra phía nam
+  sky: {
+    water: pal(["#eef6ff", "#cfe4f7", "#a9cdee", "#8dbbe6", "#79acdd"]),
+    ground: pal(["#7fae41", "#8db840", "#9cc545", "#abd04a"]),
+    tuft: pal(["#6f9e3a", "#c9e66e"]),
+    shore: pal(["#bfe070", "#a8d05a", "#93c04c"]),
+    bank: pal(["#806b55", "#5e4c3e", "#463a33"]),
+    path: pal(["#c9ab6b", "#e2c98a"]),
+    scree: pal(["#93a05a", "#a3ab72"]),
+    flowers: pal(["#ffffff", "#ffd84f", "#ff9eb0"]),
+    tree: [pal(["#4d7f36", "#669b3b", "#86b845"]), pal(["#3f7440", "#558d46", "#74a951"])],
+    pine: pal(["#346b45", "#4a8550", "#69a35a"]),
+    trunk: rgb("#7a5338"), ink: rgb("#35513f"),
+  },
 };
 BIOMES.desert.flowers = BIOMES.desert.shore.concat(rgb("#f7d08a"));
 

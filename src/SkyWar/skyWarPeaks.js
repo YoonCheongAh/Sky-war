@@ -186,7 +186,62 @@ function tower(put, p) {
   });
 }
 
-const PAINTERS = { rock, mesa, hoodoo, ice, tower };
+/* ── Nón núi lửa bazan: các bậc tối dần ra ngoài, miệng dung nham sáng ở đỉnh, vệt dung nham chảy xuống ── */
+const BASALT = ["#3b3340", "#4a4150", "#5b5062", "#6e6274", "#857889"];
+const MAGMA = ["#7a2a2a", "#c2402a", "#ff7a3a", "#ffc85a", "#fff2b0"];
+function cone(put, p) {
+  const seed = Math.round(p.x * 5 + p.y * 3);
+  eachPixel(p, (x, y, u, v, d) => {
+    const e = d + (noise(x / 4, y / 4) - 0.5) * 0.12;
+    if (e > 1) return;
+    // miệng núi lệch lên trên một chút để thấy vách phía nam
+    const cu = u, cv = v + 0.12, c = Math.hypot(cu, cv);
+    if (c < 0.2) { put(x, y, MAGMA[c < 0.09 ? 4 : c < 0.15 ? 3 : 2]); return; }
+    if (c < 0.27) { put(x, y, cv < 0 ? "#2a2230" : MAGMA[0]); return; }
+    // vệt dung nham chảy theo các rãnh toả ra
+    const ang = Math.atan2(v, u), rill = Math.abs(Math.sin(ang * 3 + seed)) < 0.09 + 0.06 * (1 - e);
+    if (rill && e < 0.85 && noise(x / 3, y / 3 + seed) > 0.35) { put(x, y, MAGMA[e < 0.5 ? 2 : 1]); return; }
+    const light = (-u - v) * 0.6; // nắng từ tây bắc
+    let tone = Math.round((1 - e) * 3.2 + light + (noise(x / 6, y / 6) - 0.5));
+    if (v > 0.35 && e > 0.75) tone -= 1; // vách nam tối
+    if (hash(x * 31 + y * 7, 5) > 0.97) tone += 1;
+    put(x, y, BASALT[Math.max(0, Math.min(4, tone))]);
+  });
+}
+
+/* ── Đảo bay: mặt cỏ phẳng, vách đá lộ ra phía nam, rễ cây thòng xuống dưới ── */
+const ISLE_TOP = ["#7d8299", "#959ab0", "#aeb3c6", "#dde1ea"];
+const ISLE_MOSS = ["#6f9e3a", "#8fbd48"];
+const ISLE_CLIFF = ["#b8a184", "#9b8468", "#806b55", "#685646", "#53443a", "#463a33", "#3c312c"];
+function islet(put, p) {
+  const depth = Math.max(7, Math.round(p.ry * 0.6));
+  const inside = (x, y) => {
+    const u = Math.abs(x + 0.5 - p.x) / p.rx, v = Math.abs(y + 0.5 - p.y + depth * 0.35) / (p.ry - depth * 0.35);
+    return Math.hypot(u, v) + (noise(x / 3, y / 3) - 0.5) * 0.14 < 1;
+  };
+  eachPixel(p, (x, y, u) => {
+    if (inside(x, y)) {
+      const edge = !inside(x, y - 1) || !inside(x - 1, y);
+      const n = noise(x / 5 + p.x, y / 5), moss = noise(x / 7, y / 7 + p.y);
+      if (!edge && moss > 0.62) { put(x, y, ISLE_MOSS[moss > 0.7 ? 1 : 0]); return; } // rêu phủ đỉnh đá
+      put(x, y, edge ? ISLE_TOP[3] : ISLE_TOP[n < 0.35 ? 0 : n < 0.6 ? 1 : 2]);
+      return;
+    }
+    // vách: điểm có mặt cỏ phía trên trong khoảng depth
+    let k = 1;
+    while (k <= depth && !inside(x, y - k)) k++;
+    if (k > depth) {
+      // rễ thòng
+      if (k <= depth + 4 && inside(x, y - depth) && hash(x * 13 + p.x, 3) > 0.8) put(x, y, "#5b4632");
+      return;
+    }
+    const taper = Math.abs(u) > 1 - (k / depth) * 0.35; // vách thót lại về đáy
+    if (taper) return;
+    put(x, y, ISLE_CLIFF[Math.min(ISLE_CLIFF.length - 1, Math.floor((k / depth) * ISLE_CLIFF.length + (noise(x / 2, y) - 0.5)))]);
+  });
+}
+
+const PAINTERS = { rock, mesa, hoodoo, ice, tower, cone, islet };
 
 /** Vẽ mọi vật cản lên g (canvas w×h, cỡ 1/scale thế giới) */
 export function paintPeaks(g, map, w, h, scale) {

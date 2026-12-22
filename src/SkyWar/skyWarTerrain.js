@@ -22,6 +22,7 @@ const REEF = rgb("#4e9db8");
 const FLOE = pal(["#5c86bb", "#c4daef", "#9fc0e0"]);
 const LAKE = pal(["#8fb4da", "#e8f4ff", "#b5d4ef", "#9cc0e2", "#88b0d8", "#f4faff"]);
 const GLOW = rgb("#ffc46b"), NIGHT = 0x1a2444;
+const CLOUD_SEA = pal(["#ffffff", "#f4f9ff", "#dce9f7"]);
 
 /** Làm mượt đường gấp khúc rồi rải điểm cách đều nửa điểm ảnh; trả về [{x, y, s}] theo cỡ 640×360 */
 export function smoothPath(points) {
@@ -90,6 +91,7 @@ function pathField(paths = []) {
 export function paintTerrain(g, map) {
   const biome = map.theme.biome;
   const isles = biome === "isles", desert = biome === "desert", polar = biome === "polar";
+  const volcano = biome === "volcano", sky = biome === "sky";
   const bio = BIOMES[biome];
   const seed = map.id.charCodeAt(0);
   const px = new Uint32Array(LW * LH);
@@ -161,6 +163,16 @@ export function paintTerrain(g, map) {
     const depth = d + (noise(x / 11, y / 11) - 0.5) * 9;
     const c = bio.water[depth < 3 ? 0 : depth < 8 ? 1 : depth < 16 ? 2 : depth < 28 ? 3 : 4];
     if (isles && d > 3 && d < 15 && noise(x / 4, y / 4) > 0.83) return mix(c, REEF, 0.35);
+    if (volcano && d > 2) { // vỏ nguội trôi trên dung nham, vệt chảy sáng
+      const crust = noise(x / 7 + 20, y / 7) + (noise(x / 2.5, y / 2.5) - 0.5) * 0.25;
+      if (crust > 0.74) return bio.bank[crust > 0.8 ? 0 : 1];
+      if (crust > 0.69) return bio.water[0];
+      if (Math.abs(noise(x / 12, y / 5 + 9) - 0.5) < 0.03) return bio.water[4];
+    }
+    if (sky) { // mây trôi phía dưới các đảo
+      const n = noise(x / 44 + 5, y / 22) * 0.78 + noise(x / 11, y / 11) * 0.22;
+      if (n > 0.6) return CLOUD_SEA[n > 0.69 ? 0 : n > 0.64 ? 1 : 2];
+    }
     return (polar && d > 5 && floeAt(x, y)) || c;
   };
 
@@ -189,7 +201,8 @@ export function paintTerrain(g, map) {
         if (wave > 0.82) tone = Math.min(3, tone + 1);
         else if (wave < -0.86) tone = Math.max(0, tone - 1);
       } else if (zone < 0.3 && Math.abs(noise(x / 9, y / 9) - 0.5) < 0.02) return b.tuft[0];
-    } else if (polar && Math.sin((y * 0.8 + x * 0.35 + noise(x / 22, y / 22) * 30) * 0.4) > 0.93) tone = 3; // gió tạo vệt trên tuyết
+    } else if (volcano && Math.abs(noise(x / 13 + 4, y / 13) - 0.5) < 0.012 && noise(x / 40, y / 40 + 7) > 0.45) return b.tuft[1]; // khe nứt còn đỏ lửa
+    else if (polar && Math.sin((y * 0.8 + x * 0.35 + noise(x / 22, y / 22) * 30) * 0.4) > 0.93) tone = 3; // gió tạo vệt trên tuyết
     const h = hash(i, 6);
     if (h > 0.988) return b.tuft[1];
     if (h < 0.014) return b.tuft[0];
@@ -342,7 +355,13 @@ export function paintTerrain(g, map) {
       if (dist[i] < 8 || path.d[i] < 7 || path.d[Math.max(0, i - 6 * LW)] < 7 || peakGap(x, y) < 1.4 || lakeAt(x, y) < 1.25) continue;
       if (taken.some(([a, b, d]) => Math.hypot(x - a, (y - 4 - b) * 1.1) < d)) continue;
       const wood = noise(x / 42 + seed * 3, y / 42), roll = hash(id, 3), pick = hash(id, 4);
-      if (desert) {
+      if (volcano) { // đá vụn, cột khói tro nhỏ, đốm than hồng
+        if (roll < 0.06) add(x, y, [[-1, 0, 0], [0, 0, 0], [1, 0, 1], [0, -1, 1], [-1, -1, 0], [0, -2, 2]].map(([a, b, k]) => [a, b, debris[k === 2 ? 1 : k]]));
+        else if (roll > 0.9) for (let k = 0; k < 3; k++) {
+          const a = x + Math.floor(hash(id + k, 5) * 6), b = y + Math.floor(hash(id + k, 6) * 4);
+          if (a < LW && b < LH && land[b * LW + a]) px[b * LW + a] = bio.flowers[k];
+        }
+      } else if (desert) {
         if (dist[i] < 20 && roll < 0.3) shape("palm", x, y);
         else if (roll < (wood > 0.58 ? 0.2 : 0.025)) shape("cactus", x, y);
         else if (roll > 0.93) { // bụi cỏ khô

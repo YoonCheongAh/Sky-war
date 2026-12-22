@@ -2,7 +2,7 @@
    Ải viễn chinh: bản đồ các ải → chọn máy bay → xuất kích (SkyWarGame chạy offline) → nhận thưởng.
    Máy chủ cấp vé (kèm bảng rơi mảnh) lúc xuất kích và chỉ cộng vàng + EXP + mảnh khi vé hợp lệ (server/src/progress.js).
 ───────────────────────────────────────────── */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import Stage from "../hub/Stage";
 import { SEA } from "../hub/hubMap";
@@ -22,7 +22,8 @@ import {
 import { HelperFace, Scrap, Shard, Wallet } from "../shop/HelperArt";
 import { createExpRoom, joinSkyRoom } from "../skyWarService";
 import CoopRoom from "./CoopRoom";
-import { NODES, REGIONS, ART_W, ART_H, ART_OX, ART_OY, mapArtUrl, cloudArtUrl } from "./exMapArt";
+import SocialLayer from "../social/SocialLayer";
+import { nodesOf, regionsOf, ART_W, ART_H, ART_OX, ART_OY, mapArtUrl, cloudArtUrl } from "./exMapArt";
 
 const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
 const Coin = ({ size = 3 }) => <BitIcon rows={COIN} size={size} colors={{ "#": "#b07a0c", y: "#ffbd20", w: "#fff3c4" }} />;
@@ -37,18 +38,22 @@ function FoeIcon({ code }) {
   const f = FOES[code];
   if (f.boss) return <span className="sw-foe-ic boss" title={f.name}><Skull /></span>;
   return (
-    <span className={`sw-foe-ic${f.elite ? " elite" : ""}`} title={f.name}>
+    <span className={`sw-foe-ic${f.elite ? " elite" : ""}${f.fire === "snipe" ? " snipe" : f.fire === "missile" ? " missile" : ""}`}
+      title={f.fire === "snipe" ? `${f.name}: ngắm tia đỏ rồi bắn tỉa` : f.fire === "missile" ? `${f.name}: bắn tên lửa đuổi` : f.name}>
       <PixelSprite sheet="ship" i={12 + 4 * f.kind} scale={0.75} />
     </span>
   );
 }
 
-function StageMap({ cleared, sel, onSel, ship }) {
+function StageMap({ ch, cleared, sel, onSel, ship }) {
+  const NODES = nodesOf(ch), REGIONS = regionsOf(ch);
+  const stages = STAGES.filter(st => st.chapter === ch);
+  const base = stages[0].n; // số ải đầu chương
   const pts = NODES.map(([x, y]) => `${x},${y}`).join(" ");
-  const art = useMemo(() => mapArtUrl(cleared), [cleared]);
+  const art = useMemo(() => mapArtUrl(ch, cleared), [ch, cleared]);
   const cloud = useMemo(() => cloudArtUrl(), []);
   const next = Math.min(cleared + 1, STAGES.length);
-  const [nx, ny] = NODES[next - 1];
+  const here = next >= base && next < base + NODES.length ? NODES[next - base] : null; // máy bay "bạn ở đây" chỉ hiện ở chương đang đánh
   const [bx, by] = NODES[9];
   return (
     <div className="sw-exmap" role="radiogroup" aria-label="Các ải">
@@ -72,8 +77,8 @@ function StageMap({ cleared, sel, onSel, ship }) {
       <svg className="sw-exmap-path" viewBox="0 0 740 520" aria-hidden="true">
         <polyline points={pts} />
       </svg>
-      {STAGES.slice(0, NODES.length).map(st => {
-        const [x, y] = NODES[st.n - 1];
+      {stages.map(st => {
+        const [x, y] = NODES[st.n - base];
         const open = canPlay(cleared, st.n), done = st.n <= cleared, boss = hasBoss(st);
         return (
           <button key={st.n} role="radio" aria-checked={sel === st.n} disabled={!open}
@@ -85,9 +90,11 @@ function StageMap({ cleared, sel, onSel, ship }) {
           </button>
         );
       })}
-      <span className="sw-exme" style={{ left: nx, top: ny }} aria-hidden="true" title="Bạn ở đây">
-        <PixelSprite sheet="ship" i={ship} scale={1.25} />
-      </span>
+      {here && (
+        <span className="sw-exme" style={{ left: here[0], top: here[1] }} aria-hidden="true" title="Bạn ở đây">
+          <PixelSprite sheet="ship" i={ship} scale={1.25} />
+        </span>
+      )}
     </div>
   );
 }
@@ -233,7 +240,7 @@ function ResultCard({ n, result, onNext, onRetry, onMap }) {
   );
 }
 
-export default function ExpeditionApp({ onExit }) {
+export default function ExpeditionApp({ onExit, coopCode = null }) {
   const { user, displayName, avatar, startExpedition, finishExpedition, refresh } = useAuth();
   const cleared = user?.exped?.cleared ?? 0;
   const [sel, setSel] = useState(() => Math.min(cleared + 1, STAGES.length));
@@ -243,6 +250,13 @@ export default function ExpeditionApp({ onExit }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [coop, setCoop] = useState(null); // { roomId, role }
+  const [ch, setCh] = useState(() => stageOf(Math.min(cleared + 1, STAGES.length))?.chapter ?? 1); // chương đang xem
+  const pickChapter = id => {
+    setCh(id);
+    const list = STAGES.filter(st => st.chapter === id);
+    const open = list.filter(st => canPlay(cleared, st.n));
+    if (open.length) setSel(open[open.length - 1].n); // chọn sẵn ải mới nhất đã mở trong chương
+  };
 
   useEffect(() => { if (!battle) playMusic({ track: "title" }); }, [battle]);
   useEffect(() => {
@@ -288,6 +302,14 @@ export default function ExpeditionApp({ onExit }) {
     } finally { setBusy(false); }
   };
   const closeCoop = useCallback(() => { setCoop(null); refresh(); }, [refresh]);
+  // vào từ lời mời của bạn: vào thẳng phòng ải đó (một lần)
+  const invited = useRef(coopCode);
+  useEffect(() => {
+    if (!invited.current) return;
+    const code = invited.current;
+    invited.current = null;
+    openCoop(code);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (coop) return <CoopRoom roomId={coop.roomId} myRole={coop.role} onExit={closeCoop} />;
 
@@ -307,7 +329,9 @@ export default function ExpeditionApp({ onExit }) {
     );
   }
 
-  const chapter = CHAPTERS[0];
+  const chapter = CHAPTERS.find(c => c.id === ch) ?? CHAPTERS[0];
+  const inCh = STAGES.filter(st => st.chapter === ch);
+  const doneCh = inCh.filter(st => st.n <= cleared).length;
   return (
     <Stage bg={SEA} label="Ải viễn chinh">
       <div className="sw-expedition">
@@ -319,12 +343,23 @@ export default function ExpeditionApp({ onExit }) {
         </header>
         <div className="sw-exbody">
           <section className="sw-panel sw-exmap-wrap" aria-label={chapter.name}>
-            <p className="sw-exmap-note"><b>{chapter.name}</b> · đã qua <span className="sw-num">{Math.min(cleared, STAGES.length)}/{STAGES.length}</span> · {chapter.note}</p>
-            <StageMap cleared={cleared} sel={sel} onSel={setSel} ship={ship} />
+            <div className="sw-exmap-top">
+              <div className="sw-extabs" role="tablist" aria-label="Chương">
+                {CHAPTERS.map(c => (
+                  <button key={c.id} role="tab" aria-selected={c.id === ch} className={`sw-btn sw-btn-sm${c.id === ch ? " on" : ""}`}
+                    onClick={() => pickChapter(c.id)} title={c.name}>
+                    Chương <span className="sw-num">{c.id}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="sw-exmap-note"><b>{chapter.name}</b> · đã qua <span className="sw-num">{doneCh}/{inCh.length}</span> · {chapter.note}</p>
+            </div>
+            <StageMap ch={ch} cleared={cleared} sel={sel} onSel={setSel} ship={ship} />
           </section>
           <StageDetail n={sel} cleared={cleared} user={user} ship={ship} onShip={onShip} onGo={() => go(sel)} busy={busy} err={err} />
         </div>
       </div>
+      <SocialLayer />
     </Stage>
   );
 }

@@ -2,29 +2,41 @@
    Sky War: xưởng máy bay (dùng chung cho trình duyệt, máy chủ và test).
 
    Mỗi kiểu máy bay (nặng / cân bằng / cơ động) có cấp riêng 1 → 10, bốn màu cùng kiểu dùng chung cấp.
-   Nâng cấp cần vàng + mảnh sắt (rơi từ quái ở ải viễn chinh). Mỗi cấp cộng vào các chỉ số thế mạnh
-   của kiểu đó; cấp máy bay cũng mở ô trợ thủ (Lv3 ô 1, Lv5 ô 2, xem skyWarHelpers.js).
-   Có tác dụng ở mọi chế độ.
+   Nâng cấp cần vàng + mảnh sắt (rơi từ quái ở ải viễn chinh). Mỗi lần lên cấp được POINTS_PER_LV điểm,
+   người chơi tự cộng vào chỉ số mình thích (máu, sát thương, tốc bắn, tốc bay, đạn). Mỗi chỉ số chỉ được
+   cộng tối đa STAT_CAPS[kiểu] lần: hạng nặng cộng máu được nhiều lần, cơ động thì tốc bắn / tốc bay.
+   Tổng số lần cộng được nhiều hơn số điểm có, nên phải chọn. Đổi cách cộng thì miễn phí (đặt lại).
+   Cấp máy bay cũng mở ô trợ thủ (Lv3 ô 1, Lv5 ô 2, xem skyWarHelpers.js). Có tác dụng ở mọi chế độ.
 
    Tài khoản lưu:  planes = [cấp nặng, cấp cân bằng, cấp cơ động]   scrap = số mảnh sắt
-   Đồ mang vào trận (gear) = { p: [3 cấp máy bay], h: [{ id, lv }] trợ thủ theo thứ tự ô }.
+                   alloc  = [[số lần cộng từng chỉ số theo PLANE_STATS] × 3 kiểu]
+   Đồ mang vào trận (gear) = { p: [3 cấp], a: [3 mảng điểm], h: [{ id, lv }] trợ thủ theo thứ tự ô }.
    Máy chủ đọc gear từ tài khoản và gửi kèm người chơi, không tin trình duyệt.
 
-   Cân bằng: lên Lv10 mỗi kiểu mạnh thêm chừng 25% (máu × tốc độ bắn × sát thương),
-   vẫn giữ thế mạnh riêng (nặng thêm máu, cơ động thêm tốc độ bắn và bay).
+   Cân bằng: dồn hết điểm vào máu × tốc bắn × sát thương thì mạnh thêm tối đa chừng 25% (STAT_CAPS chặn lại);
+   điểm còn lại phải đổ vào tốc bay / đạn.
 ───────────────────────────────────────────── */
 import { shipCfg } from "./skyWarTeams.js";
 import { applyHelpers, cleanLoadout, loadoutOf, slotCount, SLOT_LEVELS } from "./skyWarHelpers.js";
 
 export const PLANE_MAX_LV = 10;
+/** Điểm được mỗi lần lên cấp */
+export const POINTS_PER_LV = 3;
 
-/** Phần trăm cộng thêm mỗi cấp (từ cấp 2), theo kiểu máy bay */
-export const PLANE_GROWTH = [
-  { hp: 1.6, bulletDmg: 1 },                                  // hạng nặng: lì đòn, đạn đau
-  { hp: 1, bulletDmg: 0.8, fireRate: 0.8, speed: 0.5 },       // cân bằng: đều tay
-  { hp: 0.6, fireRate: 1.4, speed: 1 },                       // cơ động: bắn nhanh, bay nhanh
+/** Các chỉ số cộng được, theo thứ tự lưu trong alloc. per = phần trăm mỗi lần cộng */
+export const PLANE_STATS = [
+  { key: "hp", name: "Máu", long: "Máu tối đa", per: 1 },
+  { key: "bulletDmg", name: "Sát thương", long: "Sát thương đạn", per: 1 },
+  { key: "fireRate", name: "Tốc bắn", long: "Số phát mỗi giây", per: 1 },
+  { key: "speed", name: "Tốc bay", long: "Tốc độ bay", per: 0.8 },
+  { key: "ammo", name: "Đạn", long: "Đạn đầu ván và mỗi hộp đạn", per: 4 },
 ];
-export const STAT_NAMES = { hp: "Máu tối đa", bulletDmg: "Sát thương đạn", fireRate: "Tốc độ bắn", speed: "Tốc độ bay" };
+/** Số lần cộng tối đa từng chỉ số, theo kiểu máy bay (cùng thứ tự PLANE_STATS) */
+export const STAT_CAPS = [
+  [10, 9, 4, 4, 6],   // hạng nặng: lì đòn, đạn đau
+  [7, 7, 7, 7, 6],    // cân bằng: đều tay
+  [4, 5, 11, 12, 6],  // cơ động: bắn nhanh, bay nhanh
+];
 
 const round10 = v => Math.round(v / 10) * 10;
 const fix = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
@@ -53,18 +65,38 @@ export function planeTotalCost(lv = PLANE_MAX_LV) {
 /** Chuẩn hoá cấp 3 kiểu máy bay từ cơ sở dữ liệu / mạng: thiếu hoặc sai thì là 1 */
 export const cleanPlanes = raw => [0, 1, 2].map(k => (validLv(raw?.[k]) ? raw[k] : 1));
 
-/** Phần trăm cộng thêm của một kiểu ở cấp lv: { hp: 14.4, bulletDmg: 9 } */
-export function planeBonus(kind, lv) {
-  const steps = (validLv(lv) ? lv : 1) - 1;
+/** Tổng điểm của một kiểu ở cấp lv */
+export const pointsOf = lv => ((validLv(lv) ? lv : 1) - 1) * POINTS_PER_LV;
+
+/** Mảng điểm của một kiểu có hợp lệ không: đúng độ dài, số nguyên 0..giới hạn, tổng không quá số điểm */
+export function allocOk(kind, lv, arr) {
+  const caps = STAT_CAPS[kind];
+  if (!caps || !Array.isArray(arr) || arr.length !== caps.length) return false;
+  if (!arr.every((v, i) => Number.isInteger(v) && v >= 0 && v <= caps[i])) return false;
+  return arr.reduce((a, v) => a + v, 0) <= pointsOf(lv);
+}
+
+const zeros = () => PLANE_STATS.map(() => 0);
+/** Chuẩn hoá điểm 3 kiểu: kiểu nào sai (hoặc vượt số điểm của cấp hiện tại) thì về 0 hết */
+export function cleanAlloc(raw, planes) {
+  const lv = cleanPlanes(planes);
+  return [0, 1, 2].map(k => (allocOk(k, lv[k], raw?.[k]) ? raw[k].slice() : zeros()));
+}
+
+/** Điểm chưa dùng của một kiểu */
+export const freePoints = (kind, lv, arr) => pointsOf(lv) - (arr ?? []).reduce((a, v) => a + v, 0);
+
+/** Phần trăm cộng thêm theo mảng điểm: { hp: 6, fireRate: 4 } */
+export function allocBonus(arr) {
   const out = {};
-  for (const [k, v] of Object.entries(PLANE_GROWTH[kind] ?? {})) out[k] = fix(v * steps);
+  PLANE_STATS.forEach((st, i) => { if (arr?.[i] > 0) out[st.key] = fix(st.per * arr[i]); });
   return out;
 }
 
-/** Áp cấp máy bay lên chỉ số trận (đã áp kiểu máy bay) */
-export function applyPlaneLevel(cfg, kind, lv) {
-  const b = planeBonus(kind, lv);
-  if (!Object.keys(b).length || lv <= 1) return cfg;
+/** Áp điểm của máy bay lên chỉ số trận (đã áp kiểu máy bay) */
+export function applyAlloc(cfg, arr) {
+  const b = allocBonus(arr);
+  if (!Object.keys(b).length) return cfg;
   const pct = k => 1 + (b[k] ?? 0) / 100;
   const int = v => Math.max(1, Math.round(v));
   return {
@@ -73,14 +105,16 @@ export function applyPlaneLevel(cfg, kind, lv) {
     speed: int(cfg.speed * pct("speed")),
     fireRate: fix(cfg.fireRate * pct("fireRate")),
     bulletDmg: fix(cfg.bulletDmg * pct("bulletDmg"), 1),
+    ammoStart: cfg.ammoStart && int(cfg.ammoStart * pct("ammo")),
+    ammoPick: int(cfg.ammoPick * pct("ammo")),
   };
 }
 
 /** Đồ mang vào trận của một tài khoản */
-export const gearOf = user => ({ p: cleanPlanes(user?.planes), h: loadoutOf(user) });
+export const gearOf = user => ({ p: cleanPlanes(user?.planes), a: cleanAlloc(user?.alloc, user?.planes), h: loadoutOf(user) });
 
 /** Chuẩn hoá gear nhận qua mạng */
-export const cleanGear = g => ({ p: cleanPlanes(g?.p), h: cleanLoadout(g?.h) });
+export const cleanGear = g => ({ p: cleanPlanes(g?.p), a: cleanAlloc(g?.a, g?.p), h: cleanLoadout(g?.h) });
 
 /** Cấp của máy bay đang lái */
 export const planeLvOf = (gear, ship) => cleanPlanes(gear?.p)[kindIdx(ship)];
@@ -88,16 +122,19 @@ export const planeLvOf = (gear, ship) => cleanPlanes(gear?.p)[kindIdx(ship)];
 /** Trợ thủ thật sự bay theo: chỉ những ô máy bay đang lái đã mở */
 export const activeHelpers = (gear, ship) => cleanLoadout(gear?.h).slice(0, slotCount(planeLvOf(gear, ship)));
 
-/** Chỉ số trận của một máy bay: kiểu máy bay → cấp máy bay → trợ thủ đang bay theo */
+/** Điểm đã cộng của máy bay đang lái */
+export const allocOfShip = (gear, ship) => cleanAlloc(gear?.a, gear?.p)[kindIdx(ship)];
+
+/** Chỉ số trận của một máy bay: kiểu máy bay → điểm đã cộng → trợ thủ đang bay theo */
 export function planeCfg(cfg, ship, gear) {
   const base = shipCfg(cfg, ship);
   if (!gear) return base;
-  return applyHelpers(applyPlaneLevel(base, kindIdx(ship), planeLvOf(gear, ship)), activeHelpers(gear, ship));
+  return applyHelpers(applyAlloc(base, allocOfShip(gear, ship)), activeHelpers(gear, ship));
 }
 
 /** Phòng tập thử trợ thủ: máy bay tạm ít nhất cấp mở đủ ô, trợ thủ theo lựa chọn [{ id, lv } | null] */
 export function testGear(base, picks) {
   const g = cleanGear(base);
   const min = SLOT_LEVELS[SLOT_LEVELS.length - 1];
-  return { p: g.p.map(lv => Math.max(lv, min)), h: picks.filter(x => x?.id).map(x => ({ id: x.id, lv: x.lv })) };
+  return { p: g.p.map(lv => Math.max(lv, min)), a: g.a, h: picks.filter(x => x?.id).map(x => ({ id: x.id, lv: x.lv })) };
 }

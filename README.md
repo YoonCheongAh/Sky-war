@@ -1,6 +1,6 @@
 # Sky War
 
-Không chiến pixel trên trình duyệt: đấu 2–4 người (đấu đơn hoặc chia hai phe), vượt ải viễn chinh bắn quái, nâng cấp máy bay, thuê trợ thủ bay kèm, có phòng tập một mình.
+Không chiến pixel trên trình duyệt: đấu 2–4 người (đấu đơn hoặc chia hai phe), leo rank, vượt ải viễn chinh bắn quái, nâng cấp máy bay, thuê trợ thủ bay kèm, kết bạn và nhắn tin, có phòng tập một mình.
 
 Tách ra từ PIXEL ARENA. Bản trong PIXEL ARENA vẫn giữ nguyên và không tự cập nhật theo repo này.
 
@@ -15,13 +15,26 @@ Vào game là tới sảnh đảo. Bấm vào từng toà nhà để vào khu t�
   - **Đấu đơn:** mỗi người một phe, tối đa 4; chờ quá 45 giây mà có từ 2 người thì đánh luôn.
   - Luật chuẩn, thắng 5 ván là vô địch (mọi chế độ mặc định 5 ván).
   - Thưởng: thắng 60 vàng + 60 EXP, thua 20 vàng + 30 EXP, mỗi mạng hạ thêm 4 vàng + 4 EXP (tối đa 5 mạng); chung trận với bạn trong tổ được thêm 15%. Tối đa 10 trận có thưởng mỗi ngày. Ai thoát giữa trận thì không nhận.
+- **Đấu rank:** hai bảng điểm riêng, **1 đấu 1** (đi một mình) và **2 đấu 2** (đi một mình hoặc cùng 1 bạn trong tổ). Ai cũng bắt đầu 1000 điểm, 10 trận đầu là trận xếp hạng nên điểm lên xuống mạnh hơn (Elo, K = 40 rồi 24). Ghép theo điểm gần nhau, chờ càng lâu khoảng điểm càng nới. Giữ nguyên cấp máy bay và trợ thủ.
+  - Bậc hạng: Đồng (dưới 1100) · Bạc 1100 · Vàng 1250 · Bạch kim 1400 · Kim cương 1550 · Cao thủ 1700; mỗi bậc chia III / II / I (trừ Cao thủ).
+  - Thắng 5 ván là thắng trận. Thoát giữa trận tính là thua. Vẫn nhận vàng + EXP như ghép tự do.
+  - Chỉ trận rank mới đếm **độ chính xác** (số phát trúng / số phát bắn), hiện trong hồ sơ.
+- **Bảng xếp hạng:** top 50 theo điểm rank 1 đấu 1, 2 đấu 2 và theo cấp; luôn thấy thứ hạng của mình.
+- **Hồ sơ phi công:** bấm tên hay ảnh ai cũng mở được: hạng từng chế độ, độ chính xác rank, số trận, tỉ lệ thắng, mạng hạ, ải đã qua, cấp 3 kiểu máy bay, trợ thủ đang mang. **Khung chân dung** mở theo thành tích (cấp 10, qua chương 1 / chương 2, hạ 200 mạng, chính xác ≥ 35%, đạt từng bậc rank) và chọn ở hồ sơ của mình.
+- **Bạn bè & chat:** kết bạn bằng tên phi công, thấy ai đang online, nhắn riêng (lưu 100 tin gần nhất), mời bạn vào tổ bay hoặc phòng ải bằng một nút. Chat trong tổ bay, phòng chờ và phòng ải (không lưu lại). Không có kênh chat chung.
 - **Danh sách phòng:** xem các phòng tuỳ chọn đang mở và vào chơi cùng. Chủ phòng tắt "Hiện trong Danh sách phòng" thì chỉ vào được bằng mã.
 - **Phòng tuỳ chọn:** tạo phòng, gửi mã 6 ký tự hoặc link mời (`/?room=ABC234`) cho bạn bè. Chủ phòng chọn bản đồ, chế độ, chỉnh chỉ số (máu, tốc độ bắn, sát thương, vòng bo...). Mỗi ván một mạng, thắng đủ số ván đặt trước là vô địch.
-- **Ải viễn chinh:** 10 ải, mỗi ải vài đợt quái bay vào bắn mình. Có quái tinh anh (to hơn, trâu hơn, bắn kiểu riêng) và trùm ở ải cuối. Bị hạ là thua. Esc mở menu và tạm dừng ải. Quái thường và tinh anh nhặt được vật phẩm như người chơi (trùm thì không). Qua ải nhận vàng + EXP: lần đầu đủ thưởng, chơi lại được 40% vàng và 50% EXP, tối đa 20 lượt thưởng mỗi ngày.
+- **Ải viễn chinh:** 2 chương, mỗi chương 10 ải, mỗi ải vài đợt quái bay vào bắn mình. Có quái tinh anh (to hơn, trâu hơn, bắn kiểu riêng) và trùm ở ải cuối mỗi chương (Thiết Ưng, Hoả Long).
+  - Chương 2 (mở sau khi hạ Thiết Ưng) đánh trên hai bản đồ mới, thêm **xạ thủ** (ngắm tia đỏ 1,2 giây rồi bắn một viên rất nhanh; 0,4 giây cuối khoá hướng nên thấy tia là né được) và **pháo tên lửa** (bắn tên lửa đuổi). Trùm Hoả Long lượn vòng quanh màn, bắn đạn xoắn ốc, gọi xạ thủ và pháo tên lửa ra giúp. Bị hạ là thua. Esc mở menu và tạm dừng ải. Quái thường và tinh anh nhặt được vật phẩm như người chơi (trùm thì không). Qua ải nhận vàng + EXP: lần đầu đủ thưởng, chơi lại được 40% vàng và 50% EXP, tối đa 20 lượt thưởng mỗi ngày.
   - Quái rơi hai loại mảnh riêng. **Mảnh sắt** phổ thông, quái nào cũng rơi (quái thường 2–3, tinh anh 5–8, trùm 20–30), dùng nâng máy bay. **Mảnh trợ thủ** hiếm (quái thường 3%, tinh anh 8%, trùm chắc chắn 1 mảnh), dùng nâng trợ thủ. Qua ải mới được giữ, thua hay bỏ ải thì mất.
-- **Xưởng máy bay:** nâng từng kiểu máy bay (nặng / cân bằng / cơ động) từ Lv1 lên Lv10 bằng vàng + mảnh sắt. Mỗi cấp cộng vào thế mạnh của kiểu đó (Lv10 mạnh thêm chừng 25%). Lv3 mở ô trợ thủ thứ nhất, Lv5 mở ô thứ hai.
+- **Xưởng máy bay:** nâng từng kiểu máy bay (nặng / cân bằng / cơ động) từ Lv1 lên Lv10 bằng vàng + mảnh sắt. Mỗi lần lên cấp được 3 điểm để tự cộng vào máu, sát thương, tốc bắn, tốc bay hoặc đạn; mỗi chỉ số có giới hạn số lần cộng theo kiểu máy bay (hạng nặng cộng máu được nhiều lần, cơ động thì tốc bắn / tốc bay). Đặt lại điểm miễn phí. Lv3 mở ô trợ thủ thứ nhất, Lv5 mở ô thứ hai.
 - **Cửa hàng:** 13 trợ thủ là máy bay nhỏ (drone) bay kèm hai bên cánh, mỗi chiếc một dáng theo vai trò (tấn công, hỗ trợ, tiện ích, kinh tế). Thuê bằng vàng, nâng cấp 1–10 bằng vàng + mảnh trợ thủ. Trợ thủ cộng chỉ số (máu, tốc độ bắn, sát thương...) hoặc làm vật phẩm mạnh hơn (bình máu hồi thêm, khiên đỡ thêm...), có tác dụng ở mọi chế độ. Mang theo tối đa 2 trợ thủ; ô nào bay theo tuỳ cấp của máy bay đang lái.
 - **Phòng tập:** bay một mình, bắn mục tiêu, thả vật phẩm để thử, chỉnh chỉ số tuỳ ý. Menu Esc có "Thử trợ thủ (drone)": lắp bất kỳ drone nào ở cấp bất kỳ để xem tác dụng, không tốn gì.
+
+**Bản đồ** (6): Quần Đảo Xanh, Hẻm Núi Sa Mạc, Đảo Băng Đêm, Thành Phố Neon và hai bản đồ có cơ chế riêng:
+
+- **Hoả Sơn:** 7 miệng núi lửa thay nhau phun theo nhịp cố định. Miệng sắp phun thì sôi lên, có vòng đỏ nhấp nháy chừng 1,7 giây; đang phun thì ai ở trong mất 15 máu/giây (khiên không đỡ). Quái cũng biết né.
+- **Mắt Bão:** đảo bay trên biển mây, vòng gió xoáy thuận chiều kim đồng hồ quanh mép đẩy máy bay thêm khoảng 170 px/giây. Bay xuôi gió để đuổi hoặc thoát, ngược gió thì chậm hẳn. Đạn không bị gió đẩy.
 
 Máy bay có 4 màu × 3 kiểu: **hạng nặng** (nhiều máu, đạn đau, bay chậm), **cân bằng**, **cơ động** (bay nhanh, bắn nhanh, ít máu).
 
@@ -98,9 +111,14 @@ API của máy chủ (HTTP, JSON; các đường cần vé gửi `Authorization:
 | `GET /me/matches` | 20 trận gần nhất |
 | `POST /shop/helper`, `POST /me/equip` | Thuê / nâng cấp trợ thủ, chọn trợ thủ mang theo |
 | `POST /hangar/plane` | Nâng cấp một kiểu máy bay |
+| `POST /hangar/alloc` | Cộng / đặt lại điểm chỉ số của một kiểu máy bay |
 | `POST /exped/start`, `POST /exped/finish` | Vào ải (nhận vé + bảng rơi), báo qua ải (nhận vàng, EXP, mảnh) |
+| `GET /top?mode=r1\|r2\|lv` | Bảng xếp hạng (có vé thì kèm thứ hạng của mình) |
+| `GET /pilots/:id`, `POST /me/frame` | Hồ sơ một phi công; chọn khung chân dung đã mở |
+| `GET /friends`, `POST /friends/add`, `/friends/accept`, `/friends/drop` | Bạn bè và lời mời kết bạn |
+| `GET /dm?with=<id>` | Tin nhắn riêng gần đây với một người bạn |
 
-WebSocket ở `/ws`.
+WebSocket ở `/ws`. Ngoài phòng và trận còn có: `party` / `pmode` / `queue` (tổ bay, hàng chờ thường và rank), `chat` (tổ / phòng), `dm` (nhắn riêng), `invite` (mời bạn vào tổ / phòng ải).
 
 ## Cấu trúc thư mục
 
@@ -116,14 +134,21 @@ src/
     room/                  phòng chờ
     SkyWarApp.jsx          phòng tuỳ chọn và phòng tập
     SkyWarGame.jsx         màn trận (online, phòng tập, ải viễn chinh): canvas + HUD + menu Esc
-    expedition/            bản đồ ải, chọn máy bay, kết quả ải
+    expedition/            bản đồ ải (2 chương, vẽ ở exMapArt.js), chọn máy bay, kết quả ải
+    arena/                 tổ bay + hàng chờ (thường và rank), danh sách phòng
+    social/                bạn bè, nhắn tin, chat, hồ sơ, khung chân dung, bảng xếp hạng
     shop/                  cửa hàng trợ thủ, xưởng máy bay
     skyWarPhysics.js       luật dùng chung với máy chủ (va chạm, đạn, vật phẩm)
     skyWarHelpers.js       trợ thủ: hiệu ứng theo cấp, giá, ô mang theo (dùng chung với máy chủ)
     skyWarHangar.js        cấp máy bay, giá nâng, chỉ số trận = kiểu + cấp + trợ thủ (dùng chung với máy chủ)
     skyWarDroneShapes.js   dáng + màu drone trợ thủ; skyWarDroneArt.js vẽ và cho bay kèm trong trận
     skyWarExpedition.js    các ải, quái, thưởng, bảng rơi mảnh, thời gian tối thiểu (dùng chung với máy chủ)
-    skyWarBots.js          AI quái: bay, ngắm, bắn, né núi; trùm 3 giai đoạn
+    skyWarBots.js          AI quái: bay, ngắm, bắn, né núi và miệng núi lửa; xạ thủ, tên lửa; trùm 3 giai đoạn
+    skyWarHazards.js       cơ chế bản đồ: miệng núi lửa phun theo nhịp, luồng gió (dùng chung với máy chủ)
+    skyWarHazardArt.js     vẽ miệng núi lửa và luồng gió
+    skyWarArena.js         luật ghép tự do, tổ bay, thưởng trận ghép (dùng chung với máy chủ)
+    skyWarRank.js          điểm Elo, bậc hạng, ghép rank (dùng chung với máy chủ)
+    skyWarProfile.js       khung chân dung và điều kiện mở
     skyWarFoeArt.js        hình quái, tinh anh, trùm tự vẽ
     skyWarEngine.js ...    vẽ bản đồ, máy bay, hiệu ứng
     skyWarNet.js           WebSocket tới máy chủ
@@ -132,7 +157,9 @@ public/fonts/              3 font tự host (Pixelify Sans VN, Handjet, Jersey 2
 public/privacy.html, terms.html
 server/src/
   index.js                 HTTP + WebSocket, đọc vé đăng nhập
-  rooms.js                 phòng, phòng chờ, gửi trạng thái cho trình duyệt
+  rooms.js                 phòng, phòng chờ, tổ bay, hàng chờ, chat / nhắn riêng / mời; cộng điểm rank sau trận
+  presence.js              ai đang online (để gửi tin nhắn, lời mời)
+  social.js                hồ sơ, bảng xếp hạng, bạn bè, lưu tin nhắn riêng
   match.js                 luật trong trận: bắn, trúng, máu, va chạm, bo, vật phẩm
   auth.js                  mật khẩu (scrypt), vé JWT, kiểm tra token Google, phi công
   progress.js              cửa hàng trợ thủ, xưởng máy bay, vé và thưởng ải viễn chinh

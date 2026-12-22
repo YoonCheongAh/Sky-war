@@ -13,9 +13,10 @@ import { scrypt as scryptCb, randomBytes, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { SignJWT, jwtVerify, createRemoteJWKSet } from "jose";
 import { ObjectId } from "mongodb";
+import { rankRec } from "../../src/SkyWar/skyWarRank.js";
 import { users } from "./db.js";
 import { cleanOwned, cleanEquip } from "../../src/SkyWar/skyWarHelpers.js";
-import { cleanPlanes } from "../../src/SkyWar/skyWarHangar.js";
+import { cleanPlanes, cleanAlloc } from "../../src/SkyWar/skyWarHangar.js";
 import { REPLAY_CAP, vnDay } from "../../src/SkyWar/skyWarExpedition.js";
 import { PVP_CAP } from "../../src/SkyWar/skyWarArena.js";
 
@@ -97,8 +98,9 @@ export function publicUser(u) {
     // trợ thủ đã thuê { id: cấp }, đang mang theo [id], cấp 3 kiểu máy bay, mảnh sắt / mảnh trợ thủ,
     // ải viễn chinh đã qua + lượt thưởng lặp lại còn lại hôm nay
     helpers: cleanOwned(u.helpers), equip: cleanEquip(u.equip, u.helpers),
-    planes: cleanPlanes(u.planes), scrap: u.scrap ?? 0, shards: u.shards ?? 0,
+    planes: cleanPlanes(u.planes), alloc: cleanAlloc(u.alloc, u.planes), scrap: u.scrap ?? 0, shards: u.shards ?? 0,
     pvpLeft: Math.max(0, PVP_CAP - (u.pvp?.day === vnDay() ? u.pvp?.n ?? 0 : 0)),
+    rank: { r1: rankRec(u.rank?.r1), r2: rankRec(u.rank?.r2) }, frame: u.frame ?? null,
     exped: { cleared: u.exped?.cleared ?? 0, replaysLeft: Math.max(0, REPLAY_CAP - (u.exped?.day === vnDay() ? u.exped?.n ?? 0 : 0)) },
   };
 }
@@ -195,7 +197,7 @@ export async function setPassword(uid, { username, password, current }) {
 export const PORTRAITS = 12;
 const PILOT_RE = /^[\p{L}\p{M}\p{N}_. ]{3,16}$/u;
 const pilotOf = v => String(v ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
-const pilotKey = v => pilotOf(v).toLocaleLowerCase("vi");
+export const pilotKey = v => pilotOf(v).toLocaleLowerCase("vi");
 
 /** → câu báo lỗi, hoặc null nếu tên dùng được về mặt hình thức */
 export function pilotProblem(name) {

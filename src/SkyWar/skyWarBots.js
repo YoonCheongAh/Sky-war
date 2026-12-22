@@ -9,10 +9,16 @@
      turret  đứng xa, trôi ngang chậm, bắn tỉa
      dive    lấy đà ra xa rồi lao thẳng qua người chơi, vừa lao vừa bắn
      boss    trôi qua lại nửa trên màn hình, đổi kiểu bắn theo máu còn lại
+     boss2   lượn vòng elip quanh giữa màn hình (Hoả Long)
+   Kiểu bắn (f.fire): single · spread · volley · burst · boss · boss2 ·
+     snipe   ngắm SNIPE_CHARGE giây (d.charge > 0, vẽ tia đỏ), khoá hướng ở SNIPE_LOCK giây cuối rồi bắn một viên rất nhanh
+     missile tên lửa đuổi (f.multi quả, toả hai bên)
    Quái (trừ trùm) bay qua vật phẩm cũng nhặt được (foeTakeItem): hồi máu, khiên, bắn nhanh, đạn chùm,
    tên lửa, tàng hình; hộp đạn thì chỉ cướp mất của người chơi.
 ───────────────────────────────────────────── */
 import { W, H, PLANE_R, terrainHit, pathBlocked } from "./skyWarPhysics.js";
+import { hotVent, windAt } from "./skyWarHazards.js";
+import { SNIPE_CHARGE, SNIPE_LOCK } from "./skyWarExpedition.js";
 
 const TAU = Math.PI * 2;
 const MARGIN = 46;
@@ -86,13 +92,17 @@ function goal(d, tg, dt, rnd) {
     }
     return { x: d.mark.x, y: d.mark.y, fast: d.phase === "dash" };
   }
+  if (f.style === "boss2") { // Hoả Long: lượn vòng elip lớn quanh giữa màn hình
+    d.orbit += dt * 0.28;
+    return { x: W / 2 + Math.cos(d.orbit) * 380, y: H / 2 + Math.sin(d.orbit) * 190 };
+  }
   // boss: trôi ngang nửa trên, đổi chiều ở hai đầu
   d.orbit += dt * 0.35;
   return { x: W / 2 + Math.sin(d.orbit) * (W / 2 - 220), y: 170 + Math.sin(d.orbit * 1.7) * 60 };
 }
 
-/** Lực đẩy tránh núi, mép màn hình và quái khác */
-function avoid(d, map, others) {
+/** Lực đẩy tránh núi, miệng núi lửa sắp phun, mép màn hình và quái khác. t: ms từ đầu ván */
+function avoid(d, map, others, t) {
   let ax = 0, ay = 0;
   const r = PLANE_R * (d.scale ?? 1);
   // dò phía trước theo hướng đang bay
@@ -100,6 +110,13 @@ function avoid(d, map, others) {
   for (const look of [0.25, 0.55]) {
     const n = terrainHit(map, d.x + d.vx * look, d.y + d.vy * look, r + 14);
     if (n) { ax += n.nx * 900; ay += n.ny * 900; ax += (-d.vy / sp) * 300 * d.dir; ay += (d.vx / sp) * 300 * d.dir; }
+  }
+  if (map.vents && t !== undefined) { // né miệng núi lửa đang sôi / đang phun (trùm to, trâu thì kệ)
+    const v = !d.f.boss && hotVent(map, t, d.x + d.vx * 0.3, d.y + d.vy * 0.3, r + 30);
+    if (v) {
+      const dx = d.x - v.x, dy = d.y - v.y, dist = Math.hypot(dx, dy) || 1;
+      ax += (dx / dist) * 1100; ay += (dy / dist) * 1100;
+    }
   }
   if (d.phase !== "in") {
     if (d.x < MARGIN + r) ax += 700; if (d.x > W - MARGIN - r) ax -= 700;
@@ -116,7 +133,7 @@ function avoid(d, map, others) {
 
 /**
  * Một nhịp của quái. Trả về các viên đạn bắn ra: [{ x, y, a, v, dmg, big, homing }]
- * ctx: { map, target: { x, y, alive, hidden } | null, others, dt, rnd, now }
+ * ctx: { map, target: { x, y, alive, hidden } | null, others, dt, rnd, now, t0: lúc ván bắt đầu (cho miệng núi lửa) }
  */
 /* ── Quái nhặt vật phẩm ── */
 export const FOE_ITEM_MS = 8000;
@@ -170,7 +187,7 @@ export function stepFoe(d, ctx) {
   const dx = gl.x - d.x, dy = gl.y - d.y, dist = Math.hypot(dx, dy) || 1;
   const top = f.speed * (gl.fast ? 1.25 : 1);
   const want = Math.min(top, dist * 3);
-  const [ax, ay] = avoid(d, map, others);
+  const [ax, ay] = avoid(d, map, others, ctx.t0 === undefined ? undefined : now - ctx.t0);
   const k = Math.min(1, dt * 2.6);
   d.vx += ((dx / dist) * want - d.vx) * k + ax * dt;
   d.vy += ((dy / dist) * want - d.vy) * k + ay * dt;
@@ -178,6 +195,10 @@ export function stepFoe(d, ctx) {
   if (sp > top) { d.vx *= top / sp; d.vy *= top / sp; }
   d.x += d.vx * dt;
   d.y += d.vy * dt;
+  if (map.winds && d.phase !== "in") { // gió đẩy quái nhẹ hơn người chơi một chút (trùm nặng, gần như không trôi)
+    const w = windAt(map, now, d.x, d.y), k = f.boss ? 0.15 : 0.7;
+    d.x += w.vx * k * dt; d.y += w.vy * k * dt;
+  }
   // không chui vào núi
   const r = PLANE_R * (d.scale ?? 1) * 0.8;
   for (let i = 0; i < 8; i++) {
@@ -190,16 +211,26 @@ export function stepFoe(d, ctx) {
   // mũi: quay về phía người chơi (bay vào thì nhìn theo hướng bay)
   const face = visible && d.phase !== "in" ? Math.atan2(target.y - d.y, target.x - d.x) : Math.atan2(d.vy, d.vx);
   const da = angleDiff(d.a, face);
-  const step = f.turn * dt;
-  d.a += Math.abs(da) <= step ? da : Math.sign(da) * step;
+  const step = f.turn * dt * (d.charge > 0 ? 0.45 : 1); // đang ngắm thì quay chậm, khoá hẳn ở cuối
+  if (!(d.charge > 0 && d.charge <= SNIPE_LOCK)) d.a += Math.abs(da) <= step ? da : Math.sign(da) * step;
 
   // bắn
   d.cd -= dt;
+  if (d.charge > 0) { // xạ thủ đang ngắm: hết giờ thì bắn theo hướng đã khoá, kể cả khi mất dấu
+    d.charge -= dt;
+    if (d.charge > 0) return [];
+    d.charge = 0;
+    d.cd = 1 / f.fireRate;
+    const mx = d.x + Math.cos(d.a) * 26 * d.scale, my = d.y + Math.sin(d.a) * 26 * d.scale;
+    const n = f.multi ?? 1;
+    return Array.from({ length: n }, (_, i) => shot(d, mx, my, d.a + (i - (n - 1) / 2) * 0.13, { sn: true }));
+  }
   if (!visible || d.phase === "in" || d.cd > 0) return [];
   const range = Math.hypot(target.x - d.x, target.y - d.y);
   if (range > f.range || Math.abs(angleDiff(d.a, face)) > (f.boss ? 0.6 : 0.3)) return [];
   const mx = d.x + Math.cos(d.a) * 26 * d.scale, my = d.y + Math.sin(d.a) * 26 * d.scale;
   if (!f.boss && pathBlocked(map, d.x, d.y, target.x, target.y)) { d.cd = 0.3; return []; } // núi che: chờ chút
+  if (f.fire === "snipe") { d.charge = SNIPE_CHARGE; return []; } // bắt đầu ngắm
   const shots = fire(d, mx, my, face, ctx);
   if (now < (d.rapidUntil ?? 0)) d.cd *= 0.6; // nhặt bắn nhanh
   if (now < (d.tripleUntil ?? 0) && !f.boss) { // nhặt đạn chùm: thêm hai viên hai bên
@@ -211,6 +242,35 @@ export function stepFoe(d, ctx) {
 }
 
 const shot = (d, x, y, a, extra = {}) => ({ x, y, a, v: d.f.bulletSpeed, dmg: d.f.dmg, ...extra });
+
+/** Hoả Long: xoắn ốc đạn quay đều + một viên ngắm thẳng; giai đoạn 2 thêm cặp tên lửa, giai đoạn 3 thêm vòng đạn */
+function dragonFire(d, x, y, face, err) {
+  const frac = d.hp / d.maxHp;
+  const stage = frac > 0.6 ? 1 : frac > 0.25 ? 2 : 3;
+  if (stage !== d.stage) { d.stage = stage; d.missile = 2; d.ring = 3; d.call = stage > 1 ? 1 : 99; }
+  const out = [];
+  const gap = 1 / d.f.fireRate;
+  d.missile -= gap; d.ring -= gap; d.call -= gap;
+  d.spin = (d.spin ?? 0) + 0.42;
+  const arms = stage + 2;
+  for (let i = 0; i < arms; i++) out.push(shot(d, d.x, d.y, d.spin + (i / arms) * TAU, { big: true, v: d.f.bulletSpeed * 0.8 }));
+  out.push(shot(d, x, y, face + err(), { big: true }));
+  if (stage >= 2 && d.missile <= 0) {
+    d.missile = stage === 3 ? 3.5 : 5;
+    out.push(shot(d, x, y, face - 0.9, { homing: true, dmg: d.f.dmg * 2, v: 250 }), shot(d, x, y, face + 0.9, { homing: true, dmg: d.f.dmg * 2, v: 250 }));
+  }
+  if (stage === 3 && d.ring <= 0) {
+    d.ring = 3.5;
+    const m = 18, off = d.spin * 0.5;
+    for (let i = 0; i < m; i++) out.push(shot(d, d.x, d.y, off + (i / m) * TAU, { big: true, v: d.f.bulletSpeed * 0.65 }));
+  }
+  if (d.call <= 0) { d.call = 11; d.summon = (d.summon ?? 0) + 2; }
+  d.cd = gap * (stage === 3 ? 0.7 : stage === 2 ? 0.85 : 1);
+  return out;
+}
+
+/** Mã lính trùm gọi ra (lần lượt theo f.minions) */
+export const minionOf = (f, i) => (f.minions ?? "ab")[i % (f.minions ?? "ab").length];
 
 function fire(d, x, y, face, { rnd = Math.random, others = [] }) {
   const f = d.f;
@@ -225,6 +285,12 @@ function fire(d, x, y, face, { rnd = Math.random, others = [] }) {
     return [shot(d, x, y, face + err())];
   }
   if (f.fire === "boss") return bossFire(d, x, y, face, err, others);
+  if (f.fire === "boss2") return dragonFire(d, x, y, face, err);
+  if (f.fire === "missile") { // tên lửa đuổi, nhiều quả thì toả hai bên rồi tự bẻ lái
+    d.cd = cd;
+    const n = f.multi ?? 1;
+    return Array.from({ length: n }, (_, i) => shot(d, x, y, face + (n > 1 ? (i - (n - 1) / 2) * 0.9 : err()), { homing: true }));
+  }
   d.cd = cd;
   return [shot(d, x, y, face + err())];
 }

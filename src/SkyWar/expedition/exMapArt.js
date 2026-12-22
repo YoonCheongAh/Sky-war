@@ -10,8 +10,10 @@ const P = 4;                              // một "điểm ảnh" = 4px
 const GW = ART_W / P, GH = ART_H / P;
 const INK = "#2a2f42";
 
-/* Vị trí 10 nút ải (khung 740×520), đường đi uốn lượn từ dưới trái lên trên phải */
-export const NODES = [[70, 450], [190, 395], [130, 285], [255, 210], [385, 270], [515, 345], [640, 275], [600, 160], [470, 95], [665, 70]];
+/* Vị trí 10 nút ải mỗi chương (khung 740×520).
+   Chương 1 uốn từ dưới trái lên trên phải, chương 2 từ trên trái xuống dưới phải. */
+const NODES1 = [[70, 450], [190, 395], [130, 285], [255, 210], [385, 270], [515, 345], [640, 275], [600, 160], [470, 95], [665, 70]];
+const NODES2 = [[80, 80], [205, 125], [135, 235], [265, 300], [400, 245], [525, 170], [650, 225], [610, 345], [470, 410], [665, 450]];
 
 /* Bảng màu theo vùng */
 const THEMES = {
@@ -20,11 +22,20 @@ const THEMES = {
   frost: { top: "#eef7ff", top2: "#cfe4f5", hi: "#ffffff", shore: "#a9dbf2", cliff: "#7598bd", cliff2: "#557799" },
   neon: { top: "#463f66", top2: "#3a3457", hi: "#5d5585", shore: "#6c6590", cliff: "#2b2543", cliff2: "#1d1830" },
   fort: { top: "#8f7260", top2: "#7c604e", hi: "#a88a74", shore: "#c9a67e", cliff: "#563f33", cliff2: "#3c2b23" },
+  ash: { top: "#6e6274", top2: "#5e5262", hi: "#8a7d90", shore: "#4a3f4f", cliff: "#3a3040", cliff2: "#2a2230" },
+  lava: { top: "#5a4f59", top2: "#4b404a", hi: "#7a6d78", shore: "#ff8f3a", cliff: "#7a2a2a", cliff2: "#3a2228" },
+  sky: { top: "#8fd06a", top2: "#7cc055", hi: "#b6e88a", shore: "#eef6ff", cliff: "#8a7462", cliff2: "#665444" },
+  storm: { top: "#7f8aa6", top2: "#6c7694", hi: "#a9b3cb", shore: "#c9d6ea", cliff: "#4e5770", cliff2: "#383f55" },
+  lair: { top: "#5a2a3a", top2: "#4a2230", hi: "#8a3a48", shore: "#ff7a3a", cliff: "#2a1620", cliff2: "#1a0e14" },
 };
-const SEA = "#3f9bcf", SEA2 = "#3891c4", SHALLOW = "#68c1e6", SHALLOW2 = "#5bb6de", FOAM = "#dff6ff";
+/* Biển: chương 1 trong xanh, chương 2 sẫm màu giông */
+const SEAS = {
+  1: { sea: "#3f9bcf", sea2: "#3891c4", shallow: "#68c1e6", shallow2: "#5bb6de", foam: "#dff6ff", ripple: "#9ad8f2", ripple2: "#6fbde3" },
+  2: { sea: "#2f6f9f", sea2: "#2a6694", shallow: "#4f93c0", shallow2: "#4688b5", foam: "#cfe6f5", ripple: "#7fb3d6", ripple2: "#5a96c2" },
+};
 
 /* Các vùng: đảo nào, nút nào, các khối tròn tạo hình đảo (toạ độ khung nút ải, bán kính px) */
-export const REGIONS = [
+const REGIONS1 = [
   { id: "hills", theme: "hills", label: "Quần Đảo Xanh", stages: [1, 2], blobs: [[70, 450, 62], [190, 398, 60], [128, 430, 48], [40, 395, 30]], tag: [128, 500] },
   { id: "canyon", theme: "canyon", label: "Hẻm Núi Sa Mạc", stages: [3, 4], blobs: [[130, 285, 58], [255, 212, 60], [190, 252, 44], [92, 232, 28]], tag: [70, 175] },
   { id: "frost", theme: "frost", label: "Đảo Băng Đêm", stages: [5, 6], blobs: [[385, 270, 60], [515, 345, 60], [452, 312, 46], [420, 345, 30]], tag: [440, 410] },
@@ -32,6 +43,24 @@ export const REGIONS = [
   { id: "isle", theme: "hills", label: "Bãi Hạm Đội", stages: [9], blobs: [[470, 95, 56], [420, 120, 30]], tag: [390, 40] },
   { id: "fort", theme: "fort", label: "Pháo Đài Thiết Ưng", stages: [10], blobs: [[668, 68, 60], [710, 110, 30]], tag: [565, 26] },
 ];
+const REGIONS2 = [
+  { id: "ash", theme: "ash", label: "Bờ Tro", stages: [11, 12], blobs: [[80, 80, 60], [205, 125, 58], [140, 100, 44], [40, 140, 28]], tag: [230, 30] },
+  { id: "lava", theme: "lava", label: "Sông Dung Nham", stages: [13, 14, 15], blobs: [[135, 235, 56], [265, 300, 58], [400, 245, 56], [200, 270, 42], [335, 272, 40]], tag: [150, 360] },
+  { id: "sky", theme: "sky", label: "Biển Mây", stages: [16, 17], blobs: [[525, 170, 56], [650, 225, 56], [590, 195, 40]], tag: [470, 80] },
+  { id: "storm", theme: "storm", label: "Mắt Bão", stages: [18, 19], blobs: [[610, 345, 54], [470, 410, 56], [540, 380, 40]], tag: [330, 470] },
+  { id: "lair", theme: "lair", label: "Hang Hoả Long", stages: [20], blobs: [[665, 452, 58], [712, 410, 30]], tag: [560, 500] },
+];
+
+/* Bố cục từng chương: nút ải, vùng đảo, màu biển, đồ trên biển */
+const LAYOUTS = {
+  1: { nodes: NODES1, regions: REGIONS1, sea: SEAS[1], seaProps: [[24, 30, "rock"], [190, 40, "rock"], [100, 140, "boat"], [178, 120, "buoy"], [60, 70, "buoy"], [150, 26, "rock"], [12, 120, "rock"]] },
+  2: { nodes: NODES2, regions: REGIONS2, sea: SEAS[2], seaProps: [[30, 140, "rock"], [190, 20, "rock"], [100, 140, "cloud"], [178, 60, "cloud"], [12, 70, "rock"], [150, 130, "rock"]] },
+};
+const layoutOf = ch => LAYOUTS[ch] ?? LAYOUTS[1];
+/** Vị trí nút ải của chương (khung 740×520) */
+export const nodesOf = ch => layoutOf(ch).nodes;
+/** Các vùng đảo của chương: { id, theme, label, stages, tag } */
+export const regionsOf = ch => layoutOf(ch).regions;
 
 /* ── tiện ích ── */
 function hash(x, y, s = 0) {
@@ -69,6 +98,14 @@ const SPR = {
   rock: { rows: [".rr.", "rRrr", "rrrr"], c: { r: "#6d7a8a", R: "#9aa8b8" } },
   boat: { rows: ["....w...", "...ww...", "..www...", "....k...", "rrrrrrrr", ".rRRRRr."], c: { w: "#ffffff", k: "#5b4030", r: "#b5533a", R: "#d8714f" } },
   buoy: { rows: [".r.", "rwr", ".r."], c: { r: "#de3b2e", w: "#ffffff" } },
+  // chương 2
+  cone: { rows: ["..ryr..", ".oyyyo.", ".okkko.", "okkkkko", "kkkkkkk"], c: { r: "#ff7a3a", y: "#ffc85a", o: "#3a3040", k: "#5b5062" } },
+  ember: { rows: ["y", "r"], c: { y: "#ffc85a", r: "#ff5a2a" } },
+  dead: { rows: ["k.k", ".k.", ".k."], c: { k: "#2a2329" } },
+  islet: { rows: [".gg.", "gGGg", "rrrr", ".rr."], c: { g: "#7cc055", G: "#9ad66a", r: "#8a7462" } },
+  bolt: { rows: ["..y", ".y.", "yyy", ".y.", "y.."], c: { y: "#ffe066" } },
+  cloud: { rows: [".ww.", "wwww"], c: { w: "#e8eefc" } },
+  lair: { rows: ["..oooooo..", ".okkkkkko.", "okkkkkkkko", "okkyykyyko", "okkkkkkkko", "oooooooooo"], c: { o: "#1a0e14", k: "#5a2a3a", y: "#ffe066" } },
 };
 /* đồ trang trí mỗi vùng: [tên, tỉ lệ] */
 const PROPS = {
@@ -77,6 +114,11 @@ const PROPS = {
   frost: [["pine", 5], ["ice", 2], ["igloo", 1]],
   neon: [["block", 4], ["tower", 2], ["lamp", 2]],
   fort: [["flag", 2], ["rock", 2], ["bones", 1]],
+  ash: [["dead", 3], ["rock", 3], ["cone", 1], ["ember", 2]],
+  lava: [["cone", 2], ["ember", 4], ["rock", 2]],
+  sky: [["tree", 3], ["bush", 3], ["flower", 2], ["islet", 1]],
+  storm: [["rock", 3], ["bolt", 1], ["bush", 2], ["dead", 1]],
+  lair: [["ember", 3], ["bones", 2], ["rock", 2]],
 };
 
 function stamp(put, name, gx, gy) {
@@ -91,7 +133,8 @@ function stamp(put, name, gx, gy) {
 }
 
 /** Vẽ cả bản đồ lên một canvas ART_W×ART_H. cleared: số ải đã qua (vùng chưa mở bị mây che) */
-function paint(cleared) {
+function paint(ch, cleared) {
+  const { nodes: NODES, regions: REGIONS, sea: S, seaProps } = layoutOf(ch);
   const cv = document.createElement("canvas");
   cv.width = ART_W; cv.height = ART_H;
   const g = cv.getContext("2d");
@@ -131,16 +174,16 @@ function paint(cleared) {
   // 2) biển
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
     if (solid(x, y)) continue;
-    let c = (smooth(x, y, 1, 9) > 0.62 && (x + y) % 2) ? SEA2 : SEA;
-    if (near(x, y, 4)) c = (x + y) % 2 && !near(x, y, 2) ? SHALLOW2 : SHALLOW;
-    if (near(x, y, 1)) c = (x * 3 + y) % 4 ? FOAM : SHALLOW;
+    let c = (smooth(x, y, 1, 9) > 0.62 && (x + y) % 2) ? S.sea2 : S.sea;
+    if (near(x, y, 4)) c = (x + y) % 2 && !near(x, y, 2) ? S.shallow2 : S.shallow;
+    if (near(x, y, 1)) c = (x * 3 + y) % 4 ? S.foam : S.shallow;
     put(x, y, c);
   }
   // gợn sóng ngoài khơi
   for (let i = 0; i < 70; i++) {
     const x = Math.floor(hash(i, 7, 2) * GW), y = Math.floor(hash(i, 9, 2) * GH);
     if (near(x, y, 6)) continue;
-    put(x, y, "#9ad8f2"); put(x + 1, y, "#9ad8f2"); put(x + 2, y + 1, "#6fbde3");
+    put(x, y, S.ripple); put(x + 1, y, S.ripple); put(x + 2, y + 1, S.ripple2);
   }
 
   // 3) vách đá + đất
@@ -187,14 +230,21 @@ function paint(cleared) {
     }
     return true;
   };
-  // pháo đài trùm cố định cạnh nút 10
+  // hang ổ trùm cố định cạnh nút 10: pháo đài (chương 1), hang rồng + núi lửa (chương 2)
   const [fx, fy] = cellOf(...NODES[9]);
   block(fx - 13, fy - 13, fx + 13, fy + 15);
-  const keep = SPR.keep;
-  stamp(put, "keep", fx + 20, fy + 2);
-  block(fx + 20 - 4, fy + 2 - keep.rows.length, fx + 20 + 4, fy + 3);
-  stamp(put, "wall", fx - 3, fy + 18);
-  block(fx - 8, fy + 14, fx + 2, fy + 19);
+  if (ch === 2) {
+    stamp(put, "lair", fx + 18, fy + 4);
+    block(fx + 12, fy - 3, fx + 24, fy + 5);
+    stamp(put, "cone", fx - 4, fy + 19);
+    block(fx - 8, fy + 14, fx, fy + 20);
+  } else {
+    const keep = SPR.keep;
+    stamp(put, "keep", fx + 20, fy + 2);
+    block(fx + 20 - 4, fy + 2 - keep.rows.length, fx + 20 + 4, fy + 3);
+    stamp(put, "wall", fx - 3, fy + 18);
+    block(fx - 8, fy + 14, fx + 2, fy + 19);
+  }
 
   const cand = [];
   for (let y = 3; y < GH - 2; y += 2) for (let x = 3; x < GW - 3; x += 2) if (at(x, y) >= 0) cand.push([x, y]);
@@ -215,8 +265,7 @@ function paint(cleared) {
   }
 
   // 5) đồ trên biển: đá ngầm, phao, thuyền
-  const sea = [[24, 30, "rock"], [190, 40, "rock"], [100, 140, "boat"], [178, 120, "buoy"], [60, 70, "buoy"], [150, 26, "rock"], [12, 120, "rock"]];
-  for (const [x, y, nm] of sea) if (!near(x, y, 4)) stamp(put, nm, x, y);
+  for (const [x, y, nm] of seaProps) if (!near(x, y, 4)) stamp(put, nm, x, y);
 
   // 6) mây che vùng chưa mở
   REGIONS.forEach((r, ri) => {
@@ -250,10 +299,11 @@ function paint(cleared) {
 }
 
 const cache = new Map();
-/** Ảnh nền bản đồ (dataURL) theo số ải đã qua */
-export function mapArtUrl(cleared) {
-  const key = Math.min(cleared ?? 0, 10);
-  if (!cache.has(key)) cache.set(key, paint(key).toDataURL());
+/** Ảnh nền bản đồ chương ch (dataURL) theo số ải đã qua: chỉ vẽ lại khi vùng mây che của chương đổi */
+export function mapArtUrl(ch, cleared) {
+  const cl = Math.max((ch - 1) * 10 - 1, Math.min(cleared ?? 0, ch * 10));
+  const key = `${ch}/${cl}`;
+  if (!cache.has(key)) cache.set(key, paint(ch, cl).toDataURL());
   return cache.get(key);
 }
 
@@ -272,4 +322,4 @@ export function cloudArtUrl() {
 }
 
 /** Vùng chứa một ải */
-export const regionOfStage = n => REGIONS.find(r => r.stages.includes(n));
+export const regionOfStage = n => [...REGIONS1, ...REGIONS2].find(r => r.stages.includes(n));

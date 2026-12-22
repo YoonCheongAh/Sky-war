@@ -19,6 +19,7 @@ import { connectDb } from "./db.js";
 import { makeApi } from "./api.js";
 import { readToken, getUser } from "./auth.js";
 import { gearOf } from "../../src/SkyWar/skyWarHangar.js";
+import { rankRec } from "../../src/SkyWar/skyWarRank.js";
 
 const PORT = Number(process.env.PORT) || 2567;
 const ORIGINS = (process.env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
@@ -43,7 +44,7 @@ async function authConn(conn, token) {
     try {
       const doc = await getUser(uid);
       // chưa đặt tên phi công thì chưa được vào phòng
-      if (doc?.pilot) user = { id: uid, name: doc.pilot, avatar: doc.avatar || "", level: doc.level ?? 1, gear: gearOf(doc), cleared: doc.exped?.cleared ?? 0 };
+      if (doc?.pilot) user = { id: uid, name: doc.pilot, avatar: doc.avatar || "", level: doc.level ?? 1, gear: gearOf(doc), cleared: doc.exped?.cleared ?? 0, rank: { r1: rankRec(doc.rank?.r1), r2: rankRec(doc.rank?.r2) }, friends: (doc.friends ?? []).map(String) };
     } catch { /* cơ sở dữ liệu lỗi: coi như chưa đăng nhập */ }
   }
   if (seq !== conn.authSeq) return; // đã có lần đăng nhập mới hơn

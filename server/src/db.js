@@ -21,6 +21,7 @@ const RETRY_MS = 30_000;
 export const dbReady = () => !!db;
 export const users = () => db?.collection("users") ?? null;
 export const matches = () => db?.collection("matches") ?? null;
+export const dms = () => db?.collection("dms") ?? null;
 
 async function ensureIndexes() {
   const u = db.collection("users");
@@ -30,6 +31,11 @@ async function ensureIndexes() {
   const m = db.collection("matches");
   await m.createIndex({ at: -1 });
   await m.createIndex({ "players.uid": 1, at: -1 });
+  // bảng xếp hạng + tin nhắn riêng
+  await u.createIndex({ "rank.r1.rt": -1 });
+  await u.createIndex({ "rank.r2.rt": -1 });
+  await u.createIndex({ level: -1, exp: -1 });
+  await db.collection("dms").createIndex({ pair: 1, at: -1 });
 }
 
 /** Kết nối (thử lại sau 30 giây nếu lỗi). Không chặn máy chủ game khởi động */

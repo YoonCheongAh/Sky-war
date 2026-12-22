@@ -10,7 +10,7 @@
 ───────────────────────────────────────────── */
 export const FONT_STYLES = `
 /* Tiêu đề & nhãn lớn */
-.sw-title,.sw-card-box h2,.sw-shell .sw-card-box h2,.sw-shell .sw-modal h2,.sw-modal h2,.sw-modal h3,.sw-settings-head h2,
+.sw-card-box h2,.sw-shell .sw-card-box h2,.sw-shell .sw-modal h2,.sw-modal h2,.sw-modal h3,.sw-settings-head h2,
 .sw-room-title,.sw-room-h,.sw-bay-empty,.sw-takeoff,.sw-killpop,.sw-mine-label{font-family:var(--font-title);}
 /* Tiêu đề có lẫn chữ số */
 .sw-round-label,.sw-strip-round,.sw-restart-title strong,.sw-replay strong,.sw-menu-item b,.sw-settings-sub{font-family:var(--font-title-num);}
@@ -21,7 +21,7 @@ export const FONT_STYLES = `
 .sw-lv,.sw-exp span,.sw-res b,.sw-mine-bar b,.sw-ammo-n,.sw-ammo-max,.sw-zone b,.sw-count,.sw-num,.sw-gain,
 .sw-room-rules b,.sw-load-bar span,.sw-stats td,.sw-stats-wins,.sw-acc-stat b,
 /* câu có chữ số (luật, giờ chờ): chữ cái tự rơi về Pixelify */
-.sw-party-note,.sw-party-modebtn span,.sw-queue-n,.sw-queue-rw small,.sw-dtest-note,.sw-dtest-detail li b{font-family:var(--font-num);}
+.sw-party-note,.sw-party-modebtn span,.sw-plane-slot,.sw-plane-left,.sw-slot-note,.sw-queue-n,.sw-queue-rw small,.sw-dtest-note,.sw-dtest-detail li b{font-family:var(--font-num);}
 
 /* Logo & mã phòng (Latin không dấu) */
 .sw-logo,.sw-code strong,.sw-room-code strong,.sw-map-q{font-family:var(--font-code);}

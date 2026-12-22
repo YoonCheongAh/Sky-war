@@ -27,7 +27,7 @@ export async function recordMatch(room) {
   const mc = matches(), uc = users();
   if (!mc || !uc) return false;
   const doc = {
-    mid: sky.mid, room: room.id, at: new Date(), mode: team ? "team" : "solo", map: sky.map,
+    mid: sky.mid, room: room.id, at: new Date(), mode: team ? "team" : "solo", ...(room.ranked ? { ranked: room.ranked } : {}), map: sky.map,
     rounds: Object.values(sky.wins ?? {}).reduce((a, b) => a + b, 0), wins: sky.wins ?? {},
     winner: sky.matchWinner ?? null, players,
   };

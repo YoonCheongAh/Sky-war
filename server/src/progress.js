@@ -6,22 +6,26 @@
      equip    [id, id]                         trợ thủ đang mang theo (ô nào dùng được tuỳ cấp máy bay)
      planes   [cấp nặng, cân bằng, cơ động]     cấp từng kiểu máy bay (thiếu = 1)
      scrap    số mảnh sắt                       nâng cấp máy bay
+    alloc    [[5 số] × 3 kiểu]                 điểm chỉ số đã cộng của từng kiểu máy bay (xem skyWarHangar.js)
      shards   số mảnh trợ thủ                   nâng cấp trợ thủ
      exped    { cleared, day, n }              số ải đã qua; ngày (giờ VN) và số lượt thưởng lặp lại đã nhận hôm đó
      expRun   { id, stage, at, ship, loot }    vé của lượt vào ải đang chơi (mỗi tài khoản một vé), kèm bảng rơi đã gieo
      pvp      { day, n }                       số trận ghép đã nhận thưởng hôm đó (giờ VN)
+     rank     { r1, r2: { rt, n, w, best, shots, hits } }  điểm rank từng chế độ, số trận/thắng, điểm cao nhất, đạn bắn/trúng trong trận rank
 
    Vàng và mảnh chỉ trừ/cộng bằng một lệnh cập nhật có điều kiện (đủ vàng, đúng cấp, đúng vé)
    nên bấm hai lần, mở hai tab hay gửi lại yêu cầu cũng không bị trừ hay cộng hai lần.
 ───────────────────────────────────────────── */
 import { randomBytes } from "node:crypto";
+import { ObjectId } from "mongodb";
 import { users } from "./db.js";
 import { AuthError, getUser } from "./auth.js";
 import { addExp } from "../../src/SkyWar/skyWarProgress.js";
 import { helperOf, helperCost, cleanOwned, cleanEquip, rewardBonus, HELPER_MAX_LV } from "../../src/SkyWar/skyWarHelpers.js";
 import { KINDS } from "../../src/SkyWar/skyWarTeams.js";
 import { pvpReward, PVP_CAP } from "../../src/SkyWar/skyWarArena.js";
-import { gearOf, activeHelpers, cleanPlanes, planeUpCost, PLANE_MAX_LV } from "../../src/SkyWar/skyWarHangar.js";
+import { RANK_MODES, RANK_START, rankRec } from "../../src/SkyWar/skyWarRank.js";
+import { gearOf, activeHelpers, cleanPlanes, cleanAlloc, allocOk, planeUpCost, PLANE_MAX_LV } from "../../src/SkyWar/skyWarHangar.js";
 import {
   stageOf, canPlay, stageReward, withBonus, stageMinMs, RUN_MAX_MS, REPLAY_CAP, vnDay, rollLoot, lootTotal,
 } from "../../src/SkyWar/skyWarExpedition.js";
@@ -77,6 +81,23 @@ export async function setEquip(uid, { ids } = {}) {
 }
 
 /* ── Xưởng máy bay ── */
+
+/** Cộng / đặt lại điểm chỉ số của một kiểu máy bay. Miễn phí, chỉ cần hợp lệ với cấp hiện tại */
+export async function setAlloc(uid, { kind, alloc } = {}) {
+  const k = Number(kind);
+  if (!KINDS[k]) throw new AuthError(400, "Không có kiểu máy bay này.");
+  const u = await mustUser(uid);
+  const planes = cleanPlanes(u.planes);
+  const arr = Array.isArray(alloc) ? alloc.map(Number) : null;
+  if (!allocOk(k, planes[k], arr)) throw new AuthError(400, "Điểm cộng không hợp lệ (vượt số điểm hoặc vượt giới hạn chỉ số).");
+  const next = cleanAlloc(u.alloc, u.planes);
+  next[k] = arr;
+  // chỉ ghi khi cấp chưa đổi giữa chừng: điểm được tính theo đúng cấp đã kiểm
+  const cur = Array.isArray(u.planes) ? { planes: u.planes } : { planes: { $exists: false } };
+  const res = await col().findOneAndUpdate({ _id: u._id, ...cur }, { $set: { alloc: next } }, { returnDocument: "after" });
+  if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi ở nơi khác, thử lại nhé.");
+  return res;
+}
 
 /** Nâng một kiểu máy bay lên một cấp (vàng + mảnh sắt) */
 export async function levelPlane(uid, { kind } = {}) {
@@ -195,4 +216,21 @@ export async function grantPvp(uid, { won, kills, party }, now = Date.now()) {
   );
   if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi, thưởng chưa được cộng.");
   return { ...reward, capped: false, left: PVP_CAP - used - 1, level: lv.level, up: lv.up };
+}
+
+/** Hết trận rank: cộng/trừ điểm (delta do rooms.js tính theo Elo) + số trận, thắng, đạn bắn/trúng. Một lệnh cập nhật nguyên tử */
+export async function grantRank(uid, mode, { delta, won, shots, hits }) {
+  if (!RANK_MODES.includes(mode)) throw new AuthError(400, "Không có chế độ rank này.");
+  const c = col();
+  const k = `rank.${mode}`, cur = f => ({ $ifNull: [`$${k}.${f}`, f === "rt" || f === "best" ? RANK_START : 0] });
+  const rt = { $max: [0, { $add: [cur("rt"), Math.round(delta)] }] };
+  const res = await c.findOneAndUpdate({ _id: new ObjectId(uid) }, [{
+    $set: {
+      [`${k}.rt`]: rt, [`${k}.best`]: { $max: [cur("best"), rt] },
+      [`${k}.n`]: { $add: [cur("n"), 1] }, [`${k}.w`]: { $add: [cur("w"), won ? 1 : 0] },
+      [`${k}.shots`]: { $add: [cur("shots"), Math.max(0, shots | 0)] }, [`${k}.hits`]: { $add: [cur("hits"), Math.max(0, hits | 0)] },
+    },
+  }], { returnDocument: "after" });
+  if (!res) throw new AuthError(401, "Tài khoản không còn tồn tại.");
+  return rankRec(res.rank?.[mode]);
 }

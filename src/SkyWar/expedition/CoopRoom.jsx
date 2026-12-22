@@ -3,6 +3,9 @@
    Cả nhóm phải đã mở ải; người đã qua ải nhận thưởng mức chơi lại. Luật ở server/src/coop.js.
 ───────────────────────────────────────────── */
 import { useEffect, useState } from "react";
+import { useSocial } from "../social/SocialContext";
+import SocialLayer from "../social/SocialLayer";
+import ChatBox from "../social/ChatBox";
 import { useAuth } from "../../auth/AuthContext";
 import Stage from "../hub/Stage";
 import { SEA } from "../hub/hubMap";
@@ -113,6 +116,7 @@ function CoopResult({ sky, players, myRole, isHost, onLeave, roomId }) {
 
 export default function CoopRoom({ roomId, myRole, onExit }) {
   const { user, refresh } = useAuth();
+  const social = useSocial();
   const [meta, setMeta] = useState(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -194,6 +198,7 @@ export default function CoopRoom({ roomId, myRole, onExit }) {
           <button className="sw-room-code sw-panel" onClick={copy} aria-label={`Mã phòng ${roomId.split("").join(" ")}. Bấm để sao chép`}>
             <span>MÃ</span><strong>{roomId}</strong><small aria-live="polite">{copied ? "Đã chép!" : "Bấm để chép"}</small>
           </button>
+          <button className="sw-btn sw-btn-sm sw-btn-primary" disabled={online.length >= COOP_MAX} onClick={() => social?.openFriends()}>Mời bạn</button>
           <Wallet user={user} />
         </header>
         <div className="sw-coop-body">
@@ -225,6 +230,7 @@ export default function CoopRoom({ roomId, myRole, onExit }) {
           </section>
           <section className="sw-coop-seats" aria-label="Nhóm">
             {SEATS.map(r => <Seat key={r} p={players[r]} ship={ships[r]} me={r === myRole} host={r === host} roomId={roomId} />)}
+            <ChatBox ch="room" className="sw-coop-chat" />
           </section>
           <section className="sw-panel sw-coop-me" aria-label="Máy bay của bạn">
             <h3 className="sw-room-h">Máy bay của bạn</h3>
@@ -251,6 +257,7 @@ export default function CoopRoom({ roomId, myRole, onExit }) {
           </section>
         </div>
       </div>
+      <SocialLayer invite="coop" />
     </Stage>
   );
 }

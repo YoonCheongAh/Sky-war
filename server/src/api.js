@@ -14,16 +14,24 @@
      GET   /me/matches      20 trận gần nhất (cần vé)
      POST  /shop/helper     { id }                             thuê hoặc nâng cấp một trợ thủ (cần vé)
      POST  /hangar/plane    { kind }                           nâng cấp một kiểu máy bay (cần vé)
+     POST  /hangar/alloc    { kind, alloc: [5 số] }            cộng / đặt lại điểm chỉ số của một kiểu (cần vé)
      POST  /me/equip        { ids }                            chọn trợ thủ mang theo (cần vé)
      POST  /exped/start     { stage, ship }                    vào ải viễn chinh, nhận vé + bảng rơi (cần vé)
      POST  /exped/finish    { run, stage }                     báo qua ải, nhận vàng + EXP + mảnh (cần vé)
+     GET   /top?mode=r1|r2|lv                                  bảng xếp hạng top 50 (+ vị trí của mình nếu có vé)
+     GET   /pilots/:id                                         hồ sơ công khai của một phi công
+     POST  /me/frame        { id }                             đeo khung chân dung đã mở (cần vé)
+     GET   /friends                                            bạn bè + lời mời nhận / đã gửi (cần vé)
+     POST  /friends/add     { name } · /friends/accept { id } · /friends/drop { id }   (cần vé)
+     GET   /dm?with=id                                         100 tin nhắn gần nhất với một người bạn (cần vé)
 
    Vé gửi bằng header  Authorization: Bearer <token>
 ───────────────────────────────────────────── */
 import { dbReady, pingDb, matches } from "./db.js";
 import { AuthError, register, login, loginGoogle, setPassword, setPilot, checkPilot, setAvatar, getUser, readToken, signToken, publicUser } from "./auth.js";
 import { ObjectId } from "mongodb";
-import { levelHelper, setEquip, levelPlane, startRun, finishRun } from "./progress.js";
+import { top, profile, setFrame, friends, addFriend, acceptFriend, dropFriend, history } from "./social.js";
+import { levelHelper, setEquip, levelPlane, setAlloc, startRun, finishRun } from "./progress.js";
 
 const BODY_MAX = 8 * 1024;
 const AUTH_PER_MIN = 20; // mỗi IP được thử đăng nhập / đăng ký chừng này lần mỗi phút
@@ -146,16 +154,39 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
       if (path === "/pilot/check" && method === "GET") {
         return send(res, 200, await checkPilot(url.searchParams.get("name") ?? "")), true;
       }
-      if (method === "POST" && (path === "/shop/helper" || path === "/hangar/plane" || path === "/me/equip" || path === "/exped/start" || path === "/exped/finish")) {
+      if (method === "POST" && (path === "/shop/helper" || path === "/hangar/plane" || path === "/hangar/alloc" || path === "/me/equip" || path === "/exped/start" || path === "/exped/finish")) {
         const uid = await needUid(req);
         if (busy(uid)) throw new AuthError(429, "Bấm chậm lại một chút nhé.");
         const body = await readBody(req);
         if (path === "/shop/helper") return send(res, 200, { user: publicUser(await levelHelper(uid, body)) }), true;
         if (path === "/hangar/plane") return send(res, 200, { user: publicUser(await levelPlane(uid, body)) }), true;
+        if (path === "/hangar/alloc") return send(res, 200, { user: publicUser(await setAlloc(uid, body)) }), true;
         if (path === "/me/equip") return send(res, 200, { user: publicUser(await setEquip(uid, body)) }), true;
         if (path === "/exped/start") return send(res, 200, await startRun(uid, body)), true;
         const done = await finishRun(uid, body);
         return send(res, 200, { user: publicUser(done.user), reward: done.reward }), true;
+      }
+      if (path === "/top" && method === "GET") {
+        let uid = null;
+        try { uid = bearer(req) ? await needUid(req) : null; } catch { /* vé hỏng: vẫn xem được bảng */ }
+        const mode = ["r1", "r2", "lv"].includes(url.searchParams.get("mode")) ? url.searchParams.get("mode") : "r1";
+        return send(res, 200, await top(mode, uid)), true;
+      }
+      if (path.startsWith("/pilots/") && method === "GET") {
+        return send(res, 200, { pilot: await profile(decodeURIComponent(path.slice(8))) }), true;
+      }
+      if (path === "/friends" && method === "GET") return send(res, 200, await friends(await needUid(req))), true;
+      if (path === "/dm" && method === "GET") {
+        return send(res, 200, { msgs: await history(await needUid(req), url.searchParams.get("with") ?? "") }), true;
+      }
+      if (method === "POST" && (path === "/me/frame" || path.startsWith("/friends/"))) {
+        const uid = await needUid(req);
+        if (busy(uid)) throw new AuthError(429, "Bấm chậm lại một chút nhé.");
+        const body = await readBody(req);
+        if (path === "/me/frame") return send(res, 200, { user: publicUser(await setFrame(uid, body)) }), true;
+        if (path === "/friends/add") return send(res, 200, await addFriend(uid, body)), true;
+        if (path === "/friends/accept") return send(res, 200, await acceptFriend(uid, body)), true;
+        if (path === "/friends/drop") return send(res, 200, await dropFriend(uid, body)), true;
       }
       if (path === "/me/matches" && method === "GET") {
         const uid = await needUid(req);
