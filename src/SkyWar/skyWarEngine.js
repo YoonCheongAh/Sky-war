@@ -260,8 +260,9 @@ export function drawEmote(g, p, now) {
   g.drawImage(fromRows(`emote${e.code}`, e.rows, EMOTE_COLORS), x + 4, y + 4, 33, 33);
 }
 
-/** team = đang chia phe: khung máu viền thêm màu phe (cũng là màu máy bay) */
-export function drawPlaneLabel(g, p, name, colors, isMe, team) {
+/** team = đang chia phe: khung máu viền thêm màu phe (cũng là màu máy bay).
+ *  enemy = máy bay địch (quái, mục tiêu tập bắn, người chơi phe kia): thanh máu luôn đỏ */
+export function drawPlaneLabel(g, p, name, colors, isMe, team, enemy = false) {
   const w = 48;
   const below = p.y < 78; // sát mép trên thì đưa nhãn xuống dưới máy bay
   const x = snap(Math.max(6, Math.min(W - w - 6, p.x - w / 2)));
@@ -277,7 +278,7 @@ export function drawPlaneLabel(g, p, name, colors, isMe, team) {
     g.fillStyle = INK;
   }
   g.fillRect(x - 2, y - 2, w + 4, 10);
-  g.fillStyle = pct > 0.5 ? "#b6d53c" : pct > 0.25 ? "#ffbd20" : "#fc683b";
+  g.fillStyle = enemy ? "#ff3b3b" : pct > 0.5 ? "#b6d53c" : pct > 0.25 ? "#ffbd20" : "#fc683b";
   g.fillRect(x, y, fill, 6);
   g.fillStyle = "rgba(255,255,255,0.45)";
   g.fillRect(x, y, fill, 2);

@@ -133,7 +133,7 @@ function blit(g, img, x, y, a, w, h) {
 const shipSize = d => 64 * SHIP_FIT[d.ship % 12] * (d.scale ?? 1);
 
 export function drawFoeShadow(g, d) {
-  g.globalAlpha = 0.25;
+  g.globalAlpha = 0.25 * (d.vis ?? 1);
   if (d.f.boss) {
     const code = BOSSES[d.f.code] ? d.f.code : "X", rows = bossOf(d).rows;
     blit(g, bossTint(code, "#141830"), d.x + 22, d.y + 32, d.a, rows[0].length * BOSS_PX, rows.length * BOSS_PX);
@@ -185,7 +185,8 @@ export function drawFoe(g, d, t, map) {
     return;
   }
   const k = shipSize(d);
-  const al = d.hidOn ? 0.3 : 1; // quái nhặt tàng hình: mờ hẳn (tên lửa không khoá được)
+  const al = d.vis ?? 1; // quái nhặt tàng hình: mờ dần tới mất hẳn như người chơi địch (tên lửa không khoá được)
+  if (al <= 0) return;
   g.globalAlpha = al;
   if (d.f.elite) { // viền đỏ cam dày 4px quanh hình (vẽ lệch 8 hướng), chớp giữa hai sắc đỏ
     const img = silhouette("ship", d.ship, Math.sin(t * 6 + d.id) > 0 ? "#fc683b" : "#ffbd20");
@@ -280,6 +281,6 @@ export function drawIncoming(g, list, t) {
 
 /** Danh sách cảnh báo từ các quái đang bay vào mà còn ở ngoài màn hình */
 export const incomingOf = foes => foes
-  .filter(d => d.alive && (d.phase === "in" || d.inOn) && (d.x < 0 || d.x > W || d.y < 0 || d.y > H))
+  .filter(d => d.alive && !d.hidOn && (d.phase === "in" || d.inOn) && (d.x < 0 || d.x > W || d.y < 0 || d.y > H))
   .map(d => ({ x: d.x, y: d.y, a: d.a, elite: !!d.f?.elite, boss: !!d.f?.boss }));
 

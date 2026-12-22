@@ -105,7 +105,7 @@ export function drawReplay(g, r, map, tnow, calm, onBoom) {
   drawParticles(g, f.parts);
   drawWeather(g, map, t, calm);
   for (const p of f.planes) {
-    drawPlaneLabel(g, p, p.name, p.col, p.isMe, p.team);
+    drawPlaneLabel(g, p, p.name, p.col, p.isMe, p.team, !!p.enemy);
     drawEmote(g, p, f.now);
   }
   g.restore();

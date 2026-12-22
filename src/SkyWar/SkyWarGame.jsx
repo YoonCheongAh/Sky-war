@@ -1174,7 +1174,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         const smokers = [];
         if (me.alive && !stealthed() && me.hp < cfg.hp * 0.4) smokers.push(me);
         for (const d of Object.values(s.disp)) if (d.alive && !d.st && d.hp < d.maxHp * 0.4) smokers.push(d);
-        for (const d of s.targets) if (d.alive && d.hp < (d.maxHp ?? MAX_HP) * 0.4) smokers.push(d);
+        for (const d of s.targets) if (d.alive && !d.hidOn && d.hp < (d.maxHp ?? MAX_HP) * 0.4) smokers.push(d);
         for (const p of smokers) {
           s.parts.push({ k: "smoke", x: p.x - Math.cos(p.a) * 14, y: p.y - Math.sin(p.a) * 14, vx: (Math.random() - 0.5) * 10, vy: (Math.random() - 0.5) * 10, life: 1, s: 3.5, c: p.hp < (p.maxHp ?? cfg.hp) * 0.2 ? "#434a5f" : "#757b9a", fade: 0.9 });
         }
@@ -1214,7 +1214,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         if (!coop) record(s.replay, t, {
           now, zone, parts: s.parts, items: activeItems(sky, now),
           planes: [...Object.entries(s.disp).filter(([, d]) => d.alive), ...(me.alive ? [[myRole, meDraw]] : [])]
-            .map(([role, p]) => ({ key: role, p, col: lookIn(sky, players, role), name: nameOf(role), isMe: role === myRole, team: !!sky.teams, alpha: seen(p) })),
+            .map(([role, p]) => ({ key: role, p, col: lookIn(sky, players, role), name: nameOf(role), isMe: role === myRole, team: !!sky.teams, enemy: role !== myRole && !p.mate, alpha: seen(p) })),
           bullets: s.bullets.map(b => ({ b, col: lookIn(sky, players, b.r) })),
         });
         if (sky.phase !== "fight" && !s.ended) { s.ended = true; if (!coop) startReplay(s.replay, t); }
@@ -1223,11 +1223,17 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       if (replay === "play") drawReplay(g, s.replay, map, t, calm, () => sfx.explode());
       else {
         for (const [p, col] of planes) if (seen(p) > 0) drawShadow(g, p, col, seen(p));
-        for (const d of s.targets) if (d.f && d.alive) drawFoeShadow(g, d);
+        // quái tàng hình: mờ dần tới mất hẳn (d.vis), hiện lại dần khi hết
+        for (const d of s.targets) {
+          const goal = d.hidOn ? 0 : 1;
+          d.vis = d.vis == null ? goal : d.vis + (goal - d.vis) * Math.min(1, dt * 6);
+          if (Math.abs(goal - d.vis) < 0.02) d.vis = goal;
+        }
+        for (const d of s.targets) if (d.f && d.alive && d.vis > 0) drawFoeShadow(g, d);
         drawDroneShadows(g, s.drones, droneAlpha);
         for (const it of activeItems(sky, now)) drawItem(g, it, t, now);
         for (const [p] of planes) drawTrail(g, p, th.trail);
-        for (const d of s.targets) if (d.f && d.alive) drawTrail(g, d, th.trail);
+        for (const d of s.targets) if (d.f && d.alive && !d.hidOn && d.vis >= 1) drawTrail(g, d, th.trail);
         for (const b of s.bullets) if (b.m) drawMissile(g, b); else if (b.foe) drawFoeBullet(g, b); else drawBullet(g, b, lookIn(sky, players, b.r));
         for (const d of s.targets) if (d.f && d.alive) drawFoe(g, d, t, map);
         drawDrones(g, s.drones, droneAlpha);
@@ -1240,13 +1246,15 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           drawIncoming(g, [...warn, ...incomingOf(s.targets)], t);
         }
         for (const d of s.targets) {
-          if (!d.alive || d.f?.boss) continue; // trùm có thanh máu riêng trên đầu màn hình
-          drawPlaneLabel(g, d, d.f ? (d.f.elite ? "Tinh anh" : "") : "Mục tiêu", d.f ? d.colors : TARGET_COLORS, false);
+          if (!d.alive || d.f?.boss || d.vis <= 0) continue; // trùm có thanh máu riêng trên đầu màn hình
+          g.globalAlpha = d.vis ?? 1;
+          drawPlaneLabel(g, d, d.f ? (d.f.elite ? "Tinh anh" : "") : "Mục tiêu", d.f ? d.colors : TARGET_COLORS, false, false, true);
+          g.globalAlpha = 1;
         }
         for (const [role, d] of Object.entries(s.disp)) {
           if (!d.alive || seen(d) <= 0) continue;
           g.globalAlpha = seen(d);
-          drawPlaneLabel(g, d, nameOf(role), lookIn(sky, players, role), false, !!sky.teams);
+          drawPlaneLabel(g, d, nameOf(role), lookIn(sky, players, role), false, !!sky.teams, !d.mate);
           g.globalAlpha = 1;
         }
         if (me.alive) drawPlaneLabel(g, meDraw, nameOf(myRole), lookIn(sky, players, myRole), true, !!sky.teams);
