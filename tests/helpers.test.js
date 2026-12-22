@@ -99,3 +99,32 @@ test("hai trợ thủ cấp tối đa: thấy rõ khác biệt nhưng không qu�
   assert.ok(best > 1.15, "trợ thủ cấp tối đa phải thấy rõ khác biệt");
   assert.ok(helperBonus([{ id: "gunner", lv: 10 }, { id: "ace", lv: 10 }]).fireRate < 20);
 });
+
+test("drone bay kèm: hai bên máy bay, không chạm thân, không lên vùng tên + thanh máu", async () => {
+  const { droneOffset, keepOffset, DRONE_GAP, DRONE_BAND } = await import("../src/SkyWar/skyWarDroneShapes.js");
+  for (let deg = 0; deg < 360; deg += 5) {
+    const a = (deg * Math.PI) / 180;
+    for (const t of [0, 0.3, 0.9, 1.7]) {
+      const l = droneOffset(0, a, t), r = droneOffset(1, a, t);
+      assert.ok(l.x < 0 && r.x > 0, `${deg}°: ô 1 bên trái, ô 2 bên phải`);
+      for (const o of [l, r]) {
+        assert.ok(Math.hypot(o.x, o.y) >= DRONE_GAP - 1e-9, `${deg}°: sát thân máy bay`);
+        assert.ok(o.y >= DRONE_BAND[0] && o.y <= DRONE_BAND[1], `${deg}°: lệch dọc ${o.y}`);
+      }
+    }
+  }
+  // đang chuyển đội hình (khoảng lệch trung gian) cũng bị đẩy ra khỏi thân và vùng nhãn
+  const o = keepOffset({ x: 5, y: -60 }, 1);
+  assert.ok(o.x > 0 && o.y >= DRONE_BAND[0] && Math.hypot(o.x, o.y) >= DRONE_GAP - 1e-9);
+  // sát mép phải: drone bên phải chuyển vào trong, xếp ngoài drone kia, cả hai vẫn trong màn hình
+  const W = 1280, px = W - 34;
+  for (let deg = 0; deg < 360; deg += 15) {
+    const a = (deg * Math.PI) / 180;
+    const l = droneOffset(0, a, 0, px, W), r = droneOffset(1, a, 0, px, W);
+    assert.ok(r.x < l.x && l.x < 0, `${deg}°: drone phải xếp ngoài drone trái`);
+    for (const d of [l, r]) assert.ok(px + d.x > 0 && px + d.x < W);
+    assert.ok(Math.abs(r.x - l.x) >= 26, "hai drone không chồng nhau");
+  }
+  const ml = droneOffset(0, 0, 0, 30, W);
+  assert.ok(ml.x > 0, "sát mép trái: drone trái chuyển sang phải");
+});
