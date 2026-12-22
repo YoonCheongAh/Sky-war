@@ -19,7 +19,7 @@ import { stepDrones, drawDrones, drawDroneShadows } from "./skyWarDroneArt";
 import { drawLootPops, SCRAP_ROWS, SCRAP_COLORS, SHARD_ROWS, SHARD_COLORS } from "./skyWarLootArt";
 import { stageOf, stageLabel, foeStats, expeditionCfg, WAVE_GAP_MS, FOE_BULLET_LIFE, FOE_MISSILE_LIFE, DROP_TYPES, DROP_MS, dropsItem } from "./skyWarExpedition";
 import { makeFoe, stepFoe, foeCanTake, foeTakeItem, foeAbsorb, foeShielded, foeHidden, minionOf } from "./skyWarBots";
-import { drawFoe, drawFoeShadow, drawFoeBullet, ELITE_COLORS, FOE_COLORS } from "./skyWarFoeArt";
+import { drawFoe, drawFoeShadow, drawFoeBullet, drawIncoming, incomingOf, ELITE_COLORS, FOE_COLORS } from "./skyWarFoeArt";
 import { getMap, resolveMap } from "./skyWarMaps";
 import { makeCrashBook, shieldedAt } from "./skyWarCrash";
 import { MISSILE_SPEED, MISSILE_R, pickLock, closerTarget, steerMissile, catchUp } from "./skyWarMissile";
@@ -232,6 +232,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       onNet("crash", m => crashQueueRef.current.push(m)),
       onNet("hit", m => hitQueueRef.current.push(m)),
       onNet("pick", m => pickQueueRef.current.push(m)),
+      onNet("fuse", m => pickQueueRef.current.push(m)), // quái (đánh ải cùng nhau) dùng đồ trong túi: toé màu như lúc nhặt
       onNet("fix", m => { fixRef.current = m; }),
       onNet("feed", m => setFeed(f => [...f.slice(-4), { id: m.id, text: m.text, rd: m.rd, t: m.at }])),
       onNet("stats", m => { if (m.room === roomId) setStats(m.stats); }),
@@ -791,25 +792,31 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         if (d.alive) pushTrail(d, dt);
       }
       const stage = exped ? stageOf(exped) : null;
-      const spawnFoe = (code, summoned = false) => {
+      const makeOne = (code, summoned = false) => {
         const f = foeStats(code, exped);
         const d = makeFoe(f, s.exp.foeId++, map);
         d.li = summoned ? -1 : s.exp.lootIdx++; // lính trùm gọi ra không rơi mảnh
         d.key = `f${d.id}`;
         d.colors = f.elite ? { ...ELITE_COLORS, ship: d.ship } : { ...FOE_COLORS, ship: d.ship };
-        s.targets.push(d);
+        return d;
       };
+      const spawnFoe = (code, summoned = false) => { s.targets.push(makeOne(code, summoned)); };
+      // đếm ngược trước trận: tính sẵn đợt đầu để mũi tên báo chỗ quái sẽ bay vào
+      if (stage && sky.phase === "fight" && now < sky.startAt && s.exp.wave < 0 && !s.exp.next) s.exp.next = [...stage.waves[0]].map(code => makeOne(code));
       if (stage && sky.phase === "fight" && now >= sky.startAt && !s.exp.done) {
         if (s.exp.wave < 0) s.exp.from = sky.startAt;
         s.targets = s.targets.filter(d => d.alive);
         if (!s.targets.length) {
           s.exp.clearAt ??= s.exp.wave < 0 ? now - WAVE_GAP_MS : now;
+          // đợt sau tính sẵn ngay lúc dọn xong đợt trước: biết chỗ bay vào để hiện mũi tên cảnh báo trong lúc chờ
+          if (!s.exp.next && s.exp.wave + 1 < stage.waves.length) s.exp.next = [...stage.waves[s.exp.wave + 1]].map(code => makeOne(code));
           if (now - s.exp.clearAt >= WAVE_GAP_MS) {
             if (s.exp.wave + 1 < stage.waves.length) {
               s.exp.wave += 1;
               s.exp.clearAt = null;
               s.exp.waveAt = now;
-              for (const code of stage.waves[s.exp.wave]) spawnFoe(code);
+              s.targets.push(...s.exp.next);
+              s.exp.next = null;
               if (s.exp.wave > 0) sfx.beep(true);
             } else if (me.alive) { // hạ hết đợt cuối: qua ải
               s.exp.done = true;
@@ -820,9 +827,14 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           }
         }
         const target = me.alive && fighting ? { x: me.x, y: me.y, alive: true, hidden: vanished(me) } : null;
+        const loose = activeItems(sky, now).filter(it => !s.claimed.has(it.key)); // vật phẩm quái có thể đi nhặt
         for (const d of [...s.targets]) {
-          const shots = stepFoe(d, { map, target, others: s.targets, dt, now, t0: sky.startAt });
+          const shots = stepFoe(d, { map, target, others: s.targets, items: loose, dt, now, t0: sky.startAt });
           if (d.alive) pushTrail(d, dt);
+          if (d.used) { // quái vừa dùng đồ trong túi: toé màu vật phẩm
+            burst(s.parts, d.x, d.y, 16, [ITEM_TYPES[d.used]?.color ?? "#fff", "#fff"], 160, 2.5);
+            d.used = null;
+          }
           for (const sh of shots) {
             if (sh.homing) { s.bullets.push({ x: sh.x, y: sh.y, a: sh.a, v: sh.v, r: d.key, life: FOE_MISSILE_LIFE, m: 1, tg: myRole, foe: true, dmg: sh.dmg, id: `${d.key}-${now}` }); sfx.missile(); sfx.locked(); }
             else s.bullets.push({ px: sh.x, py: sh.y, x: sh.x, y: sh.y, a: sh.a, v: sh.v, r: d.key, life: FOE_BULLET_LIFE, foe: true, dmg: sh.dmg, big: sh.big, sn: sh.sn });
@@ -870,7 +882,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
             if (hp < d.hp) d.flash = 1;
             d.hp = hp; d.maxHp = maxHp;
             d.tx = x; d.ty = y; d.ta = a;
-            d.shOn = !!(flags & 1); d.hidOn = !!(flags & 2); d.chOn = !!(flags & 8);
+            d.shOn = !!(flags & 1); d.hidOn = !!(flags & 2); d.chOn = !!(flags & 8); d.inOn = !!(flags & 4);
           }
           s.targets = s.targets.filter(d => seenIds.has(d.id) && d.alive);
         }
@@ -1223,6 +1235,10 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         drawParticles(g, s.parts);
         if (exped) drawLootPops(g, s.exp.pops, now);
         drawWeather(g, map, t, calm);
+        if (exped) { // mũi tên chớp ở mép: đợt sắp tới (đánh cùng nhau: máy chủ báo trong sky.exp.warn) + quái đang bay vào từ ngoài màn
+          const warn = coop ? (sky.exp?.warn ?? []).map(([x, y, a, el, bo]) => ({ x, y, a, elite: !!el, boss: !!bo })) : incomingOf(s.exp.next ?? []);
+          drawIncoming(g, [...warn, ...incomingOf(s.targets)], t);
+        }
         for (const d of s.targets) {
           if (!d.alive || d.f?.boss) continue; // trùm có thanh máu riêng trên đầu màn hình
           drawPlaneLabel(g, d, d.f ? (d.f.elite ? "Tinh anh" : "") : "Mục tiêu", d.f ? d.colors : TARGET_COLORS, false);

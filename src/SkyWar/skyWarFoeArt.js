@@ -6,7 +6,7 @@
    Xạ thủ (s, S): chấm ống ngắm đỏ ở mũi; đang ngắm thì vẽ tia đỏ tới chỗ đạn sẽ bay. Pháo tên lửa (m, M): 2 ống tên lửa dưới cánh.
 ───────────────────────────────────────────── */
 import { SHIP_FIT, makeCanvas, cached, sprite, silhouette, fromRows } from "./skyWarSprites";
-import { pathBlocked } from "./skyWarPhysics.js";
+import { pathBlocked, W, H } from "./skyWarPhysics.js";
 import { SNIPE_CHARGE, SNIPE_LOCK } from "./skyWarExpedition.js";
 
 const INK = "#2a2f42";
@@ -231,3 +231,55 @@ export function drawFoeBullet(g, b) {
   const s = b.big ? 20 : 14;
   g.drawImage(img, Math.round(b.x - s / 2), Math.round(b.y - s / 2), s, s);
 }
+
+/* ── Cảnh báo quái sắp bay vào ──
+   Mũi tên chớp ở mép màn hình, ngay chỗ quái sẽ xuất hiện, chỉ vào trong theo hướng bay vào.
+   list = [{ x, y, a, elite, boss }] (vị trí xuất phát ngoài màn hình + hướng bay vào). Tinh anh tím, trùm to và đỏ đậm.
+   Lùi vào trong một chút để không nằm dưới thanh HUD ở mép trên / dưới. */
+const EDGE_X = 40, EDGE_TOP = 84, EDGE_BOT = 96; // chừa dải HUD trên cùng và thanh máu, đạn ở dưới
+export function drawIncoming(g, list, t) {
+  if (!list?.length) return;
+  const on = Math.floor(t * 5) % 2 === 0; // chớp 2,5 lần mỗi giây
+  for (const it of list) {
+    const x = Math.round(Math.max(EDGE_X, Math.min(W - EDGE_X, it.x)));
+    const y = Math.round(Math.max(EDGE_TOP, Math.min(H - EDGE_BOT, it.y)));
+    const s = it.boss ? 26 : it.elite ? 20 : 16;
+    const fill = it.boss ? "#e8433f" : it.elite ? "#c58bff" : "#fc683b";
+    g.save();
+    g.translate(x, y);
+    // quầng nhịp đập
+    const pulse = (t * 2.5) % 1;
+    g.globalAlpha = (1 - pulse) * 0.5;
+    g.strokeStyle = fill;
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(0, 0, s * (0.9 + pulse * 1.1), 0, Math.PI * 2);
+    g.stroke();
+    g.globalAlpha = on ? 1 : 0.35;
+    g.rotate(it.a);
+    const tri = k => {
+      g.beginPath();
+      g.moveTo(s * k, 0);
+      g.lineTo(-s * 0.7 * k, -s * 0.75 * k);
+      g.lineTo(-s * 0.3 * k, 0);
+      g.lineTo(-s * 0.7 * k, s * 0.75 * k);
+      g.closePath();
+    };
+    g.fillStyle = INK;
+    tri(1.35);
+    g.fill();
+    g.fillStyle = fill;
+    tri(1);
+    g.fill();
+    g.fillStyle = "#fff";
+    g.fillRect(Math.round(s * 0.1), -2, Math.round(s * 0.35), 4);
+    g.restore();
+  }
+  g.globalAlpha = 1;
+}
+
+/** Danh sách cảnh báo từ các quái đang bay vào mà còn ở ngoài màn hình */
+export const incomingOf = foes => foes
+  .filter(d => d.alive && (d.phase === "in" || d.inOn) && (d.x < 0 || d.x > W || d.y < 0 || d.y > H))
+  .map(d => ({ x: d.x, y: d.y, a: d.a, elite: !!d.f?.elite, boss: !!d.f?.boss }));
+

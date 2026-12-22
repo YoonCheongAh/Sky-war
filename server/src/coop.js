@@ -71,14 +71,16 @@ export const foeHull = d => ({ x: d.x, y: d.y, a: d.a, ship: d.ship, scale: d.sc
 /** Tên dùng trong dòng tin (người hoặc quái) */
 export const nameIn = (room, key) => room.players[key]?.name ?? (isFoeKey(key) ? foeName(room, key) : key);
 
-function spawnFoe(room, code, summoned = false) {
+function makeOne(room, code, summoned = false) {
   const co = room.co;
   const f = foeStats(code, room.exped, room.sky.exp.k);
   const d = makeFoe(f, co.foeId++, getMap(room.sky.map));
   d.key = `f${d.id}`;
   d.summoned = summoned;
-  co.foes.push(d);
+  return d;
 }
+function spawnFoe(room, code, summoned = false) { room.co.foes.push(makeOne(room, code, summoned)); }
+const r0 = v => Math.round(v);
 
 /** Một quái trúng đạn / bị đâm. by: role người gây sát thương */
 export function hitFoe(room, d, amt, by, now) {
@@ -175,13 +177,20 @@ export function coopTick(room, now, dt, { vanished, hull, damage, crashDmg }) {
   co.foes = co.foes.filter(d => d.alive);
   if (!co.foes.length) {
     co.clearAt ??= co.wave < 0 ? now - WAVE_GAP_MS : now;
+    // đợt sau tính sẵn lúc dọn xong đợt trước; chỗ bay vào gửi cho mọi người để hiện mũi tên cảnh báo
+    if (!co.next && co.wave + 1 < waves.length) {
+      co.next = [...waves[co.wave + 1]].map(code => makeOne(room, code));
+      sky.exp = { ...sky.exp, warn: co.next.map(d => [r0(d.x), r0(d.y), Math.round(d.a * 100) / 100, d.f.elite ? 1 : 0, d.f.boss ? 1 : 0]) };
+      room.metaDirty = true;
+    }
     if (now - co.clearAt >= WAVE_GAP_MS) {
       if (co.wave + 1 < waves.length) {
         co.wave += 1;
         co.clearAt = null;
         if (co.wave > 0) revive(room, now);
-        for (const code of waves[co.wave]) spawnFoe(room, code);
-        sky.exp = { ...sky.exp, wave: co.wave, waveAt: now };
+        co.foes.push(...co.next);
+        co.next = null;
+        sky.exp = { ...sky.exp, wave: co.wave, waveAt: now, warn: null };
         room.metaDirty = true;
       } else if (planes.some(p => p.alive)) {
         finish(room, true, now);
@@ -192,9 +201,11 @@ export function coopTick(room, now, dt, { vanished, hull, damage, crashDmg }) {
 
   /* quái bay, bắn */
   const targets = planes.map(p => ({ role: p.role, x: p.x, y: p.y, alive: p.alive, hidden: vanished(p, now) }));
+  const loose = activeItems(sky, now); // vật phẩm quái có thể đi nhặt
   for (const d of [...co.foes]) {
     const target = pickTarget(d, targets);
-    const shots = stepFoe(d, { map, target, others: co.foes, dt, now, t0: sky.startAt });
+    const shots = stepFoe(d, { map, target, others: co.foes, items: loose, dt, now, t0: sky.startAt });
+    if (d.used) { room.broadcast({ t: "fuse", r: d.key, type: d.used, rd: sky.round }); d.used = null; }
     for (const sh of shots) {
       const b = sh.homing
         ? { id: ++room.bid, r: d.key, m: 1, tg: target?.role ?? null, x: sh.x, y: sh.y, a: sh.a, v: sh.v, life: FOE_MISSILE_LIFE, dmg: sh.dmg, swap: 0, lag: 0 }

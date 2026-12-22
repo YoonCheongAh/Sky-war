@@ -13,8 +13,14 @@
    Kiểu bắn (f.fire): single · spread · volley · burst · boss · boss2 ·
      snipe   ngắm SNIPE_CHARGE giây (d.charge > 0, vẽ tia đỏ), khoá hướng ở SNIPE_LOCK giây cuối rồi bắn một viên rất nhanh
      missile tên lửa đuổi (f.multi quả, toả hai bên)
-   Quái (trừ trùm) bay qua vật phẩm cũng nhặt được (foeTakeItem): hồi máu, khiên, bắn nhanh, đạn chùm,
-   tên lửa, tàng hình; hộp đạn thì chỉ cướp mất của người chơi.
+   Quái (trừ trùm) biết đi nhặt vật phẩm và dùng đúng lúc:
+     - itemWorth chấm điểm từng món theo tình trạng (máu thấp → rất muốn bình máu, đã có khiên → bớt muốn khiên…),
+       chia theo khoảng cách; món đáng nhất thì bay tới lấy (d.chase), kể cả khi đang đánh. Xem lại mỗi FOE_THINK giây.
+     - Nhặt (foeTakeItem) thì cất vào túi d.bag (tối đa FOE_BAG món), túi đầy thì dùng luôn; hộp đạn chỉ cướp mất.
+     - foeUseItems chọn lúc dùng: máu < 45% (hoặc < 70% khi không đánh nhau) thì uống máu; vừa trúng đạn / máu thấp
+       mà người chơi ở gần thì bật khiên; máu rất thấp thì tàng hình bỏ chạy; người chơi trong tầm bắn và không bị núi che
+       thì bật bắn nhanh / đạn chùm / phóng tên lửa. Giữ quá FOE_HOLD_MS mà chưa dịp thì dùng luôn (trừ bình máu khi máu đầy).
+       Vừa dùng gì thì ghi d.used (bên vẽ đọc để toé hiệu ứng rồi xoá).
 ───────────────────────────────────────────── */
 import { W, H, PLANE_R, terrainHit, pathBlocked } from "./skyWarPhysics.js";
 import { hotVent, windAt } from "./skyWarHazards.js";
@@ -135,21 +141,117 @@ function avoid(d, map, others, t) {
  * Một nhịp của quái. Trả về các viên đạn bắn ra: [{ x, y, a, v, dmg, big, homing }]
  * ctx: { map, target: { x, y, alive, hidden } | null, others, dt, rnd, now, t0: lúc ván bắt đầu (cho miệng núi lửa) }
  */
-/* ── Quái nhặt vật phẩm ── */
+/* ── Quái nhặt vật phẩm, cất túi, dùng đúng lúc ── */
 export const FOE_ITEM_MS = 8000;
+export const FOE_BAG = 2;          // túi chứa tối đa
+export const FOE_HOLD_MS = 15000;  // giữ lâu quá mà chưa có dịp thì dùng luôn
+export const FOE_THINK = 0.4;      // giây giữa hai lần chọn món để đi nhặt
+const SEEK_RANGE = 420;            // chỉ nhắm món trong tầm này
+const NOTICE_MS = 700;             // món mới rơi: chừng này ms sau quái mới để ý (người chơi có cơ hội trước)
+const SEEK_MIN = 0.42;             // điểm tối thiểu để bỏ trận đi nhặt
+const USE_GAP = 0.6;               // giây tối thiểu giữa hai lần dùng đồ
 /** Quái nhặt được loại vật phẩm này không (trùm không nhặt) */
 export const foeCanTake = d => d.alive && !d.f.boss && d.phase !== "in";
-/** Áp tác dụng vật phẩm lên quái */
-export function foeTakeItem(d, type, now) {
+const bagHas = (d, type) => (d.bag ?? []).some(b => b.type === type);
+
+/** Áp tác dụng vật phẩm lên quái (lúc dùng) */
+export function foeApplyItem(d, type, now) {
   if (type === "heal") d.hp = Math.min(d.maxHp, d.hp + Math.round(d.maxHp * 0.35));
   if (type === "shield") { d.shieldHp = Math.round(d.maxHp * 0.4); d.shieldUntil = now + FOE_ITEM_MS; }
   if (type === "rapid") d.rapidUntil = now + FOE_ITEM_MS;
   if (type === "triple") d.tripleUntil = now + FOE_ITEM_MS;
   if (type === "missile") d.missileReady = true;
   if (type === "stealth") d.stealthUntil = now + 5000;
+  d.used = type;
 }
-/** Sát thương vào quái: khiên đỡ trước. Trả về phần trừ vào máu */
+
+/** Quái nhặt được vật phẩm: cất túi (túi đầy thì dùng luôn); hộp đạn chỉ là cướp của người chơi */
+export function foeTakeItem(d, type, now) {
+  if (!ITEM_WORTH[type]) return;
+  d.bag ??= [];
+  if (type === "ammo") return;
+  if (d.bag.length >= FOE_BAG) { foeApplyItem(d, type, now); return; }
+  d.bag.push({ type, at: now });
+  if (d.chase) d.chase = null;
+}
+
+/** Điểm muốn nhặt một loại vật phẩm, theo tình trạng quái (0 = không cần) */
+const ITEM_WORTH = {
+  heal: d => { const lost = 1 - d.hp / d.maxHp; return bagHas(d, "heal") ? lost * 0.6 : 0.3 + lost * 4; },
+  shield: (d, now) => (foeShielded(d, now) || bagHas(d, "shield") ? 0.25 : 1.3),
+  rapid: (d, now) => (now < (d.rapidUntil ?? 0) || bagHas(d, "rapid") ? 0.2 : 1),
+  triple: (d, now) => (now < (d.tripleUntil ?? 0) || bagHas(d, "triple") ? 0.2 : 1),
+  missile: d => (d.missileReady || bagHas(d, "missile") ? 0.3 : 1.1),
+  stealth: d => (bagHas(d, "stealth") ? 0.2 : 0.6 + (1 - d.hp / d.maxHp) * 1.5),
+  ammo: () => 0.45, // cướp hộp đạn của người chơi
+};
+/** Giá trị nhặt một món: điểm muốn / khoảng cách; túi đầy thì chỉ món dùng ngay có lợi mới đáng */
+export function itemWorth(d, it, now) {
+  const fn = ITEM_WORTH[it.type];
+  if (!fn) return 0;
+  const dist = Math.hypot(it.x - d.x, it.y - d.y);
+  if (dist > SEEK_RANGE) return 0;
+  let w = fn(d, now);
+  if ((d.bag?.length ?? 0) >= FOE_BAG && it.type !== "heal" && it.type !== "ammo") w *= 0.4;
+  if (it.type === "heal" && d.hp >= d.maxHp && (d.bag?.length ?? 0) >= FOE_BAG) w = 0;
+  return w / (1 + dist / 220);
+}
+
+/** Chọn món để đi nhặt (hoặc bỏ): món quái khác đã nhắm thì nhường, trừ khi mình gần hơn hẳn;
+ *  người chơi ở gần món đó hơn hẳn thì cũng thôi (không lao vào tranh, để người chơi có phần) */
+function chooseItem(d, items, others, now, target) {
+  let best = null, bw = SEEK_MIN;
+  for (const it of items) {
+    if (now - (it.spawnAt ?? it.at ?? -1e9) < NOTICE_MS) continue;
+    const w = itemWorth(d, it, now);
+    if (w <= bw) continue;
+    const mine = Math.hypot(d.x - it.x, d.y - it.y);
+    if (target?.alive && Math.hypot(target.x - it.x, target.y - it.y) < mine * 0.5) continue;
+    const rival = others.find(o => o !== d && o.alive && o.chase === it.key);
+    if (rival && Math.hypot(rival.x - it.x, rival.y - it.y) < Math.hypot(d.x - it.x, d.y - it.y) * 1.3) continue;
+    best = it; bw = w;
+  }
+  return best;
+}
+
+/**
+ * Dùng đồ trong túi đúng lúc. ctx như stepFoe. Trả về loại vừa dùng (hoặc null).
+ * near: người chơi thấy được trong tầm bắn và không bị núi che.
+ */
+export function foeUseItems(d, ctx) {
+  if (!d.bag?.length || !d.alive || d.phase === "in") return null;
+  const now = ctx.now ?? 0;
+  if (now < (d.useAt ?? 0)) return null;
+  const { target, map } = ctx;
+  const seen = target?.alive && !target.hidden;
+  const dist = seen ? Math.hypot(target.x - d.x, target.y - d.y) : Infinity;
+  const clear = seen && !pathBlocked(map, d.x, d.y, target.x, target.y);
+  const near = clear && dist < d.f.range * 0.95;
+  const hurt = now - (d.hurtAt ?? -1e9) < 700;
+  const hp = d.hp / d.maxHp;
+  const old = b => now - b.at > FOE_HOLD_MS;
+  const want = b => {
+    switch (b.type) {
+      case "heal": return hp < 0.45 || (hp < 0.7 && dist > 520) || (old(b) && hp < 0.9);
+      case "shield": return !foeShielded(d, now) && ((hurt && dist < 520) || (hp < 0.6 && dist < 380) || old(b));
+      case "stealth": return !foeHidden(d, now) && (hp < 0.35 || (hurt && hp < 0.55) || old(b));
+      case "rapid": return now >= (d.rapidUntil ?? 0) && (near || old(b));
+      case "triple": return now >= (d.tripleUntil ?? 0) && (near || old(b));
+      case "missile": return !d.missileReady && ((clear && dist < 700) || old(b));
+      default: return false;
+    }
+  };
+  const i = d.bag.findIndex(want);
+  if (i < 0) return null;
+  const [b] = d.bag.splice(i, 1);
+  foeApplyItem(d, b.type, now);
+  d.useAt = now + USE_GAP * 1000;
+  return b.type;
+}
+
+/** Sát thương vào quái: khiên đỡ trước. Trả về phần trừ vào máu (ghi lại lúc trúng để quái biết mà bật khiên) */
 export function foeAbsorb(d, amt, now) {
+  d.hurtAt = now;
   if (d.shieldHp > 0 && now < (d.shieldUntil ?? 0)) {
     const a = Math.min(d.shieldHp, amt);
     d.shieldHp -= a;
@@ -176,6 +278,7 @@ export function stepFoe(d, ctx) {
   const now = ctx.now ?? 0;
   const f = d.f;
   d.flash = Math.max(0, d.flash - dt * 5);
+  d.used = null;
   if (!d.alive) return [];
 
   // người chơi tàng hình hẳn: bay về chỗ thấy lần cuối, không bắn
@@ -183,7 +286,21 @@ export function stepFoe(d, ctx) {
   if (visible) d.seen = { x: target.x, y: target.y };
   const tg = visible ? target : d.seen;
 
-  const gl = goal(d, tg, dt, rnd);
+  // đi nhặt vật phẩm đáng giá (trùm thì không); món đã mất thì thôi
+  const items = ctx.items ?? [];
+  if (foeCanTake(d)) {
+    d.think = (d.think ?? 0) - dt;
+    if (d.chase && !items.some(it => it.key === d.chase)) d.chase = null;
+    if (d.think <= 0) {
+      d.think = FOE_THINK; // không rút số ngẫu nhiên: giữ nguyên nhịp bay của quái khi không có đồ
+      d.chase = chooseItem(d, items, others, now, target)?.key ?? null;
+    }
+  } else d.chase = null;
+  const loot = d.chase && items.find(it => it.key === d.chase);
+  // dùng đồ trong túi trước khi bay / bắn (vd. bật bắn nhanh rồi bắn luôn nhịp này)
+  foeUseItems(d, ctx);
+
+  const gl = loot ? { x: loot.x, y: loot.y, fast: true } : goal(d, tg, dt, rnd);
   const dx = gl.x - d.x, dy = gl.y - d.y, dist = Math.hypot(dx, dy) || 1;
   const top = f.speed * (gl.fast ? 1.25 : 1);
   const want = Math.min(top, dist * 3);

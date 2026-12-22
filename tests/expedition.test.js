@@ -5,9 +5,12 @@ import {
   STAGES, CHAPTERS, FOES, stageOf, stageLabel, foeStats, stageReward, withBonus, stageMinMs, canPlay, expeditionCfg, hasBoss, vnDay, REPLAY_CAP,
   rollLoot, cleanLoot, lootTotal, lootPreview, stageFoes, LOOT, RUN_MAX_MS, COOP_MAX, coopMul, coopWaves, dropsItem,
 } from "../src/SkyWar/skyWarExpedition.js";
-import { makeFoe, stepFoe, entryPoint, foeCanTake, foeTakeItem, foeAbsorb, foeShielded, foeHidden, pickTarget } from "../src/SkyWar/skyWarBots.js";
+import {
+  makeFoe, stepFoe, entryPoint, foeCanTake, foeTakeItem, foeApplyItem, foeUseItems, itemWorth, foeAbsorb, foeShielded, foeHidden, pickTarget,
+  FOE_BAG, FOE_HOLD_MS,
+} from "../src/SkyWar/skyWarBots.js";
 import { getMap, MAP_IDS } from "../src/SkyWar/skyWarMaps.js";
-import { mulberry32, terrainHit, W, H } from "../src/SkyWar/skyWarPhysics.js";
+import { mulberry32, terrainHit, pathBlocked, W, H } from "../src/SkyWar/skyWarPhysics.js";
 
 test("dữ liệu ải: bản đồ có thật, đợt không rỗng, ký hiệu quái hợp lệ, trùm ở ải cuối chương", () => {
   assert.equal(STAGES.length, CHAPTERS.reduce((n, c) => n + c.stages.length, 0));
@@ -219,18 +222,18 @@ test("vật phẩm của quái: trùm không nhặt, khiên đỡ đòn rồi h�
   const d = foe("b");
   assert.equal(foeCanTake(d), true);
   d.hp = 1;
-  foeTakeItem(d, "heal", now);
+  foeApplyItem(d, "heal", now);
   assert.ok(d.hp > 1 && d.hp <= d.maxHp);
-  foeTakeItem(d, "heal", now); foeTakeItem(d, "heal", now); foeTakeItem(d, "heal", now);
+  foeApplyItem(d, "heal", now); foeApplyItem(d, "heal", now); foeApplyItem(d, "heal", now);
   assert.equal(d.hp, d.maxHp);
-  foeTakeItem(d, "shield", now);
+  foeApplyItem(d, "shield", now);
   assert.ok(foeShielded(d, now));
   const left = foeAbsorb(d, d.shieldHp + 5, now);
   assert.equal(left, 5);
   assert.equal(foeShielded(d, now), false);
-  foeTakeItem(d, "shield", now);
+  foeApplyItem(d, "shield", now);
   assert.equal(foeAbsorb(d, 7, now + 60000), 7, "khiên hết hạn thì không đỡ");
-  foeTakeItem(d, "stealth", now);
+  foeApplyItem(d, "stealth", now);
   assert.ok(foeHidden(d, now) && !foeHidden(d, now + 6000));
   // không bao giờ rơi đồ từ trùm, tinh anh luôn rơi
   for (let i = 0; i < 50; i++) { assert.equal(dropsItem(FOES.X, Math.random), false); assert.equal(dropsItem(FOES.B, Math.random), true); }
@@ -241,4 +244,80 @@ test("quái chọn mục tiêu: người còn sống gần nhất", () => {
   const t = pickTarget(d, [{ x: 900, y: 100, alive: true }, { x: 200, y: 120, alive: false }, { x: 400, y: 100, alive: true }]);
   assert.equal(t.x, 400);
   assert.equal(pickTarget(d, [{ x: 1, y: 1, alive: false }]), null);
+});
+
+test("quái biết đi nhặt đồ: máu thấp thì ưu tiên bình máu, bỏ qua món ở quá xa", () => {
+  const map = getMap(MAP_IDS[0]);
+  const [hx, hy] = map.itemSpots[1], [sx, sy] = map.itemSpots[2];
+  const d = { ...makeFoe(FOES.b, 1, map, mulberry32(5)), phase: "fight" };
+  d.x = (hx + sx) / 2; d.y = (hy + sy) / 2;
+  const heal = { key: "h", type: "heal", x: hx, y: hy }, shield = { key: "s", type: "shield", x: sx, y: sy };
+  d.hp = d.maxHp * 0.25;
+  assert.ok(itemWorth(d, heal, 0) > itemWorth(d, shield, 0), "máu thấp: bình máu đáng hơn khiên");
+  d.hp = d.maxHp;
+  assert.ok(itemWorth(d, shield, 0) > itemWorth(d, heal, 0), "máu đầy: khiên đáng hơn bình máu");
+  assert.equal(itemWorth(d, { key: "far", type: "heal", x: d.x + 2000, y: d.y }, 0), 0);
+  // bay tới bình máu dù người chơi ở hướng khác
+  d.hp = d.maxHp * 0.25;
+  const target = { x: d.x - 300, y: d.y, alive: true };
+  const before = Math.hypot(hx - d.x, hy - d.y);
+  for (let i = 0; i < 30; i++) stepFoe(d, { map, target, items: [heal, shield], others: [d], dt: 1 / 30, now: i * 33, rnd: mulberry32(i) });
+  assert.equal(d.chase, "h");
+  assert.ok(Math.hypot(hx - d.x, hy - d.y) < before - 40, "tiến lại gần bình máu");
+  // món đã bị nhặt mất thì thôi đuổi
+  stepFoe(d, { map, target, items: [shield], others: [d], dt: 1 / 30, now: 2000, rnd: mulberry32(1) });
+  assert.notEqual(d.chase, "h");
+});
+
+test("quái cất đồ vào túi và dùng đúng lúc", () => {
+  const map = getMap(MAP_IDS[0]);
+  // hai chỗ trống nhìn thấy nhau (không bị núi che), cách nhau vừa tầm bắn
+  let from = null, to = null;
+  for (const a of map.itemSpots) for (const b of map.itemSpots) {
+    const dd = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (!from && dd > 150 && dd < 300 && !pathBlocked(map, a[0], a[1], b[0], b[1])) { from = a; to = b; }
+  }
+  assert.ok(from, "cần một cặp chỗ trống thấy nhau");
+  const mk = () => { const d = { ...makeFoe(FOES.b, 1, map, mulberry32(7)), phase: "fight" }; d.x = from[0]; d.y = from[1]; return d; };
+  const far = { x: from[0] + 2000, y: from[1], alive: true };
+  // máu đầy: giữ bình máu, chưa uống; máu tụt thì uống
+  let d = mk();
+  foeTakeItem(d, "heal", 0);
+  assert.equal(d.bag.length, 1);
+  assert.equal(foeUseItems(d, { map, target: far, now: 100 }), null);
+  d.hp = d.maxHp * 0.3;
+  assert.equal(foeUseItems(d, { map, target: far, now: 200 }), "heal");
+  assert.ok(d.hp > d.maxHp * 0.6 && d.bag.length === 0);
+  // khiên: chờ tới khi bị bắn trúng mà người chơi ở gần
+  d = mk();
+  foeTakeItem(d, "shield", 0);
+  const close = { x: to[0], y: to[1], alive: true };
+  assert.equal(foeUseItems(d, { map, target: close, now: 100 }), null);
+  foeAbsorb(d, 3, 150);
+  assert.equal(foeUseItems(d, { map, target: close, now: 200 }), "shield");
+  assert.ok(foeShielded(d, 300));
+  // bắn nhanh: chỉ bật khi người chơi trong tầm
+  d = mk();
+  foeTakeItem(d, "rapid", 0);
+  assert.equal(foeUseItems(d, { map, target: far, now: 100 }), null);
+  assert.equal(foeUseItems(d, { map, target: close, now: 200 }), "rapid");
+  // giữ quá lâu mà chưa có dịp thì dùng luôn
+  d = mk();
+  foeTakeItem(d, "triple", 0);
+  assert.equal(foeUseItems(d, { map, target: null, now: FOE_HOLD_MS + 10 }), "triple");
+  // túi đầy: món nhặt thêm dùng ngay; hộp đạn không vào túi
+  d = mk();
+  for (let i = 0; i < FOE_BAG; i++) foeTakeItem(d, "missile", 0);
+  foeTakeItem(d, "stealth", 0);
+  assert.equal(d.bag.length, FOE_BAG);
+  assert.ok(foeHidden(d, 100), "túi đầy thì tàng hình dùng ngay");
+  const e = mk();
+  foeTakeItem(e, "ammo", 0);
+  assert.equal(e.bag.length, 0);
+  // không dùng hai món liền nhau trong một nhịp
+  const g = mk();
+  foeTakeItem(g, "rapid", 0); foeTakeItem(g, "triple", 0);
+  assert.equal(foeUseItems(g, { map, target: close, now: 100 }), "rapid");
+  assert.equal(foeUseItems(g, { map, target: close, now: 150 }), null);
+  assert.equal(foeUseItems(g, { map, target: close, now: 800 }), "triple");
 });
