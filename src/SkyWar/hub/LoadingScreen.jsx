@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────────
-   Màn tải: trời hoàng hôn pixel, mây trôi, vài cặp máy bay rượt nhau bắn đạn,
+   Màn tải: trời hoàng hôn pixel, mây trôi, hai cặp máy bay không chiến (mô phỏng lượn, ngắm, bắn loạt),
    logo, thanh tiến độ và mẹo chơi luân phiên.
 ───────────────────────────────────────────── */
 import { useEffect, useRef, useState } from "react";
@@ -54,15 +54,69 @@ function paintSky() {
 
 const CLOUDS = [[20, 40, 34, 0.9], [120, 22, 46, 0.6], [200, 58, 30, 1.2], [280, 30, 40, 0.75]];
 
-/* Các cặp rượt nhau: chiếc trước lượn hình số 8, chiếc sau bám đuôi và bắn */
+/* Các cặp không chiến, mô phỏng đơn giản cho giống thật:
+   - chiếc trước bay theo đường lượn (số 8) và thỉnh thoảng bẻ lái né
+   - chiếc sau rẽ có giới hạn (không quay ngoắt), ngắm đón đầu, giữ cự ly ~220px chứ không dí sát đuôi
+   - chỉ bắn từng loạt ngắn khi mũi đã nhắm đúng hướng; đạn bay thật, trúng mới tóe lửa, bị trúng thì bốc khói */
 const DUELS = [
-  { cx: 300, cy: 340, rx: 230, ry: 110, sp: 0.42, ph: 0, lead: 5, chase: 1, lag: 0.55 },
-  { cx: 980, cy: 320, rx: 220, ry: 100, sp: -0.36, ph: 2, lead: 10, chase: 3, lag: 0.6 },
+  { cx: 350, cy: 380, rx: 200, ry: 90, sp: 0.5, ph: 0, lead: 5, chase: 1, size: 64 },
+  { cx: 940, cy: 360, rx: 200, ry: 90, sp: -0.44, ph: 2.2, lead: 10, chase: 3, size: 56 },
 ];
+const DT = 1 / 30, GAP = 250, VL = 170, TURN_L = 1.3, TURN_C = 1.55, BULLET = 560, BULLET_LIFE = 0.75;
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+const turnTo = (p, want, rate) => { p.a += Math.max(-rate * DT, Math.min(rate * DT, wrapA(want - p.a))); };
+// điểm dẫn đường chạy theo hình số 8; chiếc trước luôn bay nhanh hơn điểm này nên vòng qua vòng lại như đang né
 const pathAt = (d, k) => ({ x: d.cx + Math.sin(k) * d.rx, y: d.cy + Math.sin(k * 2) * d.ry * 0.5 });
-function poseAt(d, t) {
-  const k = d.ph + t * d.sp, p = pathAt(d, k), q = pathAt(d, k + 0.01 * Math.sign(d.sp));
-  return { ...p, a: Math.atan2(q.y - p.y, q.x - p.x) };
+function newDuel(d) {
+  const p = pathAt(d, d.ph), q = pathAt(d, d.ph + 0.05 * Math.sign(d.sp));
+  const a = Math.atan2(q.y - p.y, q.x - p.x);
+  return {
+    d, t: 0, L: { x: p.x, y: p.y, a }, c: { x: p.x - Math.cos(a) * GAP, y: p.y - Math.sin(a) * GAP, a },
+    shots: [], sparks: [], burst: 0, cd: 1.2, gun: 0, hurt: 0, trailL: [], trailC: [],
+  };
+}
+function stepDuel(S) {
+  const { d, L, c } = S;
+  S.t += DT;
+  const w = pathAt(d, d.ph + S.t * d.sp);
+  turnTo(L, Math.atan2(w.y - L.y, w.x - L.x), TURN_L);
+  L.x += Math.cos(L.a) * VL * DT; L.y += Math.sin(L.a) * VL * DT;
+  // chiếc sau ngắm đón đầu (chỗ chiếc trước sẽ tới sau ~0.35s); quá gần thì bẻ ra một bên để khỏi lao vào đuôi
+  const dist = Math.hypot(L.x - c.x, L.y - c.y);
+  const tx = L.x + Math.cos(L.a) * VL * 0.35, ty = L.y + Math.sin(L.a) * VL * 0.35;
+  let want = Math.atan2(ty - c.y, tx - c.x);
+  if (dist < 150) want += Math.sign(wrapA(want - L.a) || 1) * 0.9;
+  turnTo(c, want, TURN_C);
+  const v = VL * Math.max(0.6, Math.min(1.35, 1 + (dist - GAP) / 120)); // xa thì tăng ga, gần thì giảm ga
+  c.x += Math.cos(c.a) * v * DT; c.y += Math.sin(c.a) * v * DT;
+  // bắn loạt ngắn khi đã nhắm trúng hướng và đủ gần
+  S.cd -= DT; S.gun = Math.max(0, S.gun - DT);
+  const aimed = Math.abs(wrapA(Math.atan2(L.y - c.y, L.x - c.x) - c.a)) < 0.16 && dist < 380;
+  if (S.burst > 0) {
+    S.burst -= DT;
+    if (Math.round(S.burst / DT) % 3 === 0) {
+      const nx = c.x + Math.cos(c.a) * d.size * 0.5, ny = c.y + Math.sin(c.a) * d.size * 0.5;
+      S.shots.push({ x: nx, y: ny, vx: Math.cos(c.a) * (BULLET + v), vy: Math.sin(c.a) * (BULLET + v), age: 0 });
+      S.gun = 0.06;
+    }
+    if (S.burst <= 0) S.cd = 0.9 + ((S.t * 7.3) % 1) * 0.8;
+  } else if (S.cd <= 0 && aimed) S.burst = 0.4;
+  // đạn: bay, trúng thì tóe lửa
+  for (const b of S.shots) {
+    b.age += DT; b.x += b.vx * DT; b.y += b.vy * DT;
+    if (Math.hypot(b.x - L.x, b.y - L.y) < d.size * 0.26) {
+      b.age = 99; S.hurt = 1.2;
+      for (let j = 0; j < 5; j++) S.sparks.push({ x: b.x, y: b.y, a: j * 1.26 + S.t * 3, age: 0 });
+    }
+  }
+  S.shots = S.shots.filter(b => b.age < BULLET_LIFE);
+  for (const p of S.sparks) p.age += DT;
+  S.sparks = S.sparks.filter(p => p.age < 0.4);
+  S.hurt = Math.max(0, S.hurt - DT);
+  // vệt khói sau đuôi (bị trúng thì khói xám đậm hơn)
+  const tail = (arr, p, dark) => { arr.unshift({ x: p.x - Math.cos(p.a) * d.size * 0.4, y: p.y - Math.sin(p.a) * d.size * 0.4, dark }); if (arr.length > 14) arr.pop(); };
+  tail(S.trailL, L, S.hurt > 0);
+  tail(S.trailC, c, false);
 }
 
 function drawPlane(g, ship, p, size) {
@@ -76,45 +130,43 @@ function drawPlane(g, ship, p, size) {
   }
 }
 
-function drawDuels(g, t, calm) {
-  for (const d of DUELS) {
-    const lead = poseAt(d, t), chase = poseAt(d, t - d.lag);
-    // vệt khói trắng sau đuôi
-    g.fillStyle = "#fff6ec";
-    for (const lag0 of [0, d.lag]) {
-      for (let s = 1; s < 10; s++) {
-        const q = poseAt(d, t - lag0 - s * 0.05);
-        g.globalAlpha = (1 - s / 10) * 0.6;
-        g.fillRect(snap(q.x - Math.cos(q.a) * 26) - 2, snap(q.y - Math.sin(q.a) * 26) - 2, 4, 4);
-      }
+function drawTrail(g, arr) {
+  arr.forEach((q, s) => {
+    if (s === 0) return;
+    const k = 1 - s / arr.length, r = q.dark ? 6 + s * 0.6 : 4;
+    g.globalAlpha = k * (q.dark ? 0.7 : 0.5);
+    g.fillStyle = q.dark ? "#5b5266" : "#fff6ec";
+    g.fillRect(snap(q.x) - r / 2, snap(q.y) - r / 2, r, r);
+  });
+  g.globalAlpha = 1;
+}
+
+function drawDuel(g, S, calm) {
+  const { d, L, c } = S;
+  drawTrail(g, S.trailL);
+  drawTrail(g, S.trailC);
+  if (!calm) {
+    for (const b of S.shots) { // đạn: đầu sáng, đuôi cam ngắn theo hướng bay
+      const m = Math.hypot(b.vx, b.vy), ux = b.vx / m, uy = b.vy / m;
+      g.fillStyle = "#ffbd20";
+      g.fillRect(snap(b.x - ux * 10) - 2, snap(b.y - uy * 10) - 2, 4, 4);
+      g.fillStyle = "#fff3a0";
+      g.fillRect(snap(b.x) - 3, snap(b.y) - 3, 6, 6);
+    }
+    for (const p of S.sparks) {
+      const r = 4 + p.age * 70, sz = p.age < 0.08 ? 8 : 4;
+      g.globalAlpha = 1 - p.age / 0.4;
+      g.fillStyle = p.age < 0.08 ? "#ffffff" : "#ffbd20";
+      g.fillRect(snap(p.x + Math.cos(p.a) * r) - sz / 2, snap(p.y + Math.sin(p.a) * r) - sz / 2, sz, sz);
     }
     g.globalAlpha = 1;
-    if (!calm) {
-      // đạn bay từ chiếc sau về phía trước
-      for (let i = 0; i < 3; i++) {
-        const k = (t * 2.4 + i / 3) % 1;
-        const from = poseAt(d, t - d.lag + 0.02 * i);
-        const x = from.x + Math.cos(from.a) * (40 + k * 170), y = from.y + Math.sin(from.a) * (40 + k * 170);
-        g.fillStyle = "#fff3a0";
-        g.fillRect(snap(x) - 4, snap(y) - 4, 8, 8);
-        g.fillStyle = "#ffbd20";
-        g.fillRect(snap(x - Math.cos(from.a) * 12) - 2, snap(y - Math.sin(from.a) * 12) - 2, 4, 4);
-      }
-      // thỉnh thoảng trúng: chớp sáng + khói tròn nhỏ
-      const P = 1.7, n = Math.floor((t + d.ph) / P), age = t + d.ph - n * P;
-      if (age < 0.5) {
-        const hit = poseAt(d, n * P - d.ph);
-        g.globalAlpha = 1 - age / 0.5;
-        for (let j = 0; j < 6; j++) {
-          const r = 6 + age * 40, a = j * 1.05 + n, s = Math.max(4, snap(10 - age * 8));
-          g.fillStyle = age < 0.1 ? "#ffffff" : j % 2 ? "#ffbd20" : "#e8ecf4";
-          g.fillRect(snap(hit.x + Math.cos(a) * r) - s / 2, snap(hit.y + Math.sin(a) * r) - s / 2, s, s);
-        }
-        g.globalAlpha = 1;
-      }
-    }
-    drawPlane(g, d.lead, lead, 72);
-    drawPlane(g, d.chase, chase, 72);
+  }
+  drawPlane(g, d.lead, L, d.size);
+  drawPlane(g, d.chase, c, d.size);
+  if (!calm && S.gun > 0) { // chớp nòng
+    const nx = c.x + Math.cos(c.a) * d.size * 0.52, ny = c.y + Math.sin(c.a) * d.size * 0.52;
+    g.fillStyle = "#fff3a0";
+    g.fillRect(snap(nx) - 4, snap(ny) - 4, 8, 8);
   }
 }
 
@@ -167,11 +219,14 @@ export default function LoadingScreen({ progress, status, slow, error, onRetry, 
     const calm = prefersReducedMotion();
     let raf = 0, last = 0;
     const t0 = performance.now();
+    const duels = DUELS.map(newDuel);
+    for (const S of duels) for (let i = 0; i < 75; i++) stepDuel(S); // chạy trước 2.5s cho đội hình vào thế
     const frame = now => {
       raf = requestAnimationFrame(frame);
       if (now - last < 33) return;
       last = now;
       const t = calm ? 1 : Math.max(0, now - t0) / 1000;
+      if (!calm) for (const S of duels) stepDuel(S);
       g.drawImage(sky, 0, 0, W, H);
       g.fillStyle = "rgba(255,226,214,.85)";
       for (const [x0, y, w, sp] of CLOUDS) {
@@ -180,7 +235,7 @@ export default function LoadingScreen({ progress, status, slow, error, onRetry, 
         g.fillRect(Math.round(x + 6) * 4, (y - 2) * 4, (w - 14) * 4, 8);
         g.fillRect(Math.round(x + 12) * 4, (y - 4) * 4, (w - 26) * 4, 8);
       }
-      if (spritesReady()) drawDuels(g, t, calm);
+      if (spritesReady()) for (const S of duels) drawDuel(g, S, calm);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
