@@ -22,6 +22,7 @@ import {
 import { HelperFace, Scrap, Shard, Wallet } from "../shop/HelperArt";
 import HelperBay from "../shop/HelperBay";
 import Modal from "../hub/Modal";
+import { FoeLibrary, WaveInfo, BookIcon, InfoIcon } from "./FoeBook";
 import { createExpRoom, joinSkyRoom } from "../skyWarService";
 import CoopRoom from "./CoopRoom";
 import SocialLayer from "../social/SocialLayer";
@@ -143,7 +144,7 @@ function CoopBox({ busy, onCreate, onJoin }) {
   );
 }
 
-function StageDetail({ n, cleared, user, ship, onShip, onGo, onBay, busy, err }) {
+function StageDetail({ n, cleared, user, ship, onShip, onGo, onBay, onWave, busy, err }) {
   const st = stageOf(n);
   const first = n > cleared;
   const gear = gearOf(user);
@@ -167,7 +168,8 @@ function StageDetail({ n, cleared, user, ship, onShip, onGo, onBay, busy, err })
       </div>
       <ol className="sw-waves" aria-label="Các đợt địch">
         {st.waves.map((w, i) => (
-          <li key={i}><span>Đợt {i + 1}</span><span className="sw-waves-foes">{[...w].map((code, j) => <FoeIcon key={j} code={code} />)}</span></li>
+          <li key={i}><span>Đợt {i + 1}</span><span className="sw-waves-foes">{[...w].map((code, j) => <FoeIcon key={j} code={code} />)}</span>
+            <button type="button" className="sw-wave-info" onClick={() => onWave(i)} title="Xem thông tin địch đợt này" aria-label={`Xem thông tin địch đợt ${i + 1}`}><InfoIcon /></button></li>
         ))}
       </ol>
       <div className="sw-exreward" aria-label="Phần thưởng">
@@ -254,6 +256,8 @@ export default function ExpeditionApp({ onExit, coopCode = null }) {
   const [err, setErr] = useState("");
   const [coop, setCoop] = useState(null); // { roomId, role }
   const [bay, setBay] = useState(false); // hộp chỉnh drone nhanh (dùng chung giao diện tab Trợ thủ ở Xưởng)
+  const [book, setBook] = useState(false); // thư viện kẻ địch
+  const [wave, setWave] = useState(null);  // { n, i }: bảng địch của một đợt
   const [ch, setCh] = useState(() => stageOf(Math.min(cleared + 1, STAGES.length))?.chapter ?? 1); // chương đang xem
   const pickChapter = id => {
     setCh(id);
@@ -264,11 +268,11 @@ export default function ExpeditionApp({ onExit, coopCode = null }) {
 
   useEffect(() => { if (!battle) playMusic({ track: "title" }); }, [battle]);
   useEffect(() => {
-    if (battle || coop || bay) return undefined; // hộp chỉnh drone đang mở thì Esc chỉ đóng hộp
+    if (battle || coop || bay || book || wave) return undefined; // hộp chỉnh drone đang mở thì Esc chỉ đóng hộp
     const k = e => { if (e.key === "Escape") onExit(); };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [battle, coop, bay, onExit]);
+  }, [battle, coop, bay, book, wave, onExit]);
 
   const onShip = s => { setShip(s); saveShipLocal(s); };
 
@@ -356,17 +360,30 @@ export default function ExpeditionApp({ onExit, coopCode = null }) {
                   </button>
                 ))}
               </div>
+              <button type="button" className="sw-btn sw-btn-sm sw-exbook" onClick={() => setBook(true)} title="Thư viện kẻ địch: các loại máy bay địch đã gặp">
+                <BookIcon /><span>Thư viện</span>
+              </button>
               <p className="sw-exmap-note"><b>{chapter.name}</b> · đã qua <span className="sw-num">{doneCh}/{inCh.length}</span> · {chapter.note}</p>
             </div>
             <StageMap ch={ch} cleared={cleared} sel={sel} onSel={setSel} ship={ship} />
           </section>
-          <StageDetail n={sel} cleared={cleared} user={user} ship={ship} onShip={onShip} onGo={() => go(sel)} onBay={() => setBay(true)} busy={busy} err={err} />
+          <StageDetail n={sel} cleared={cleared} user={user} ship={ship} onShip={onShip} onGo={() => go(sel)} onBay={() => setBay(true)} onWave={i => setWave({ n: sel, i })} busy={busy} err={err} />
         </div>
       </div>
       {bay && (
         <Modal title="Chỉnh drone" wide className="sw-ex-wingmodal" onClose={() => setBay(false)}>
           <h2 className="sw-room-h">Chỉnh drone bay kèm</h2>
           <HelperBay ship={ship} />
+        </Modal>
+      )}
+      {book && (
+        <Modal title="Thư viện kẻ địch" wide className="sw-fb-modal" onClose={() => setBook(false)}>
+          <FoeLibrary cleared={cleared} />
+        </Modal>
+      )}
+      {wave && stageOf(wave.n)?.waves[wave.i] && (
+        <Modal title={`Địch đợt ${wave.i + 1}`} className="sw-fb-wavemodal" onClose={() => setWave(null)}>
+          <WaveInfo n={wave.n} i={wave.i} wave={[...stageOf(wave.n).waves[wave.i]]} />
         </Modal>
       )}
       <SocialLayer />

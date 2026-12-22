@@ -261,6 +261,50 @@ button.sw-slot-box{border-style:solid;border-color:var(--ink);background:var(--w
 .sw-ex-wingmodal{display:flex;flex-direction:column;gap:10px;}
 .sw-ex-wingmodal .sw-wing{flex:none;height:560px;}
 .sw-exgear-edit{margin-left:auto;}
+/* thư viện kẻ địch + thông tin đợt (expedition/FoeBook.jsx) */
+.sw-shell .sw-exmap-top .sw-exbook{flex:none;display:flex;align-items:center;gap:6px;padding:2px 10px;min-height:0;font-size:var(--fs-xs);}
+.sw-waves li{position:relative;}
+.sw-shell .sw-wave-info{margin-left:auto;flex:none;display:grid;place-items:center;width:24px;height:24px;padding:0;background:var(--acc);border:2px solid var(--ink);cursor:pointer;}
+.sw-shell .sw-wave-info:hover{background:var(--acc-hi);}
+.sw-shell .sw-wave-info:focus-visible{outline:3px solid var(--text);outline-offset:1px;}
+.sw-fb-pic{display:grid;place-items:center;flex:none;background:var(--well2);border:3px solid var(--ink);}
+.sw-fb-pic img{max-width:88%;max-height:88%;image-rendering:pixelated;}
+.sw-fb-pic.hidden img{filter:brightness(0);opacity:.55;}
+.sw-fb{display:grid;grid-template-columns:1fr 400px;gap:14px;height:580px;}
+.sw-fb-grid{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px;}
+.sw-fb-group h3{margin:0 0 6px;font-size:var(--fs-s);color:var(--dim);}
+.sw-fb-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.sw-shell .sw-fb-tile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;font:inherit;font-size:var(--fs-xs);color:var(--text);
+  background:var(--well);border:3px solid var(--line);cursor:pointer;text-align:center;line-height:1.15;}
+.sw-shell .sw-fb-tile:hover{background:var(--well2);}
+.sw-shell .sw-fb-tile.elite{border-color:var(--bad-hi);}
+.sw-shell .sw-fb-tile.boss{border-color:var(--bad-hi);background:var(--bad);}
+.sw-shell .sw-fb-tile.on{outline:4px solid var(--acc);outline-offset:1px;}
+.sw-shell .sw-fb-tile.not{color:var(--faint);border-color:var(--line);background:var(--well);}
+.sw-shell .sw-fb-tile:focus-visible{outline:4px solid var(--text);outline-offset:1px;}
+.sw-fb-detail{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;}
+.sw-fb-card{display:flex;gap:12px;align-items:flex-start;padding:10px;background:var(--well);border:3px solid var(--line);}
+.sw-fb-card.elite{border-color:var(--bad-hi);}
+.sw-fb-card.boss{border-color:var(--bad-hi);}
+.sw-fb-detail .sw-fb-card{flex-direction:column;align-items:center;}
+.sw-fb-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;width:100%;}
+.sw-fb-body header{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.sw-fb-body h3{margin:0;font-size:var(--fs-m);}
+.sw-fb-body p{margin:0;font-size:var(--fs-xs);color:var(--dim);line-height:1.3;}
+.sw-fb-body .sw-fb-minion{color:var(--bad-lt);}
+.sw-fb-tier{flex:none;font-size:var(--fs-xs);padding:0 6px;background:var(--panel-hi);border:2px solid var(--ink);}
+.sw-fb-tier.elite,.sw-fb-tier.boss{background:var(--bad-hi);color:var(--ink);}
+.sw-fb-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0;}
+.sw-fb-stats div{display:flex;flex-direction:column;align-items:center;padding:2px 2px;background:var(--well2);}
+.sw-fb-stats dt{font-size:var(--fs-xs);color:var(--faint);white-space:nowrap;}
+.sw-fb-stats dd{margin:0;font-size:var(--fs-m);color:var(--acc);}
+.sw-fb-hint{margin:0;font-size:var(--fs-xs);color:var(--faint);}
+.sw-fb-unknown{display:flex;flex-direction:column;align-items:center;gap:8px;padding:24px 12px;text-align:center;color:var(--dim);background:var(--well);border:3px dashed var(--line);}
+.sw-fb-unknown h3{margin:0;}
+.sw-fb-unknown p{margin:0;font-size:var(--fs-s);}
+.sw-shell .sw-modal.sw-fb-wavemodal{width:760px;}
+.sw-fb-wave{display:flex;flex-direction:column;gap:8px;}
+.sw-fb-list{display:flex;flex-direction:column;gap:8px;max-height:520px;overflow:auto;}
 .sw-wing-swap{align-self:center;}
 .sw-wing-kinds{width:100%;border-collapse:collapse;font-size:var(--fs-xs);}
 .sw-wing-kinds caption{text-align:left;color:var(--faint);padding-bottom:4px;}

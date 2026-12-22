@@ -62,6 +62,7 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 ## Ải viễn chinh & trợ thủ
 - **Ải:** 2 chương × 10 ải (`CHAPTERS`), ký hiệu quái `b h a s m` (thường), `B H A S M` (tinh anh), `X` (trùm Thiết Ưng, chương 1), `Y` (trùm Hoả Long, chương 2). Bị hạ là thua.
   - Chương 2 (ải 11–20) chơi trên map `volcano` / `storm`. `s` xạ thủ: ngắm `SNIPE_CHARGE` = 1,2 giây (`d.charge`, vẽ tia đỏ; đánh cùng nhau gửi cờ 8 trong `snap.f`), khoá hướng `SNIPE_LOCK` = 0,4 giây cuối rồi bắn viên `sn` rất nhanh. `m` pháo tên lửa: tên lửa đuổi (`f.multi` quả). `Y`: lượn elip (`boss2`), xoắn ốc đạn, gọi lính theo `f.minions` (`minionOf`).
+  - **Thư viện kẻ địch** (nút quyển sách trên bản đồ ải) và nút "i" ở mỗi đợt (bảng địch của đợt, chỉ số tính theo ải bằng `foeStats`): `expedition/FoeBook.jsx`. Hình quái vẽ lại bằng `drawFoe` rồi cắt sát, cache dataURL. "Đã gặp" = có trong ải đã qua (kể cả lính trùm gọi), chưa gặp hiện bóng đen + ải sẽ gặp. Mô tả cách đánh viết tay trong `FOE_NOTES`, thêm quái mới thì thêm vào đó và `CH_FOES`.
   - Màn ải có nút chọn chương; bản đồ ải mỗi chương ở `exMapArt.js` (`LAYOUTS`, `nodesOf`, `regionsOf`, `mapArtUrl(ch, cleared)`).
   - Trận chạy trên trình duyệt; server cấp vé (`expRun`), chỉ nhận thắng khi qua ải không nhanh hơn `stageMinMs` và vé chưa dùng.
   - Thưởng: lần đầu đủ, chơi lại 40% vàng / 50% EXP, tối đa `REPLAY_CAP = 20` lượt mỗi ngày (ngày giờ VN).
