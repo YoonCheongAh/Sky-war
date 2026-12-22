@@ -16,6 +16,7 @@ import {
 } from "../skyWarHangar";
 import { SLOT_LEVELS } from "../skyWarHelpers";
 import { Scrap, Wallet } from "./HelperArt";
+import HelperBay from "./HelperBay";
 
 // đồng vàng viền đậm: nằm trên nút vàng vẫn nhìn ra
 const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
@@ -30,7 +31,7 @@ const statVal = (cfg, key) => (key === "ammo" ? (cfg.ammoStart || cfg.ammoPick) 
 
 function LevelBar({ lv }) {
   return (
-    <span className="sw-plane-lvbar" role="img" aria-label={`Cấp ${lv}/${PLANE_MAX_LV}`}>
+    <span className="sw-hg-lvbar" role="img" aria-label={`Cấp ${lv}/${PLANE_MAX_LV}`}>
       {Array.from({ length: PLANE_MAX_LV }, (_, i) => <i key={i} className={i < lv ? "on" : ""} />)}
     </span>
   );
@@ -39,7 +40,7 @@ function LevelBar({ lv }) {
 /** Thanh số lần đã cộng / giới hạn: ô đã lưu, ô mới cộng (chưa lưu), ô vừa bớt, ô trống */
 function CapBar({ saved, now, cap }) {
   return (
-    <span className="sw-plane-cap" aria-hidden="true">
+    <span className="sw-hg-cap" aria-hidden="true">
       {Array.from({ length: cap }, (_, i) => <i key={i} className={i < Math.min(saved, now) ? "on" : i < now ? "new" : i < saved ? "off" : ""} />)}
     </span>
   );
@@ -60,37 +61,37 @@ function PlaneCard({ kind, lv, saved, draft, color, gold, scrap, busy, onDraft, 
   const slots = SLOT_LEVELS.filter(l => lv >= l).length;
 
   return (
-    <section className={`sw-panel sw-plane${free > 0 ? " has-free" : ""}`} aria-labelledby={`sw-pl-${kind}`}>
-      <div className="sw-plane-head">
-        <div className="sw-plane-art"><PixelSprite sheet="ship" i={ship} scale={3} /></div>
-        <div className="sw-plane-id">
-          <h2 id={`sw-pl-${kind}`}>{k.name} <span className="sw-num sw-plane-lv">Lv{lv}</span></h2>
+    <section className={`sw-panel sw-hg${free > 0 ? " has-free" : ""}`} aria-labelledby={`sw-pl-${kind}`}>
+      <div className="sw-hg-head">
+        <div className="sw-hg-art"><PixelSprite sheet="ship" i={ship} scale={3} /></div>
+        <div className="sw-hg-id">
+          <h2 id={`sw-pl-${kind}`}>{k.name} <span className="sw-num sw-hg-lv">Lv{lv}</span></h2>
           <LevelBar lv={lv} />
-          <p className="sw-plane-slot">
+          <p className="sw-hg-slot">
             Ô trợ thủ <b className="sw-num">{slots}/2</b>{unlock >= 0 && <> · Lv{lv + 1} mở ô {unlock + 1}</>}
           </p>
         </div>
       </div>
 
-      <div className="sw-plane-pts">
+      <div className="sw-hg-pts">
         <span>Điểm còn <b className="sw-num">{free}</b><small className="sw-num">/{pointsOf(lv)}</small></span>
         <button type="button" className="sw-btn sw-btn-sm" disabled={busy || draft.every(v => v === 0)} onClick={() => onDraft(draft.map(() => 0))}
           title="Trả hết điểm về để cộng lại (miễn phí)">Đặt lại</button>
       </div>
 
-      <ul className="sw-plane-stats">
+      <ul className="sw-hg-stats">
         {PLANE_STATS.map((st, i) => {
           const v0 = statVal(before, st.key), v1 = statVal(after, st.key);
           const left = caps[i] - draft[i];
           return (
             <li key={st.key}>
-              <span className="sw-plane-name">
+              <span className="sw-hg-name">
                 <span title={`${st.long}: +${num(st.per)}% mỗi lần cộng`}>{st.name} <small className="sw-num">+{num(st.per)}%</small></span>
                 <CapBar saved={saved[i]} now={draft[i]} cap={caps[i]} />
               </span>
-              <span className="sw-num sw-plane-val">{num(v1)}{v1 !== v0 && <em className={v1 > v0 ? "up" : "down"}>{v1 > v0 ? "▲" : "▼"}</em>}</span>
-              <span className="sw-num sw-plane-left" title="Số lần còn cộng được">{left ? `còn ${left}` : "đầy"}</span>
-              <span className="sw-plane-pm">
+              <span className="sw-num sw-hg-val">{num(v1)}{v1 !== v0 && <em className={v1 > v0 ? "up" : "down"}>{v1 > v0 ? "▲" : "▼"}</em>}</span>
+              <span className="sw-num sw-hg-left" title="Số lần còn cộng được">{left ? `còn ${left}` : "đầy"}</span>
+              <span className="sw-hg-pm">
                 <button type="button" aria-label={`Bớt ${st.name.toLowerCase()}`} disabled={busy || draft[i] <= 0} onClick={() => onBump(i, -1)}>−</button>
                 <button type="button" aria-label={`Cộng ${st.name.toLowerCase()}`} disabled={busy || free <= 0 || left <= 0} onClick={() => onBump(i, 1)}>+</button>
               </span>
@@ -99,14 +100,14 @@ function PlaneCard({ kind, lv, saved, draft, color, gold, scrap, busy, onDraft, 
         })}
       </ul>
 
-      <div className="sw-plane-act">
+      <div className="sw-hg-act">
         {dirty
           ? <>
             <button type="button" className="sw-btn sw-btn-sm" disabled={busy} onClick={() => onDraft(saved)}>Huỷ</button>
-            <button type="button" className="sw-btn sw-btn-primary sw-plane-save" disabled={busy} onClick={onSave}>Lưu điểm</button>
+            <button type="button" className="sw-btn sw-btn-primary sw-hg-save" disabled={busy} onClick={onSave}>Lưu điểm</button>
           </>
           : cost
-            ? <button type="button" className="sw-btn sw-btn-primary sw-plane-up" disabled={busy || !!short} onClick={onUp} title={short || undefined}>
+            ? <button type="button" className="sw-btn sw-btn-primary sw-hg-up" disabled={busy || !!short} onClick={onUp} title={short || undefined}>
               Lên Lv{lv + 1} · <Coin /> <span className="sw-num">{vn(cost.gold)}</span> <Scrap size={2} /> <span className="sw-num">{vn(cost.scrap)}</span>
             </button>
             : <span className="sw-maxed">Đã đạt cấp tối đa</span>}
@@ -116,7 +117,7 @@ function PlaneCard({ kind, lv, saved, draft, color, gold, scrap, busy, onDraft, 
   );
 }
 
-export default function HangarScreen({ onExit }) {
+export default function HangarScreen({ onExit, onShop, tab: tab0 = "plane" }) {
   const { user, levelPlane, setPlaneAlloc } = useAuth();
   const planes = cleanPlanes(user?.planes);
   const saved = cleanAlloc(user?.alloc, user?.planes);
@@ -124,6 +125,7 @@ export default function HangarScreen({ onExit }) {
   const [drafts, setDrafts] = useState([null, null, null]); // null = giống bản đã lưu
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [tab, setTab] = useState(tab0); // "plane" | "helper"
   const draftOf = i => drafts[i] ?? saved[i];
   const setDraft = (i, arr) => setDrafts(d => d.map((x, j) => (j === i ? arr : x)));
   // cộng / bớt tính trên bản nháp mới nhất: bấm nhanh liên tiếp không mất lượt, không vượt điểm hay giới hạn
@@ -181,8 +183,13 @@ export default function HangarScreen({ onExit }) {
       <header className="sw-shop-head">
         <button className="sw-btn sw-btn-sm" onClick={exit}>← Về sảnh</button>
         <h1 className="sw-title">Xưởng máy bay</h1>
+        <nav className="sw-shop-tabs" aria-label="Khu trong xưởng">
+          <button className={`sw-btn sw-btn-sm${tab === "plane" ? " on" : ""}`} aria-pressed={tab === "plane"} onClick={() => setTab("plane")}>Máy bay</button>
+          <button className={`sw-btn sw-btn-sm${tab === "helper" ? " on" : ""}`} aria-pressed={tab === "helper"} onClick={() => setTab("helper")}>Trợ thủ</button>
+        </nav>
         <Wallet user={user} />
       </header>
+      {tab === "helper" ? <HelperBay onShop={onShop} /> : <>
       <p className={`sw-hangar-msg${msg?.bad ? " bad" : ""}`} role="status">
         {msg?.text ?? `Mỗi lần lên cấp được ${POINTS_PER_LV} điểm, tự cộng vào chỉ số bạn thích. Đặt lại miễn phí. Bốn màu cùng kiểu dùng chung cấp và điểm.`}
       </p>
@@ -193,6 +200,7 @@ export default function HangarScreen({ onExit }) {
             onDraft={arr => setDraft(i, same(arr, saved[i]) ? null : arr)} onBump={(s, d) => bump(i, s, d)} onSave={() => save(i)} onUp={() => up(i)} />
         ))}
       </div>
+      </>}
     </div>
   );
 }

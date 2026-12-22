@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import {
-  HELPERS, RARITIES, ROLES, HELPER_MAX_LV, SLOT_LEVELS, helperOf, helperCost, effectText, helperBonus,
+  HELPERS, RARITIES, ROLES, HELPER_MAX_LV, SLOT_LEVELS, helperOf, helperCost, effectText, helperBonus, BONUS_LABEL,
 } from "../skyWarHelpers";
 import { cleanPlanes } from "../skyWarHangar";
 import { KINDS } from "../skyWarTeams";
@@ -26,14 +26,8 @@ function LevelPips({ lv }) {
   );
 }
 
-/** Tổng cộng thêm của đội đang mang theo, gom theo chỉ số */
-const BONUS_LABEL = {
-  hp: ["Máu tối đa", "%"], fireRate: ["Tốc độ bắn", "%"], bulletDmg: ["Sát thương đạn", "%"], speed: ["Tốc độ bay", "%"],
-  ammo: ["Đạn", "%"], healAmt: ["Hồi máu mỗi bình", " máu"], shieldHp: ["Khiên đỡ thêm", ""], missileDmg: ["Sát thương tên lửa", ""],
-  stealthTime: ["Tàng hình", " giây"], gold: ["Vàng thưởng ải", "%"], exp: ["EXP thưởng ải", "%"],
-};
 
-export default function ShopScreen({ onExit }) {
+export default function ShopScreen({ onExit, onBay }) {
   const { user, levelHelper, equipHelpers } = useAuth();
   const owned = useMemo(() => user?.helpers ?? {}, [user?.helpers]);
   const equip = user?.equip ?? [];
@@ -109,7 +103,10 @@ export default function ShopScreen({ onExit }) {
 
         <aside className="sw-shop-side">
           <section className="sw-panel sw-shop-slots" aria-labelledby="sw-slots-h">
-            <h2 className="sw-room-h" id="sw-slots-h">Mang theo · {equip.length}/{slots}</h2>
+            <div className="sw-slots-head">
+              <h2 className="sw-room-h" id="sw-slots-h">Mang theo · {equip.length}/{slots}</h2>
+              {onBay && <button type="button" className="sw-btn sw-btn-sm" onClick={onBay} title="Xưởng máy bay → Trợ thủ">Sắp xếp đội</button>}
+            </div>
             <div className="sw-slots">
               {SLOT_LEVELS.map((need, i) => {
                 const id = equip[i];

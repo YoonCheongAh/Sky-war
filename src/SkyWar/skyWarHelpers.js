@@ -196,3 +196,10 @@ export function rewardBonus(loadout) {
   const b = helperBonus(loadout);
   return { gold: b.gold ?? 0, exp: b.exp ?? 0 };
 }
+
+/** Nhãn tổng cộng thêm của đội trợ thủ, gom theo chỉ số: [tên, đơn vị] */
+export const BONUS_LABEL = {
+  hp: ["Máu tối đa", "%"], fireRate: ["Tốc độ bắn", "%"], bulletDmg: ["Sát thương đạn", "%"], speed: ["Tốc độ bay", "%"],
+  ammo: ["Đạn", "%"], healAmt: ["Hồi máu mỗi bình", " máu"], shieldHp: ["Khiên đỡ thêm", ""], missileDmg: ["Sát thương tên lửa", ""],
+  stealthTime: ["Tàng hình", " giây"], gold: ["Vàng thưởng ải", "%"], exp: ["EXP thưởng ải", "%"],
+};

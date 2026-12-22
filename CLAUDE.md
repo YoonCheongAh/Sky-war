@@ -80,6 +80,8 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
   - **Cộng điểm tự chọn** (người dùng muốn người chơi "flex" chỉ số): mỗi lần lên cấp được `POINTS_PER_LV` = 3 điểm, bấm +/− cộng vào máu / sát thương / tốc bắn / tốc bay / đạn (`PLANE_STATS`, mỗi lần +1% / +1% / +1% / +0,8% / +4%). Mỗi chỉ số có giới hạn số lần theo kiểu (`STAT_CAPS`, giao diện hiện "còn N"), tổng giới hạn > tổng điểm nên phải chọn. Đặt lại miễn phí.
   - Lưu ở `users.alloc` (`[[5 số] × 3 kiểu]`), lệnh `POST /hangar/alloc` (`setAlloc`, kiểm `allocOk`). Gear thêm `a`; `planeCfg` = kiểu → `applyAlloc` → trợ thủ. Màn Xưởng giữ bản nháp, bấm "Lưu điểm" mới gửi, rời màn thì tự lưu.
   - Dồn điểm mạnh nhất vào máu × tốc bắn × sát thương: +20–25% (test giữ < 30%).
+  - Xưởng có 2 tab: "Máy bay" (cộng điểm, class `sw-hg-*`) và "Trợ thủ" (`shop/HelperBay.jsx`, class `sw-wing-*`, người dùng muốn trang trang bị riêng ở Xưởng): 2 ô hai bên máy bay, bấm ô rồi bấm trợ thủ để lắp / đổi chỗ, lưu ngay qua `equipHelpers`. Cửa hàng có nút "Sắp xếp đội" mở thẳng tab này (`place.tab`).
+  - Tên class dễ trùng: `.sw-plane`, `.sw-pcard`, `.sw-bay`, `.sw-crew-*` đã có ở `skyWarStyles.js` / `hubStyles.js`; đặt class mới phải grep trước.
   - Giới hạn cân bằng có test: 2 trợ thủ cấp tối đa < 30%; máy bay Lv10 + 2 trợ thủ tối đa < 60% (máu × tốc độ bắn × sát thương).
 - Tài khoản thêm `helpers`, `equip`, `planes`, `alloc`, `scrap`, `shards`, `exped`, `expRun`, `rank` (mô tả đầu `server/src/progress.js`), `friends`, `freqIn`, `freqOut`, `frame` (`server/src/social.js`).
 

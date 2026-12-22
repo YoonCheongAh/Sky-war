@@ -140,8 +140,8 @@ export default function SkyWarShell() {
 function screen(place, setPlace) {
   const toHub = () => setPlace({ screen: "hub" });
   if (place.screen === "expedition") return <ExpeditionApp key={place.n ?? 0} coopCode={place.coopCode} onExit={toHub} />;
-  if (place.screen === "shop") return <Stage bg="#262c42" label="Cửa hàng"><ShopScreen onExit={toHub} /></Stage>;
-  if (place.screen === "hangar") return <Stage bg="#262c42" label="Xưởng máy bay"><HangarScreen onExit={toHub} /></Stage>;
+  if (place.screen === "shop") return <Stage bg="#262c42" label="Cửa hàng"><ShopScreen onExit={toHub} onBay={() => setPlace({ screen: "hangar", tab: "helper" })} /></Stage>;
+  if (place.screen === "hangar") return <Stage bg="#262c42" label="Xưởng máy bay"><HangarScreen key={place.tab ?? "plane"} tab={place.tab} onExit={toHub} onShop={() => setPlace({ screen: "shop" })} /></Stage>;
   if (place.screen === "queue" || place.screen === "rank") {
     return (
       <QueueScreen key={place.n ?? place.screen} ranked={place.screen === "rank"} partyCode={place.partyCode} onExit={toHub}
