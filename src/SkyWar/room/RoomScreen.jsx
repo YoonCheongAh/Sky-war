@@ -45,7 +45,7 @@ function Slot({ p, me, host, ship, compact }) {
       </div>
       <div className="sw-bay-plane">
         <PixelSprite sheet="ship" i={ship} scale={compact ? 1.5 : 2.5} />
-        <span>{p.online === false ? "Mất kết nối" : kindOf(ship).name}</span>
+        <span className="sw-bay-kind">{p.online === false ? "Mất kết nối" : kindOf(ship).name}</span>
       </div>
       <span className="sw-sr">{shipName(ship)}{me ? ", là bạn" : ""}{host ? ", chủ phòng" : ""}</span>
     </li>

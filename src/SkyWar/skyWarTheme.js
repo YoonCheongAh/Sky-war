@@ -21,9 +21,18 @@ export const THEME_STYLES = `
   --zone:#4b2080;--zone-mid:#b06bff;--zone-lt:#e9c8ff;
   --sky:#8bd3e6;--sky2:#64bcd9;--exp:#7fd0ff;
   --scrim:rgba(26,30,46,.88);
-  /* font & cỡ chữ (VT323 có đủ dấu tiếng Việt; Press Start 2P chỉ cho tên game, số, mã phòng) */
-  --font-ui:'VT323',ui-monospace,monospace;--font-title:'Press Start 2P','VT323',monospace;
-  --fs-xs:17px;--fs-s:19px;--fs-m:22px;--fs-l:26px;--fs-xl:34px;
+  /* font theo vai trò (tự host, khai báo ở index.html):
+     --font-ui    Pixelify Sans VN: mọi chữ giao diện, câu chữ tiếng Việt
+     --font-title Handjet 800: tiêu đề, nhãn in hoa, chữ lớn (có dấu tiếng Việt)
+     --font-num   Jersey 20 chỉ cho chữ số (+ - . / : % ×): máu, đạn, giờ, vàng, cấp; chữ cái cùng ô vẫn là Pixelify
+     --font-code  Jersey 20 đủ Latin: logo SKY WAR, mã phòng (không dấu) */
+  --font-ui:'Pixelify Sans VN',ui-monospace,monospace;
+  --font-title:'SW Title','Pixelify Sans VN',ui-monospace,monospace;
+  --font-num:'SW Num','Pixelify Sans VN',ui-monospace,monospace;
+  --font-code:'SW Code','Pixelify Sans VN',ui-monospace,monospace;
+  /* tiêu đề có chữ số ("Ván 3", "2 đấu 2"): số lấy Jersey cho rõ, chữ lấy Handjet (số 0 của Handjet có chấm, nhỏ thì giống 8) */
+  --font-title-num:'SW Num','SW Title','Pixelify Sans VN',ui-monospace,monospace;
+  --fs-xs:16px;--fs-s:17px;--fs-m:19px;--fs-l:22px;--fs-xl:29px;
   /* khoảng cách, viền, vùng bấm tối thiểu */
   --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;
   --bw:4px;--tap:44px;

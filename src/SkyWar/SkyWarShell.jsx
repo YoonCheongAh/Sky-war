@@ -11,6 +11,7 @@ import { GAME_STYLES } from "./skyWarStyles";
 import { THEME_STYLES } from "./skyWarTheme";
 import { ACCOUNT_STYLES } from "./accountStyles";
 import { HUB_STYLES } from "./hub/hubStyles";
+import { FONT_STYLES } from "./fontRoles";
 import { prepareHub } from "./hub/hubArt";
 import { MAP_IDS, getMap } from "./skyWarMaps";
 import { drawMap } from "./skyWarEngine";
@@ -24,7 +25,14 @@ import PilotSetup from "./hub/PilotSetup";
 import HubScreen from "./hub/HubScreen";
 import SkyWarApp from "./SkyWarApp";
 
-const STYLES = THEME_STYLES + GAME_STYLES + ACCOUNT_STYLES + HUB_STYLES;
+/** Nạp đủ 3 font (chữ, tiêu đề, số) trong màn tải: vào sảnh không bị nháy đổi font */
+const loadAllFonts = () => Promise.all([
+  document.fonts?.load("20px 'Pixelify Sans VN'", "Đăng nhập"),
+  document.fonts?.load("20px 'SW Title'", "PHÒNG TUỲ CHỌN"),
+  document.fonts?.load("20px 'SW Num'", "0123456789"),
+  document.fonts?.load("20px 'SW Code'", "SKY WAR"),
+]);
+const STYLES = THEME_STYLES + GAME_STYLES + ACCOUNT_STYLES + HUB_STYLES + FONT_STYLES; // phân vai font đè sau cùng
 // vùng phải luôn thấy trọn khi phóng lấp cửa sổ: các toà nhà ở sảnh / logo + thanh tải
 const HUB_SAFE = { w: 1160, h: 640 }, LOAD_SAFE = { w: 1000, h: 600 };
 const MIN_LOADING = 1200; // ms: không để màn tải chớp qua
@@ -43,7 +51,7 @@ function useAssets() {
       if (alive) setState(s => ({ ...s, done: s.done + 1 }));
     };
     const steps = [
-      step("Đang tải phông chữ…", () => Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 3000))])),
+      step("Đang tải phông chữ…", () => Promise.race([loadAllFonts(), new Promise(r => setTimeout(r, 3000))]).catch(() => {})),
       step("Đang tải máy bay…", loadSprites),
       step("Đang dựng đảo…", () => new Promise(r => setTimeout(() => { prepareHub(); r(); }, 30))),
       // mới: vẽ thử mỗi bản đồ trận một lần lên canvas phụ → nền, sóng biển, ánh nước... dựng sẵn hết

@@ -31,10 +31,20 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 - Token màu, chữ, khoảng cách ở `src/SkyWar/skyWarTheme.js` (`--ink --bg --panel --acc --ok --bad --zone --font-ui --font-title --fs-* --sp-*`…). Không viết mã màu hex trực tiếp vào style mới.
 - CSS gom ở `skyWarStyles.js`, `hub/hubStyles.js`, `accountStyles.js`.
   - Chú ý độ ưu tiên: `.sw-shell .sw-btn` của hub sẽ đè nút trong game, nên phải viết `.sw-shell .sw-btn.sw-btn-danger`.
-- **Font:** Press Start 2P làm vỡ dấu tiếng Việt, nên chữ tiếng Việt dùng **VT323**. Press Start 2P chỉ dùng cho số và chữ không dấu.
+- **Font:** 3 font tự host trong `public/fonts` (đều OFL, có file giấy phép), khai báo `@font-face` trong `index.html`, phân vai tập trung ở `src/SkyWar/fontRoles.js` (ghép CSS sau cùng). Không tải font từ Google nữa.
+  - `--font-ui` **Pixelify Sans VN** (bản Việt hoá, đủ dấu): mọi chữ giao diện. Bản web đã chỉnh số đo dòng (ascent 950 / descent −300, USE_TYPO_METRICS) cho chữ nằm giữa nút; gốc ở `D:\Word - Chain\font\pixelify-sans\pixelify-sans-vn`.
+  - `--font-title` **Handjet 800** (`SW Title`, có tiếng Việt): tiêu đề, nhãn in hoa, h2/h3 hộp thoại.
+  - `--font-num` **Jersey 20** (`SW Num`, unicode-range chỉ chữ số và `+ - . / : % ×`): máu, đạn, giờ, vàng, cấp, chỉ số. Chữ cái trong cùng ô tự rơi về Pixelify. Lý do: chữ số Pixelify "5" giống "S", "2" giống "Z".
+  - `--font-code` **Jersey 20** đủ Latin (`SW Code`): logo SKY WAR, mã phòng (không dấu).
+  - `--font-title-num`: tiêu đề có chữ số ("Ván 3"): số Jersey, chữ Handjet (số 0 của Handjet có chấm, nhỏ thì giống 8).
+  - Chỉ có độ đậm 400, đừng đặt bold. Cỡ chữ tối thiểu 16px (phím `kbd` 14px); thang `--fs-*` = 16/17/19/22/29. Canvas trận vẽ tên bằng `19px 'Pixelify Sans VN'`. Màn tải nạp đủ 4 mặt font (`loadAllFonts` trong SkyWarShell).
+  - Đã loại: Player 2 (không có dấu tiếng Việt, giấy phép demo cấm thương mại), Press Start 2P / VT323 / Silkscreen / Bungee (vỡ dấu hoặc lệch tông pixel).
 - **Stage:**
-  - Hub/đăng nhập/loading truyền `safe` ({w,h}) để phủ kín cửa sổ, chỉ cắt phần biển ở rìa. Trận và phòng không truyền `safe` (giữ nguyên tỉ lệ, thừa thì hiện viền tối).
-  - Thanh HUD và modal bám mép cửa sổ thì bọc trong `<Edges>` (portal của Stage).
+  - Hub/đăng nhập/loading truyền `safe` ({w,h}) để phủ kín cửa sổ, chỉ cắt phần biển ở rìa. Phòng chờ không truyền `safe` (giữ nguyên tỉ lệ, thừa thì hiện viền tối).
+  - Trận/phòng tập dùng `MATCH_SAFE` (trong `SkyWarApp.jsx`): cắt tối đa 24px ngang / 30px dọc rồi giãn một chiều tối đa 10% (`stretch`) để lấp kín. Stage đặt `--crop-x/--crop-y`; HUD trận nằm trong `.sw-view` để lùi vào phần còn thấy, tâm ngắm khi khoá chuột cũng bị chặn trong đó.
+  - Nút Google: mặt nút pixel tự vẽ, nút GIS thật nằm đè lên trong suốt (`.sw-gbtn-real`, kéo giãn bằng scale) nên bấm vẫn qua Google.
+  - Thanh HUD và modal bám mép cửa sổ thì bọc trong `<Edges>` (portal của Stage). Lớp Edges có `--ek` (tỉ lệ khung); HUD sảnh dùng nó để mỗi cụm góc tự co/giãn quanh góc của mình, giữ kích thước thật ~0.85–1.1 lần thiết kế.
+  - HUD sảnh: góc trên trái là thẻ phi công (tên, huy hiệu hạng dạng icon, Lv, EXP), góc trên phải là vàng.
 - **Trong trận:**
   - Không có nút Menu: Esc mở menu (cách chơi, đổi máy bay, cài đặt, rời trận; rời trận phải bấm 2 lần).
   - Dải trên cùng một dòng: thẻ người chơi hai bên, giữa là "Ván N" và ô "Bo m:ss".

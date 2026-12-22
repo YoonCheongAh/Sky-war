@@ -32,9 +32,26 @@ function loadGis() {
   return gisLoading;
 }
 
+const G_LABEL = { signin_with: "Đăng nhập bằng Google", signup_with: "Đăng ký bằng Google", continue_with: "Gắn tài khoản Google" };
+/** Chữ G nhiều màu, vẽ theo ô pixel cho hợp tông game */
+const G_PX = [
+  "..rrrr..", ".rr..rr.", "yy......", "yy..bbbb", "yy....bb", "gg....bb", ".gg..gg.", "..gggg..",
+];
+const G_COL = { r: "#ea4335", y: "#fbbc05", g: "#34a853", b: "#4285f4" };
+function GoogleG() {
+  return (
+    <svg className="sw-gbtn-g" viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden="true">
+      {G_PX.flatMap((row, y) => [...row].map((c, x) => c !== "." && <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill={G_COL[c]} />))}
+    </svg>
+  );
+}
+
+/* đổi: nút Google vẽ lại theo kiểu pixel của game. Nút thật của Google (iframe, bo tròn, chữ Arial)
+   nằm đè lên, trong suốt và kéo giãn phủ kín mặt nút, nên bấm vẫn là bấm vào Google. */
 function GoogleButton({ clientId, onCredential, text = "signin_with" }) {
+  const wrap = useRef(null);
   const box = useRef(null);
-  const [failed, setFailed] = useState(false);
+  const [state, setState] = useState("loading"); // loading | ready | failed
   useEffect(() => {
     gisCallback = onCredential;
   }, [onCredential]);
@@ -48,12 +65,32 @@ function GoogleButton({ clientId, onCredential, text = "signin_with" }) {
         gisClientId = clientId;
       }
       box.current.innerHTML = "";
-      id.renderButton(box.current, { theme: "filled_black", size: "large", shape: "rectangular", text, locale: "vi", width: Math.min(360, box.current.clientWidth || 360) });
-    }).catch(() => { if (alive) setFailed(true); });
+      // offsetWidth: bề rộng chưa nhân tỉ lệ khung (khung co giãn bằng transform)
+      const w = wrap.current?.offsetWidth || 360;
+      id.renderButton(box.current, { theme: "filled_black", size: "large", shape: "rectangular", text, locale: "vi", width: Math.max(200, Math.min(400, w)) });
+      setState("ready");
+    }).catch(() => { if (alive) setState("failed"); });
     return () => { alive = false; };
   }, [clientId, text]);
-  if (failed) return <div className="sw-hint">Không tải được nút Google (mạng chặn?). Dùng tên đăng nhập + mật khẩu nhé.</div>;
-  return <div className="sw-gbtn" ref={box} />;
+  // nút Google tối đa 400px, cao 40px: kéo giãn cho phủ kín mặt nút của mình
+  useEffect(() => {
+    if (state !== "ready") return;
+    const fit = () => {
+      const inner = box.current?.firstElementChild, w = wrap.current;
+      if (!inner || !w || !inner.offsetWidth || !inner.offsetHeight) return;
+      box.current.style.transform = `scale(${w.offsetWidth / inner.offsetWidth},${w.offsetHeight / inner.offsetHeight})`;
+    };
+    fit();
+    const t = setTimeout(fit, 600); // iframe của Google có kích thước sau một nhịp
+    return () => clearTimeout(t);
+  }, [state]);
+  if (state === "failed") return <div className="sw-hint">Không tải được nút Google (mạng chặn?). Dùng tên đăng nhập + mật khẩu nhé.</div>;
+  return (
+    <div className={`sw-gbtn${state === "ready" ? "" : " wait"}`} ref={wrap}>
+      <div className="sw-btn sw-btn-block sw-gbtn-face" aria-hidden="true"><GoogleG />{G_LABEL[text] || G_LABEL.signin_with}</div>
+      <div className="sw-gbtn-real" ref={box} />
+    </div>
+  );
 }
 
 /* ── Chọn ảnh đại diện: 12 chân dung pixel + ảnh Gmail (nếu tài khoản có) ── */

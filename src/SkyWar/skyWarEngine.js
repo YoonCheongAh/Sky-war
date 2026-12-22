@@ -270,7 +270,7 @@ export function drawPlaneLabel(g, p, name, colors, isMe, team) {
   g.fillRect(x, y, fill, 6);
   g.fillStyle = "rgba(255,255,255,0.45)";
   g.fillRect(x, y, fill, 2);
-  g.font = "22px VT323, monospace";
+  g.font = "19px 'Pixelify Sans VN', monospace";
   g.textAlign = "center";
   g.lineWidth = 5;
   g.lineJoin = "round";

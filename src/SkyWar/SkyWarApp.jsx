@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
-import { loadFonts } from "../shared/gameUi";
 import { loadSavedCfg, loadShipLocal } from "./skyWarConfig";
 import { createSkyRoom, joinSkyRoom, listenSkyMeta, leaveSkyRoom, holdSkyRoom } from "./skyWarService";
 import SkyWarGame from "./SkyWarGame";
-import Stage from "./hub/Stage";
+import Stage, { STAGE_W, STAGE_H } from "./hub/Stage";
 import { SEA } from "./hub/hubMap";
 import RoomScreen from "./room/RoomScreen";
 import { playMusic } from "./skyWarMusic";
 
-// Font pixel có đủ dấu tiếng Việt (Press Start 2P chỉ dùng cho tên game, mã phòng, số)
-loadFonts("https://fonts.googleapis.com/css2?family=VT323&display=swap");
+/** Màn trận: lấp kín cửa sổ, chỉ cắt tối đa ~1 thân máy bay ở mép (24px ngang, 30px dọc), rồi giãn thêm tối đa 10%.
+    Cửa sổ lệch tỉ lệ hơn nữa (vd. 21:9) thì phần dư hiện nền bản đồ mờ */
+const MATCH_SAFE = { w: STAGE_W - 48, h: STAGE_H - 60, stretch: 1.1 };
+
 
 
 /**
@@ -76,7 +77,7 @@ export default function SkyWarApp({ onExit, joinCode = "", practice = false }) {
     const me = { name: displayName || "Bạn", avatar, online: true, ship: loadShipLocal() };
     return (
       // đổi: trận đấu nằm trong khung 1280×720 như sảnh và phòng chờ (trước là trang cuộn, canvas co nhỏ)
-      <Stage bg="#12142a" label="Phòng tập">
+      <Stage bg="#12142a" label="Phòng tập" safe={MATCH_SAFE}>
         <SkyWarGame practice myRole="player1" meta={{ players: { player1: me } }} onLeave={() => onExit?.()} />
       </Stage>
     );
@@ -114,7 +115,7 @@ export default function SkyWarApp({ onExit, joinCode = "", practice = false }) {
   /* ════════ Trong trận ════════ */
   if (meta.status === "playing" && meta.sky) {
     return (
-      <Stage bg="#12142a" label={`Trận đấu, phòng ${roomId}`}>
+      <Stage bg="#12142a" label={`Trận đấu, phòng ${roomId}`} safe={MATCH_SAFE}>
         <SkyWarGame roomId={roomId} myRole={myRole} meta={meta} onLeave={handleLeave} />
       </Stage>
     );

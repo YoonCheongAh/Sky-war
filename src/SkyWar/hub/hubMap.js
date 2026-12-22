@@ -35,8 +35,8 @@ export const HUB_MAP = {
     "......GGGGGGGG......",
     "....GGGGGGGGGGGG....",
     "...GGGGGGGGGGGGG....",
-    "...GGGGGGGGGGGGG..GG",
-    "..GGGGGGGGGGGGGG..GG",
+    "...GGGGGGGGGGGGG..G.", // đảo nhỏ không chạm mép phải (cửa sổ rộng hơn khung thì khỏi bị cắt thẳng)
+    "..GGGGGGGGGGGGGG..G.",
     "...GGGGGGGGGGGGG....",
     "....GGGGGGGGGGGG....",
     ".....GGGGGGGGGG.....",

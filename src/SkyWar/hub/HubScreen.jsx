@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────────
-   Sảnh đảo: thanh phi công phía trên (cấp, EXP, vàng, hạng), thanh lệnh phía dưới
+   Sảnh đảo: thẻ phi công góc trên trái (tên, huy hiệu hạng, cấp, EXP), vàng góc trên phải, thanh lệnh phía dưới
    (vào phòng bằng mã, tài khoản, nhạc, đăng xuất). Bấm toà nhà để vào từng khu.
 ───────────────────────────────────────────── */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -15,7 +15,10 @@ import { Edges } from "./Stage";
 
 const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
 const PRACTICED_KEY = "skywar_practiced";
-const CoinIcon = () => <BitIcon rows={COIN} size={3} colors={{ "#": "#b07a0c", y: "#ffbd20", w: "#fff3c4" }} />;
+const CoinIcon = () => <BitIcon rows={COIN} size={5} colors={{ "#": "#b07a0c", y: "#ffbd20", w: "#fff3c4" }} />;
+/** Huy hiệu hạng (khiên). Chưa có hạng thì khiên xám có dấu ? */
+const SHIELD = [".#######.", "#wssssss#", "#ws???ss#", "#s?sss?s#", "#ssss?ss#", "#sss?sss#", ".#sssss#.", ".#ss?ss#.", "..#sss#..", "...###..."];
+const RankIcon = () => <BitIcon rows={SHIELD} size={2} colors={{ "#": "#2a2f42", s: "#8a92ab", w: "#c9cede", "?": "#e9ecf3" }} />;
 
 /** Hộp chọn khi bấm Đấu thường */
 function ArenaMenu({ onClose, onCustom, onSoon }) {
@@ -79,28 +82,32 @@ export default function HubScreen({ onGo }) {
 
   const lv = user?.level ?? 1;
   const bar = levelBar(lv, user?.exp ?? 0);
+  const gold = (user?.gold ?? 0).toLocaleString("vi-VN");
+  const rankName = user?.rank || "Chưa xếp"; // rank làm ở đợt 3
   return (
     <div className="sw-hubscreen">
       <HubIsland onPick={pick} hintId={newbie ? "hangar" : null} />
 
       {/* đổi: thanh trên/dưới, thông báo và hộp thoại bám mép cửa sổ thay vì mép khung 16:9 */}
       <Edges>
+      {/* đổi: thẻ phi công chỉ còn tên + EXP, hạng thành huy hiệu nhỏ cạnh tên; vàng sang góc phải */}
       <header className="sw-hud-top">
         <div className="sw-me sw-panel">
           <UserAvatar className="sw-me-av" name={user?.name} avatar={user?.avatar || "/none.png"} />
           <div className="sw-me-info">
-            <div className="sw-me-name"><b>{user?.name}</b><span className="sw-lv">Lv {lv}</span></div>
+            <div className="sw-me-name">
+              <b title={user?.name}>{user?.name}</b>
+              <span className="sw-me-rank" title={`Hạng: ${rankName}`} aria-label={`Hạng: ${rankName}`} role="img"><RankIcon /></span>
+              <span className="sw-lv">Lv {lv}</span>
+            </div>
             <div className="sw-exp" role="meter" aria-label="Kinh nghiệm" aria-valuemin={0} aria-valuemax={bar.need || 1} aria-valuenow={bar.have}>
               <i style={{ width: `${bar.frac * 100}%` }} />
               <span>{bar.max ? "Cấp tối đa" : `${bar.have} / ${bar.need} EXP`}</span>
             </div>
           </div>
         </div>
-        <div className="sw-res sw-panel" title="Vàng">
-          <CoinIcon /><b>{(user?.gold ?? 0).toLocaleString("vi-VN")}</b>
-        </div>
-        <div className="sw-res sw-panel" title="Hạng">
-          <span className="sw-res-label">Hạng</span><b>Chưa xếp</b>
+        <div className="sw-res sw-panel" title="Vàng" aria-label={`Vàng: ${gold}`}>
+          <CoinIcon /><b>{gold}</b>
         </div>
       </header>
 

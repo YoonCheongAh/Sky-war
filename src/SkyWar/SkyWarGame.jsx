@@ -221,8 +221,11 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       const m = mouseRef.current;
       if (document.pointerLockElement === canvas) { // chuột đã khoá: chỉ có độ dịch, tự cộng dồn và chặn ở mép
         if (e.type !== "pointermove") return;
-        m.x = Math.max(0, Math.min(W, m.x + (e.movementX / r.width) * W));
-        m.y = Math.max(0, Math.min(H, m.y + (e.movementY / r.height) * H));
+        // chặn trong phần khung còn thấy được (màn trận lấp kín cửa sổ thì mép khung có thể bị cắt)
+        const x0 = Math.max(0, (-r.left / r.width) * W), x1 = Math.min(W, ((innerWidth - r.left) / r.width) * W);
+        const y0 = Math.max(0, (-r.top / r.height) * H), y1 = Math.min(H, ((innerHeight - r.top) / r.height) * H);
+        m.x = Math.max(x0, Math.min(x1, m.x + (e.movementX / r.width) * W));
+        m.y = Math.max(y0, Math.min(y1, m.y + (e.movementY / r.height) * H));
         m.has = true;
         return;
       }
@@ -286,7 +289,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
     canvas.height = H * dpr;
     g.imageSmoothingEnabled = false; // giữ điểm ảnh sắc nét khi phóng to
     loadSprites().catch(() => {});
-    document.fonts?.load("22px VT323").catch(() => {});
+    document.fonts?.load("19px 'Pixelify Sans VN'").catch(() => {});
     const calm = prefersReducedMotion();
     const clock = clockOf(practice);
     const timers = [];
@@ -1151,6 +1154,9 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       <canvas ref={canvasRef} className="sw-canvas" role="img" tabIndex={-1} onContextMenu={e => e.preventDefault()}
         aria-label="Chiến trường Sky War nhìn từ trên cao. WASD hoặc mũi tên để bay, rê chuột để ngắm, chuột trái để bắn, chuột phải hoặc E để phóng tên lửa, Esc mở menu." />
 
+      {/* mới: lớp HUD chỉ phủ phần khung còn thấy được (màn trận lấp kín cửa sổ, mép khung có thể bị cắt) */}
+      <div className="sw-view">
+
       {/* ── mới: dải trên — người chơi hai bên, giữa là ván / bo ── */}
       <header className={`sw-strip${hud.underStrip ? " under" : ""}`}>
         <div className="sw-strip-side">{strip(homeSide, ordered.slice(0, half))}</div>
@@ -1374,6 +1380,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           )}
         </Modal>
       )}
+      </div>
     </div>
   );
 }
