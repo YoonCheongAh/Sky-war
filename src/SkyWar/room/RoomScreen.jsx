@@ -9,7 +9,7 @@ import { useState } from "react";
 import { SLOTS, TEAM_IDS, TEAM_MAX, COLOR_IDS, colorOf, teamInfo, onlineRoles, assignShips, lookOfShip, teamOf, shipName, kindOf, startProblem } from "../skyWarTeams";
 import { DEFAULT_CFG, resetCfg, saveCfgLocal, saveShipLocal } from "../skyWarConfig";
 import { MAPS } from "../skyWarMaps";
-import { startMatch, setCfgField, setCfgAll, pickShip, setTeam, setTeamColor, randomTeams, MAX_PLAYERS } from "../skyWarService";
+import { startMatch, setCfgField, setCfgAll, pickShip, setTeam, setTeamColor, randomTeams, setRoomOpen, MAX_PLAYERS } from "../skyWarService";
 import SkyWarSettings from "../SkyWarSettings";
 import PlanePicker from "../PlanePicker";
 import PixelSprite from "../PixelSprite";
@@ -144,9 +144,15 @@ export default function RoomScreen({ roomId, myRole, meta, onLeave }) {
           <li><span>Đạn đầu ván</span><b>{cfg.ammoStart} viên</b></li>
           <li><span>Bo thu sau</span><b>{cfg.zoneAfter ? `${Math.round(cfg.zoneAfter / 6) / 10} phút` : "Tắt"}</b></li>
         </ul>
-        {custom && <p className="sw-room-custom">Luật đã chỉnh: trận không tính EXP và vàng.</p>}
+        {custom && <p className="sw-room-custom">Luật đã chỉnh so với mặc định.</p>}
         <button className="sw-btn sw-btn-block" onClick={() => setModal("rules")}>{isHost ? "Chỉnh bản đồ & luật" : "Xem luật chi tiết"}</button>
         {isTeam && isHost && <button className="sw-btn sw-btn-block sw-btn-sm" disabled={online.length < 2} onClick={() => randomTeams(roomId)}>Chia phe ngẫu nhiên</button>}
+        {isHost && !meta.mm && (
+          <label className="sw-room-open">
+            <input type="checkbox" checked={meta.open !== false} onChange={e => setRoomOpen(e.target.checked)} />
+            Hiện trong Danh sách phòng
+          </label>
+        )}
       </section>
 
       {/* ── Máy bay của mình ── */}
@@ -188,7 +194,7 @@ export default function RoomScreen({ roomId, myRole, meta, onLeave }) {
         <Modal title="Bản đồ và luật" wide onClose={() => setModal(null)}>
           <SkyWarSettings cfg={cfg} onChange={isHost ? changeCfg : null}
             onReset={() => { const c = resetCfg(cfg); setCfgAll(roomId, c); saveCfgLocal(c); }}
-            note={isHost ? "Bạn là chủ phòng: chỉnh tự do trước khi cất cánh. Đổi luật thì trận không tính EXP / vàng." : `Chỉ ${players[host]?.name ?? "chủ phòng"} được chỉnh.`} />
+            note={isHost ? "Bạn là chủ phòng: chỉnh tự do trước khi cất cánh. Phòng tuỳ chọn không có thưởng vàng / EXP (chỉ Ghép tự do mới có)." : `Chỉ ${players[host]?.name ?? "chủ phòng"} được chỉnh.`} />
         </Modal>
       )}
       {modal === "plane" && (

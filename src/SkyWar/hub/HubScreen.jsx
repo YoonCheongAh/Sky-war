@@ -12,6 +12,7 @@ import { levelBar } from "../skyWarProgress";
 import { BitIcon } from "../SkyWarArt";
 import HubIsland from "./HubIsland";
 import { Edges } from "./Stage";
+import RoomList from "../arena/RoomList";
 
 const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
 const PRACTICED_KEY = "skywar_practiced";
@@ -21,7 +22,7 @@ const SHIELD = [".#######.", "#wssssss#", "#ws???ss#", "#s?sss?s#", "#ssss?ss#",
 const RankIcon = () => <BitIcon rows={SHIELD} size={2} colors={{ "#": "#2a2f42", s: "#8a92ab", w: "#c9cede", "?": "#e9ecf3" }} />;
 
 /** Hộp chọn khi bấm Đấu thường */
-function ArenaMenu({ onClose, onCustom, onSoon }) {
+function ArenaMenu({ onClose, onCustom, onQueue, onList }) {
   useEffect(() => {
     const k = e => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", k);
@@ -32,15 +33,13 @@ function ArenaMenu({ onClose, onCustom, onSoon }) {
       <div className="sw-modal sw-card-box sw-menu" role="dialog" aria-modal="true" aria-labelledby="sw-arena-h">
         <button className="sw-btn sw-modal-x" onClick={onClose} aria-label="Đóng">✕</button>
         <h2 id="sw-arena-h">Đấu thường</h2>
-        <button className="sw-menu-item" onClick={onSoon} autoFocus>
-          <b>Ghép tự do 2 đấu 2</b>
-          <span>Luôn đủ 4 người. Rủ tối đa 3 bạn vào tổ bay, còn thiếu thì ghép người lạ. Luật chuẩn, có EXP và vàng.</span>
-          <em>Sắp ra mắt</em>
+        <button className="sw-menu-item" onClick={onQueue} autoFocus>
+          <b>Ghép tự do</b>
+          <span>Lập tổ bay (rủ tối đa 3 bạn), chọn 2 đấu 2 hoặc đấu đơn rồi tìm trận. Luật chuẩn, có vàng và EXP; đi cùng tổ +15%.</span>
         </button>
-        <button className="sw-menu-item" onClick={onSoon}>
+        <button className="sw-menu-item" onClick={onList}>
           <b>Danh sách phòng</b>
-          <span>Xem các phòng đang chờ và vào chơi cùng.</span>
-          <em>Sắp ra mắt</em>
+          <span>Xem các phòng tuỳ chọn đang chờ và vào chơi cùng.</span>
         </button>
         <button className="sw-menu-item" onClick={onCustom}>
           <b>Tạo phòng tuỳ chọn</b>
@@ -57,6 +56,7 @@ export default function HubScreen({ onGo }) {
   const [toast, setToast] = useState("");
   const [acc, setAcc] = useState(false);
   const [arena, setArena] = useState(false);
+  const [list, setList] = useState(false);
   const toastTimer = useRef(0);
 
   const say = useCallback(text => {
@@ -128,7 +128,9 @@ export default function HubScreen({ onGo }) {
       </footer>
 
       {toast && <div className="sw-toast" role="status">{toast}</div>}
-      {arena && <ArenaMenu onClose={() => setArena(false)} onCustom={() => { setArena(false); onGo({ screen: "custom" }); }} onSoon={() => say("Chế độ này sắp ra mắt!")} />}
+      {arena && <ArenaMenu onClose={() => setArena(false)} onCustom={() => { setArena(false); onGo({ screen: "custom" }); }}
+        onQueue={() => { setArena(false); onGo({ screen: "queue" }); }} onList={() => { setArena(false); setList(true); }} />}
+      {list && <RoomList onClose={() => setList(false)} onJoin={id => { setList(false); onGo({ screen: "custom", joinCode: id }); }} />}
       {acc && <AccountModal mode="account" onMode={() => {}} onClose={() => setAcc(false)} />}
       </Edges>
     </div>

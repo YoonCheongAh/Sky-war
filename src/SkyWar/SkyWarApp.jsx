@@ -24,6 +24,8 @@ export default function SkyWarApp({ onExit, joinCode = "", practice = false }) {
 
   /* Hết trận → lấy lại thành tích tài khoản (máy chủ vừa cộng) */
   const matchOver = meta?.sky?.phase === "matchEnd";
+  const pvpIn = !!meta?.sky?.pvp?.rewards?.[myRole];
+  useEffect(() => { if (pvpIn) refresh(); }, [pvpIn, refresh]);
   useEffect(() => {
     if (!isLoggedIn || !matchOver) return;
     const t = setTimeout(refresh, 1500);

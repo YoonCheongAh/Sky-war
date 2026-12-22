@@ -2,7 +2,7 @@
    Ải viễn chinh: bản đồ các ải → chọn máy bay → xuất kích (SkyWarGame chạy offline) → nhận thưởng.
    Máy chủ cấp vé (kèm bảng rơi mảnh) lúc xuất kích và chỉ cộng vàng + EXP + mảnh khi vé hợp lệ (server/src/progress.js).
 ───────────────────────────────────────────── */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import Stage from "../hub/Stage";
 import { SEA } from "../hub/hubMap";
@@ -22,6 +22,7 @@ import {
 import { HelperFace, Scrap, Shard, Wallet } from "../shop/HelperArt";
 import { createExpRoom, joinSkyRoom } from "../skyWarService";
 import CoopRoom from "./CoopRoom";
+import { NODES, REGIONS, ART_W, ART_H, ART_OX, ART_OY, mapArtUrl, cloudArtUrl } from "./exMapArt";
 
 const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
 const Coin = ({ size = 3 }) => <BitIcon rows={COIN} size={size} colors={{ "#": "#b07a0c", y: "#ffbd20", w: "#fff3c4" }} />;
@@ -30,8 +31,6 @@ const Skull = () => <BitIcon rows={SKULL} size={3} colors={{ o: "#2a2f42", w: "#
 const vn = n => n.toLocaleString("vi-VN");
 const mmss = ms => { const n = Math.round(ms / 1000); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`; };
 
-/* Vị trí 10 nút ải trên bản đồ (khung 740×520), đường đi uốn lượn từ dưới trái lên trên phải */
-const NODES = [[70, 450], [190, 395], [130, 285], [255, 210], [385, 270], [515, 345], [640, 275], [600, 160], [470, 95], [665, 70]];
 
 /** Biểu tượng một con quái trong đợt */
 function FoeIcon({ code }) {
@@ -44,10 +43,32 @@ function FoeIcon({ code }) {
   );
 }
 
-function StageMap({ cleared, sel, onSel }) {
+function StageMap({ cleared, sel, onSel, ship }) {
   const pts = NODES.map(([x, y]) => `${x},${y}`).join(" ");
+  const art = useMemo(() => mapArtUrl(cleared), [cleared]);
+  const cloud = useMemo(() => cloudArtUrl(), []);
+  const next = Math.min(cleared + 1, STAGES.length);
+  const [nx, ny] = NODES[next - 1];
+  const [bx, by] = NODES[9];
   return (
     <div className="sw-exmap" role="radiogroup" aria-label="Các ải">
+      <img className="sw-exmap-art" src={art} alt="" aria-hidden="true" width={ART_W} height={ART_H} style={{ left: -ART_OX, top: -ART_OY }} />
+      {REGIONS.map(r => {
+        const locked = Math.min(...r.stages) > cleared + 1;
+        return (
+          <span key={r.id} className={`sw-exregion ${r.theme}${locked ? " locked" : ""}`} style={{ left: r.tag[0], top: r.tag[1] }} aria-hidden="true">
+            {locked ? "Chưa khám phá" : r.label}
+          </span>
+        );
+      })}
+      <div className="sw-exmap-sky" aria-hidden="true">
+        {[[0, 40, 0], [1, 230, -14], [2, 410, -27], [3, 150, -40]].map(([i, y, d]) => (
+          <span key={i} className="sw-excloud" style={{ top: y, animationDelay: `${d}s`, backgroundImage: `url(${cloud})` }} />
+        ))}
+      </div>
+      <span className="sw-expatrol" style={{ left: bx, top: by }} aria-hidden="true">
+        <span><PixelSprite sheet="ship" i={12} scale={1} /></span>
+      </span>
       <svg className="sw-exmap-path" viewBox="0 0 740 520" aria-hidden="true">
         <polyline points={pts} />
       </svg>
@@ -64,6 +85,9 @@ function StageMap({ cleared, sel, onSel }) {
           </button>
         );
       })}
+      <span className="sw-exme" style={{ left: nx, top: ny }} aria-hidden="true" title="Bạn ở đây">
+        <PixelSprite sheet="ship" i={ship} scale={1.25} />
+      </span>
     </div>
   );
 }
@@ -296,7 +320,7 @@ export default function ExpeditionApp({ onExit }) {
         <div className="sw-exbody">
           <section className="sw-panel sw-exmap-wrap" aria-label={chapter.name}>
             <p className="sw-exmap-note"><b>{chapter.name}</b> · đã qua <span className="sw-num">{Math.min(cleared, STAGES.length)}/{STAGES.length}</span> · {chapter.note}</p>
-            <StageMap cleared={cleared} sel={sel} onSel={setSel} />
+            <StageMap cleared={cleared} sel={sel} onSel={setSel} ship={ship} />
           </section>
           <StageDetail n={sel} cleared={cleared} user={user} ship={ship} onShip={onShip} onGo={() => go(sel)} busy={busy} err={err} />
         </div>

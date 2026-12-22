@@ -28,6 +28,7 @@ import ExpeditionApp from "./expedition/ExpeditionApp";
 import ShopScreen from "./shop/ShopScreen";
 import HangarScreen from "./shop/HangarScreen";
 import SkyWarApp from "./SkyWarApp";
+import QueueScreen from "./arena/QueueScreen";
 
 /** Nạp đủ 3 font (chữ, tiêu đề, số) trong màn tải: vào sảnh không bị nháy đổi font */
 const loadAllFonts = () => Promise.all([
@@ -133,10 +134,11 @@ export default function SkyWarShell() {
   if (place.screen === "expedition") return <ExpeditionApp onExit={toHub} />;
   if (place.screen === "shop") return <Stage bg="#262c42" label="Cửa hàng"><ShopScreen onExit={toHub} /></Stage>;
   if (place.screen === "hangar") return <Stage bg="#262c42" label="Xưởng máy bay"><HangarScreen onExit={toHub} /></Stage>;
+  if (place.screen === "queue") return <QueueScreen onExit={toHub} onMatched={room => setPlace({ screen: "custom", joinCode: room, back: "queue" })} />;
   if (place.screen === "custom" || place.screen === "practice") {
     return (
       <SkyWarApp key={`${place.screen}-${place.joinCode ?? ""}`} practice={place.screen === "practice"} joinCode={place.joinCode}
-        onExit={() => setPlace({ screen: "hub" })} />
+        onExit={() => setPlace({ screen: place.back ?? "hub" })} />
     );
   }
   return <Stage bg={SEA} label="Sảnh Sky War" safe={HUB_SAFE}><HubScreen onGo={setPlace} /></Stage>;

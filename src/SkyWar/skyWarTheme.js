@@ -17,6 +17,7 @@ export const THEME_STYLES = `
   /* nhấn */
   --acc:#ffbd20;--acc-hi:#ffce52;--acc-lt:#ffe39a;--acc-dk:#d08f00;
   --ok:#b6d53c;--ok-lt:#d6ec7c;--ok-dk:#92b115;--warn:#ffe066;
+  --sea-map:#3f9bcf;--neon-pink:#ff5fc8;
   --bad:#8e2a15;--bad-hi:#fc683b;--bad-lt:#ffb09a;--err:#a5321a;
   --zone:#4b2080;--zone-mid:#b06bff;--zone-lt:#e9c8ff;
   --sky:#8bd3e6;--sky2:#64bcd9;--exp:#7fd0ff;

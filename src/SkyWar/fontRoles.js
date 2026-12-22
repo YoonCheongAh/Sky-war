@@ -19,7 +19,9 @@ export const FONT_STYLES = `
 
 /* Con số (chữ cái đi kèm như "Lv", "EXP", "ván" vẫn hiện bằng Pixelify) */
 .sw-lv,.sw-exp span,.sw-res b,.sw-mine-bar b,.sw-ammo-n,.sw-ammo-max,.sw-zone b,.sw-count,.sw-num,.sw-gain,
-.sw-room-rules b,.sw-load-bar span,.sw-stats td,.sw-stats-wins,.sw-acc-stat b{font-family:var(--font-num);}
+.sw-room-rules b,.sw-load-bar span,.sw-stats td,.sw-stats-wins,.sw-acc-stat b,
+/* câu có chữ số (luật, giờ chờ): chữ cái tự rơi về Pixelify */
+.sw-party-note,.sw-party-modebtn span,.sw-queue-n,.sw-queue-rw small,.sw-dtest-note,.sw-dtest-detail li b{font-family:var(--font-num);}
 
 /* Logo & mã phòng (Latin không dấu) */
 .sw-logo,.sw-code strong,.sw-room-code strong,.sw-map-q{font-family:var(--font-code);}

@@ -17,6 +17,7 @@ import { users } from "./db.js";
 import { cleanOwned, cleanEquip } from "../../src/SkyWar/skyWarHelpers.js";
 import { cleanPlanes } from "../../src/SkyWar/skyWarHangar.js";
 import { REPLAY_CAP, vnDay } from "../../src/SkyWar/skyWarExpedition.js";
+import { PVP_CAP } from "../../src/SkyWar/skyWarArena.js";
 
 const scrypt = promisify(scryptCb);
 const TOKEN_DAYS = 30;
@@ -97,6 +98,7 @@ export function publicUser(u) {
     // ải viễn chinh đã qua + lượt thưởng lặp lại còn lại hôm nay
     helpers: cleanOwned(u.helpers), equip: cleanEquip(u.equip, u.helpers),
     planes: cleanPlanes(u.planes), scrap: u.scrap ?? 0, shards: u.shards ?? 0,
+    pvpLeft: Math.max(0, PVP_CAP - (u.pvp?.day === vnDay() ? u.pvp?.n ?? 0 : 0)),
     exped: { cleared: u.exped?.cleared ?? 0, replaysLeft: Math.max(0, REPLAY_CAP - (u.exped?.day === vnDay() ? u.exped?.n ?? 0 : 0)) },
   };
 }

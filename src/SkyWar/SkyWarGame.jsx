@@ -1,3 +1,4 @@
+import DroneTester from "./shop/DroneTester";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { on as onNet, send as sendNet } from "./skyWarNet";
 import UserAvatar from "../components/UserAvatar";
@@ -12,7 +13,7 @@ import {
 import {
   SLOTS, TEAM_IDS, onlineRoles, teamInfo, lookIn, shipIn, sideOf, sameTeam, isAlly, spawnOf, randomSpawns, startProblem,
 } from "./skyWarTeams";
-import { planeCfg, activeHelpers } from "./skyWarHangar";
+import { planeCfg, activeHelpers, testGear } from "./skyWarHangar";
 import { helperOf } from "./skyWarHelpers";
 import { stepDrones, drawDrones, drawDroneShadows } from "./skyWarDroneArt";
 import { drawLootPops, SCRAP_ROWS, SCRAP_COLORS, SHARD_ROWS, SHARD_COLORS } from "./skyWarLootArt";
@@ -120,6 +121,24 @@ function practiceSky(round, cfg, prevMap) {
  * `expedition` = { stage, onResult } ải viễn chinh offline: quái bay vào theo đợt và bắn lại, một mạng.
  *   onResult({ won, ms, kills }) gọi một lần khi thắng (hạ hết đợt cuối) hoặc thua (bị hạ).
  */
+/** Thưởng trận ghép tự do (máy chủ cộng, gửi về trong sky.pvp) */
+function PvpReward({ r }) {
+  return (
+    <div className="sw-exgot sw-pvpgot" role="status">
+      {!r ? <span>Đang cộng thưởng…</span>
+        : r.error ? <span className="sw-load-err">{r.error}</span>
+        : r.capped ? <span>Hết lượt trận có thưởng hôm nay.</span> : (
+          <>
+            <em>Thưởng trận ghép</em>
+            <b className="sw-num">+{r.gold} vàng</b>
+            <b className="sw-exreward-exp sw-num">+{r.exp} EXP</b>
+            {r.up > 0 && <strong>Lên cấp {r.level}!</strong>}
+          </>
+        )}
+    </div>
+  );
+}
+
 export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, practice = false, expedition = null }) {
   const exped = expedition?.stage ?? 0;
   const offline = practice || !!exped;
@@ -153,6 +172,9 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
   const foeNetRef = useRef(null);   // ải đánh cùng nhau: quái trong gói vị trí { f, x }
   const fkillQueueRef = useRef([]); // ải đánh cùng nhau: máy chủ báo quái bị hạ (kèm mảnh rơi)
   const [infAmmo, setInfAmmo] = useState(true);
+  // phòng tập: thử trợ thủ (không lưu vào tài khoản)
+  const [baseGear] = useState(() => onlineMeta?.players?.[myRole]?.gear ?? null);
+  const [dronePicks, setDronePicks] = useState(() => [0, 1].map(i => baseGear?.h?.[i] ?? null));
   const infAmmoRef = useRef(infAmmo);
   const [hud, setHud] = useState({ hp: {}, alive: {}, eff: {}, ammo: 0, kills: 0, now: 0 });
   const [feed, setFeed] = useState([]);
@@ -1537,6 +1559,9 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
               {sky.matchWinner === mySide ? `${teams ? "Phe bạn" : "Bạn"} vô địch!` : sky.matchWinner ? `${sideName(sky.matchWinner)} vô địch!` : "Trận đấu kết thúc"}
             </h2>
             {board}
+            {meta?.mm && (sky.pvp?.none
+              ? <p className="sw-card-sub">Trận bỏ dở (có người thoát) nên không tính thưởng.</p>
+              : <PvpReward r={sky.pvp?.rewards?.[myRole]} />)}
             {cantRematch && <p className="sw-card-sub">Chưa chơi lại được: {cantRematch.toLowerCase()}</p>}
             {!cantRematch && (
               <p className="sw-card-sub" role="status">
@@ -1547,7 +1572,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
             <div className="sw-card-actions">
               <button className={`sw-btn${agreed ? "" : " sw-btn-primary"}`} disabled={busy || !!cantRematch} aria-pressed={agreed}
                 onClick={() => act(() => voteRematch(roomId, myRole, !agreed))}>{agreed ? "Huỷ chơi lại" : "Chơi lại"} ({voters - waitingFor.length}/{voters})</button>
-              {isHost && <button className="sw-btn" disabled={busy} title="Đưa cả phòng về phòng chờ"
+              {isHost && !meta?.mm && <button className="sw-btn" disabled={busy} title="Đưa cả phòng về phòng chờ"
                 onClick={() => act(() => backToLobby(roomId, players))}>Về phòng chờ</button>}
               <button className="sw-btn sw-btn-ghost" onClick={onLeave}>Thoát</button>
             </div>
@@ -1570,6 +1595,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
                     <button className="sw-btn" onClick={() => setMenu("plane")}>Đổi máy bay</button>
                     <button className="sw-btn" onClick={() => setMenu("cfg")}>Chỉnh chỉ số</button>
                   </div>
+                  <button className="sw-btn sw-btn-block" onClick={() => setMenu("drone")}>Thử trợ thủ (drone)</button>
                   <div className="sw-gmenu-row">
                     <button className="sw-btn" aria-pressed={infAmmo} onClick={() => setInfAmmo(v => !v)}>Đạn vô hạn: {infAmmo ? "Bật" : "Tắt"}</button>
                     <button className="sw-btn" disabled={!!sky.zoneAt}
@@ -1629,6 +1655,11 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
                   <PlanePicker players={players} role={myRole} cfg={{ ...cfg, mode: "solo" }}
                     onPick={ship => { saveShipLocal(ship); setLocalRef.current?.(m => ({ ...m, players: { [myRole]: { ...m.players[myRole], ship } } })); }} />
                 </>
+              )}
+              {menu === "drone" && practice && (
+                <DroneTester picks={dronePicks}
+                  onPicks={next => { setDronePicks(next); setLocalRef.current?.(m => ({ ...m, players: { [myRole]: { ...m.players[myRole], gear: testGear(baseGear, next) } } })); }}
+                  onReset={() => { const g = baseGear; setDronePicks([0, 1].map(i => g?.h?.[i] ?? null)); setLocalRef.current?.(m => ({ ...m, players: { [myRole]: { ...m.players[myRole], gear: g } } })); }} />
               )}
               {menu === "cfg" && practice && (
                 <SkyWarSettings practice cfg={cfg} onChange={changeCfg}

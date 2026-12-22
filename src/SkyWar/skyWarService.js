@@ -47,9 +47,24 @@ export async function createExpRoom(stage, { ship } = {}) {
 export const startCoop = () => request("start").then(r => (r.ok ? true : Promise.reject(new Error(r.err || "Chưa xuất kích được."))));
 export const setExpStage = stage => request("expStage", { stage }).then(r => (r.ok ? true : Promise.reject(new Error(r.err || "Không đổi được ải."))));
 
+/** Đấu thường: danh sách phòng tuỳ chọn đang mở, chủ phòng ẩn/hiện phòng */
+export const listRooms = () => request("list").then(r => (r.ok ? r.rooms : Promise.reject(new Error(r.err || "Không tải được danh sách phòng."))));
+export const setRoomOpen = open => tryAsk("open", { open });
+/** Tổ bay + ghép tự do. Máy chủ đẩy "party" { party | null }, "queue" { n, need, wait, mode }, "matched" { room, role } */
+const must = fb => r => (r.ok ? r : Promise.reject(new Error(r.err || fb)));
+export const partyOpen = () => request("party").then(must("Chưa lập được tổ bay."));
+export const partyJoin = code => request("pjoin", { code }).then(must("Không vào được tổ bay."));
+export const partyLeave = () => request("pleave");
+export const partyMode = mode => request("pmode", { mode }).then(must("Không đổi được chế độ."));
+export const joinQueue = () => request("queue").then(must("Chưa tìm trận được."));
+export const leaveQueue = () => request("unqueue");
+export const onParty = fn => on("party", fn);
+export const onQueue = fn => on("queue", fn);
+export const onMatched = fn => on("matched", fn);
+
 /** Nghe trạng thái phòng (phòng chờ + ván đấu) */
 export function listenSkyMeta(roomId, cb) {
-  const toState = m => ({ status: m.status, players: m.players, sky: m.sky, skycfg: m.skycfg, cfg: normCfg(m.skycfg), exped: m.exped ?? 0 });
+  const toState = m => ({ status: m.status, players: m.players, sky: m.sky, skycfg: m.skycfg, cfg: normCfg(m.skycfg), exped: m.exped ?? 0, open: m.open !== false, mm: !!m.mm });
   const lost = () => cb({ status: "lost", players: {}, sky: null, skycfg: null, cfg: normCfg(null) });
   if (lastMeta?.room === roomId) cb(toState(lastMeta));
   const offs = [

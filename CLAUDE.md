@@ -20,7 +20,7 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
   - `SkyWarApp.jsx`: phòng và trận. `SkyWarGame.jsx`: canvas trận + HUD + menu Esc.
   - `hub/`: `Stage.jsx` (sân khấu 1280×720 co giãn), Hub, đảo, màn đăng nhập, loading, `Modal.jsx` dùng chung.
   - `room/RoomScreen.jsx`; `skyWarEngine.js` / `skyWarAmbient.js` / `skyWarSprites.js` (vẽ); `skyWarPhysics.js` (luật + hằng số dùng chung với server); `skyWarMaps.js`; `skyWarNet.js` (WebSocket).
-  - `expedition/ExpeditionApp.jsx`: bản đồ 10 ải, chọn máy bay, xin vé, kết quả. `shop/ShopScreen.jsx`: cửa hàng trợ thủ. `shop/HangarScreen.jsx`: xưởng máy bay (toà "Xưởng máy bay" ở sảnh). `shop/HelperArt.jsx`: hình drone trong khung, mảnh sắt/mảnh trợ thủ, ví (`Wallet`).
+  - `expedition/ExpeditionApp.jsx`: bản đồ 10 ải, chọn máy bay, xin vé, kết quả. Nền bản đồ ải vẽ bằng canvas pixel trong `expedition/exMapArt.js` (đảo theo bản đồ từng cụm ải, mây che vùng chưa mở, cache theo số ải đã qua). `shop/ShopScreen.jsx`: cửa hàng trợ thủ. `shop/HangarScreen.jsx`: xưởng máy bay (toà "Xưởng máy bay" ở sảnh). `shop/HelperArt.jsx`: hình drone trong khung, mảnh sắt/mảnh trợ thủ, ví (`Wallet`).
   - Dùng chung với server (import luôn ghi đuôi `.js`): `skyWarHelpers.js` (trợ thủ: hiệu ứng theo cấp, giá `{gold, shards}`, ô), `skyWarHangar.js` (cấp máy bay, `gearOf`, `activeHelpers`, `planeCfg` = kiểu → cấp máy bay → trợ thủ đang bay theo), `skyWarExpedition.js` (ải, quái, thưởng, bảng rơi `rollLoot`, `stageMinMs`).
   - Drone: `skyWarDroneShapes.js` (dáng/màu thuần, test được), `skyWarDroneArt.js` (vẽ + bay kèm, `s.drones` trong SkyWarGame). Mảnh: `skyWarLootArt.js`. Các file có `skyWarSprites.js` không import được trong test (ảnh .png).
   - `skyWarBots.js` (AI quái, thuần) và `skyWarFoeArt.js` (hình quái/tinh anh/trùm tự vẽ).
@@ -77,6 +77,15 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
   - Giới hạn cân bằng có test: 2 trợ thủ cấp tối đa < 30%; máy bay Lv10 + 2 trợ thủ tối đa < 60% (máu × tốc độ bắn × sát thương).
 - Tài khoản thêm `helpers`, `equip`, `planes`, `scrap`, `shards`, `exped`, `expRun` (mô tả đầu `server/src/progress.js`).
 
+## Đấu thường (ghép tự do, danh sách phòng)
+- Luật dùng chung ở `src/SkyWar/skyWarArena.js` (`MM_FULL`=4, `PARTY_MAX`=4, `MM_WAIT_MS`=45s, `MM_WINS`=5, `PVP_CAP`=10, `PARTY_BONUS`=0.15, `pvpReward`, `modeLock`, `teamMatch`, `soloMatch`), có test `tests/arena.test.js`. Mọi chế độ mặc định thắng 5 ván (người dùng yêu cầu).
+- **Tổ bay** (người dùng yêu cầu): ai vào màn Ghép tự do cũng có tổ (mã 6 ký tự), tối đa 4. Chủ tổ chọn chế độ `team` / `solo` và bấm tìm; vé hàng chờ là cả tổ. 2 đấu 2: tổ 2 người chung phe, tổ 4 đánh nội bộ, **tổ 3 bị khoá** (`modeLock`). Đấu đơn: đủ 4 hoặc chờ ≥ 45s mà ≥ 2 người.
+- Server (`rooms.js`): lệnh `list` / `party` / `pjoin` / `pleave` / `pmode` / `queue` / `unqueue` không cần ở trong phòng (`partyCmd`, đặt trước chỗ chặn "phải ở trong phòng"); `open` (chủ phòng ẩn/hiện). Rớt mạng thì rời tổ. Hàng chờ chạy trong `tickAll` (`queueTick` → `makeMatch`), người chơi mang `party` để tính thưởng. Phòng ghép `room.mm = true`: vào thẳng trận, không vào bằng mã, không hiện trong danh sách, không có nút "Về phòng chờ".
+- Thưởng (người dùng hạ vàng): thắng 60 vàng/60 EXP, thua 20/30, +4/+4 mỗi mạng (tối đa 5), +15% khi có người cùng tổ trong trận. Chỉ trận ghép (`payPvp` → `progress.grantPvp`, đếm `users.pvp {day, n}`), khi có người thắng đủ ván; người đã thoát không nhận, người ở lại vẫn nhận (người dùng bỏ luật "trận bỏ dở không thưởng"). Phòng tuỳ chọn không thưởng (chống cày bằng tài khoản phụ). Tài khoản trả thêm `pvpLeft`.
+- Client: `arena/QueueScreen.jsx` (màn tổ bay: ghế, nhập mã tổ, chọn chế độ, bảng thưởng, radar; nhận tin `party` / `queue` / `matched` rồi mở `SkyWarApp` với mã phòng), `arena/RoomList.jsx` (hộp thoại từ "Đấu thường" ở sảnh). Thưởng hiện trong bảng hết trận (`PvpReward` trong SkyWarGame).
+- Phòng tập: menu Esc → "Thử trợ thủ (drone)" (`shop/DroneTester.jsx`), lắp drone bất kỳ cấp bất kỳ qua `testGear` (`skyWarHangar.js`, ép máy bay ≥ Lv5 để đủ 2 ô); "Về đồ của tôi" trả lại đồ thật.
+- Chưa làm: bảng tổng kết riêng cho trận ghép, mời bạn vào tổ bằng danh sách bạn bè (đợt 6).
+
 ## Hiệu năng (đã tối ưu)
 - Canvas trận vẽ cố định 1280×720 (`dpr = 1`), trình duyệt phóng lên bằng `image-rendering:pixelated`. Trước đó nhân theo devicePixelRatio, màn dpr 2 phải tô 2560×1440 và máy không GPU tụt còn ~44 fps.
 - Lúc tải, `drawMap` vẽ thử mọi bản đồ lên canvas phụ để nền, sóng biển và ánh nước dựng sẵn (cache trong `mapLayer` / `skyWarAmbient`). Nhờ vậy vào trận không giật khung đầu.
@@ -102,9 +111,9 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 ## Lộ trình
 1. ✅ Sân khấu toàn cửa sổ, loading, đăng nhập, phi công, hub (vẫn đang chỉnh giao diện theo góp ý).
 2. ✅ Ải viễn chinh (chương 1) + Cửa hàng trợ thủ (drone) + Xưởng nâng cấp máy bay + mảnh rơi.
-3. ⏭ **Đấu thường:**
-   - Ghép tự do, đi nhóm tối đa 4 người (mời tối đa 3 bạn).
-   - Danh sách phòng, bảng tổng kết sau trận, cộng EXP/vàng.
+3. ✅ **Đấu thường:**
+   - ✅ Ghép tự do (2 đấu 2 / đấu đơn khi chờ lâu), danh sách phòng, cộng EXP/vàng sau trận ghép.
+   - ✅ Tổ bay: đi nhóm tối đa 4 người bằng mã tổ, chủ tổ chọn chế độ, +15% thưởng.
 4. Rank + bảng xếp hạng.
 5. Chân dung (xưởng nâng cấp máy bay đã làm ở đợt 2).
 6. Bạn bè + chat.

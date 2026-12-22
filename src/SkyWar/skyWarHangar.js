@@ -14,7 +14,7 @@
    vẫn giữ thế mạnh riêng (nặng thêm máu, cơ động thêm tốc độ bắn và bay).
 ───────────────────────────────────────────── */
 import { shipCfg } from "./skyWarTeams.js";
-import { applyHelpers, cleanLoadout, loadoutOf, slotCount } from "./skyWarHelpers.js";
+import { applyHelpers, cleanLoadout, loadoutOf, slotCount, SLOT_LEVELS } from "./skyWarHelpers.js";
 
 export const PLANE_MAX_LV = 10;
 
@@ -93,4 +93,11 @@ export function planeCfg(cfg, ship, gear) {
   const base = shipCfg(cfg, ship);
   if (!gear) return base;
   return applyHelpers(applyPlaneLevel(base, kindIdx(ship), planeLvOf(gear, ship)), activeHelpers(gear, ship));
+}
+
+/** Phòng tập thử trợ thủ: máy bay tạm ít nhất cấp mở đủ ô, trợ thủ theo lựa chọn [{ id, lv } | null] */
+export function testGear(base, picks) {
+  const g = cleanGear(base);
+  const min = SLOT_LEVELS[SLOT_LEVELS.length - 1];
+  return { p: g.p.map(lv => Math.max(lv, min)), h: picks.filter(x => x?.id).map(x => ({ id: x.id, lv: x.lv })) };
 }

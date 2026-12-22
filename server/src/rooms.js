@@ -7,10 +7,15 @@
                 (lưu trong sessionStorage) để rớt mạng vào lại đúng ghế. cid không gửi cho người khác.
      cfg      — chỉ số chủ phòng chỉnh ở phòng chờ (skycfg cũ)
      exped    — số ải nếu là phòng ải viễn chinh đánh cùng nhau (tối đa 3 người, xem coop.js), 0 = phòng đấu
+     open     — phòng tuỳ chọn hiện trong "Danh sách phòng" (chủ phòng tắt được)
+     mm       — phòng do ghép tự do tạo ra: không vào bằng mã, hết trận có thưởng (xem queue bên dưới)
      sky      — trạng thái ván, y như bản Firebase trước (xem match.js)
    Mọi thay đổi chạy tuần tự trên một luồng nên không cần transaction như Firebase.
 ───────────────────────────────────────────── */
-import { SLOTS, onlineRoles, smallerTeam, startProblem, takeShip, changeTeam, shuffleTeams } from "../../src/SkyWar/skyWarTeams.js";
+import { SLOTS, onlineRoles, smallerTeam, startProblem, takeShip, changeTeam, shuffleTeams, teamOf } from "../../src/SkyWar/skyWarTeams.js";
+import { summarize } from "../../src/SkyWar/skyWarStats.js";
+import { teamMatch, soloMatch, modeLock, MM_FULL, MM_WINS, MM_MODES, PARTY_MAX } from "../../src/SkyWar/skyWarArena.js";
+import { grantPvp } from "./progress.js";
 import { normCfg, normField } from "../../src/SkyWar/skyWarConfig.js";
 import * as match from "./match.js";
 import { recordMatch } from "./history.js";
@@ -49,6 +54,8 @@ class Room {
     this.players = {};
     this.cfg = normCfg(null);
     this.exped = 0;
+    this.open = true;
+    this.mm = false;
     this.sky = null;
     this.stats = {};
     this.conns = new Map();
@@ -81,7 +88,7 @@ class Room {
   }
 
   meta() {
-    return { t: "meta", room: this.id, status: this.status, players: this.publicPlayers(), sky: this.sky, skycfg: this.cfg, exped: this.exped };
+    return { t: "meta", room: this.id, status: this.status, players: this.publicPlayers(), sky: this.sky, skycfg: this.cfg, exped: this.exped, open: this.open, mm: this.mm };
   }
 
   /** Gửi những gì đã đổi trong nhịp này */
@@ -166,11 +173,13 @@ export function handle(conn, m) {
   const reply = (body) => { if (m.id !== undefined) conn.send({ t: "res", id: m.id, ...body }); };
   const fail = err => reply({ ok: false, err });
   const isHost = () => room && room.host() === role;
+  if (partyCmd(conn, m, reply, fail, now)) return;
 
   switch (m.t) {
     /* phòng */
     case "create": {
       if (!conn.user) return fail(NEED_LOGIN);
+      if (conn.party?.ticket) { cancelTicket(conn.party); sendParty(conn.party); }
       if (room) room.leave(conn);
       const n = Number(m.exped) || 0;
       if (n && !stageOf(n)) return fail("Không có ải này.");
@@ -190,6 +199,7 @@ export function handle(conn, m) {
       if (!r) return fail("Phòng không tồn tại — kiểm tra lại mã phòng.");
       const mineRole = Object.keys(r.players).find(x => r.players[x].cid === conn.cid);
       if (mineRole) { if (room && room !== r) room.leave(conn); r.seat(mineRole, conn); return reply({ ok: true, room: r.id, role: mineRole }); }
+      if (r.mm) return fail("Đây là phòng ghép tự do, không vào bằng mã được.");
       if (r.status === "playing") return fail("Trận đang diễn ra — chờ hết trận rồi vào lại.");
       if (!!m.exped !== !!r.exped) return fail(r.exped ? "Đây là phòng ải viễn chinh: vào từ khu Ải viễn chinh nhé." : "Đây là phòng đấu, không phải phòng ải.");
       if (r.exped && !canPlay(conn.user.cleared ?? 0, r.exped)) return fail("Bạn chưa mở tới ải phòng này đang chọn.");
@@ -205,12 +215,20 @@ export function handle(conn, m) {
     case "leave":
       if (room) room.leave(conn);
       return reply({ ok: true });
+    /* danh sách phòng tuỳ chọn đang mở */
+    case "list":
+      return reply({ ok: true, rooms: listRooms() });
   }
 
   if (!room || !role || !room.players[role]) return fail("Bạn không ở trong phòng nào.");
 
   switch (m.t) {
     /* phòng chờ */
+    case "open":
+      if (!room || !isHost() || room.exped || room.mm) return fail("Chỉ chủ phòng đổi được.");
+      room.open = !!m.open;
+      room.metaDirty = true;
+      return reply({ ok: true });
     case "expStage": {
       const n = Number(m.stage);
       if (!room.exped || !isHost() || room.status === "playing") return fail("Chỉ chủ phòng đổi được.");
@@ -293,7 +311,193 @@ export function handle(conn, m) {
 
 /** Kết nối đóng hẳn */
 export function closed(conn) {
+  conn.closed = true;
+  leaveParty(conn);
   conn.room?.unbind(conn);
+}
+
+/* ── Danh sách phòng tuỳ chọn ── */
+function listRooms() {
+  const out = [];
+  for (const r of rooms.values()) {
+    if (r.exped || r.mm || !r.open) continue;
+    const roles = onlineRoles(r.players);
+    if (!roles.length) continue;
+    const host = r.players[roles[0]];
+    out.push({ id: r.id, host: host.name, avatar: host.avatar, n: Object.keys(r.players).length, cap: MAX_PLAYERS, mode: r.cfg.mode, map: r.cfg.map, playing: r.status === "playing" });
+  }
+  // còn chỗ và đang chờ lên trước
+  return out.sort((a, b) => (a.playing - b.playing) || ((a.n >= a.cap) - (b.n >= b.cap)) || b.n - a.n).slice(0, 40);
+}
+
+/* ── Tổ bay + ghép tự do ──
+   Tổ bay { id, members: [conn], mode, ticket } — 1–4 người, chủ tổ (members[0]) chọn chế độ và tìm trận.
+   Hàng chờ: mỗi tổ một vé { party, mode, at, size }. Luật lấy vé ở skyWarArena.js (teamMatch / soloMatch). */
+const parties = new Map();
+const queue = [];
+let queueSentAt = 0;
+
+function partyState(party) {
+  return {
+    id: party.id, mode: party.mode, queued: !!party.ticket, since: party.ticket?.at ?? 0,
+    members: party.members.map((c, i) => ({ name: c.user?.name ?? "?", avatar: c.user?.avatar || "/none.png", level: c.user?.level ?? 1, host: i === 0, me: false })),
+  };
+}
+function sendParty(party) {
+  const st = partyState(party);
+  party.members.forEach((c, i) => c.send({ t: "party", party: { ...st, members: st.members.map((m, j) => ({ ...m, me: i === j })) } }));
+}
+function newParty(conn) {
+  let id;
+  do id = genRoomId(); while (parties.has(id));
+  const party = { id, members: [conn], mode: "team", ticket: null };
+  parties.set(id, party);
+  conn.party = party;
+  return party;
+}
+function cancelTicket(party) {
+  if (!party?.ticket) return;
+  const i = queue.indexOf(party.ticket);
+  if (i >= 0) queue.splice(i, 1);
+  party.ticket = null;
+}
+function leaveParty(conn) {
+  const party = conn.party;
+  if (!party) return;
+  conn.party = null;
+  cancelTicket(party);
+  party.members = party.members.filter(c => c !== conn);
+  conn.send({ t: "party", party: null });
+  if (!party.members.length) parties.delete(party.id);
+  else sendParty(party);
+}
+/** Lệnh tổ bay / hàng chờ (không cần ở trong phòng). Trả về true nếu đã xử lý */
+function partyCmd(conn, m, reply, fail, now) {
+  switch (m.t) {
+    case "party": { // lấy tổ hiện tại, chưa có thì lập tổ một mình
+      if (!conn.user) return fail(NEED_LOGIN), true;
+      const party = conn.party ?? newParty(conn);
+      reply({ ok: true });
+      sendParty(party);
+      return true;
+    }
+    case "pjoin": {
+      if (!conn.user) return fail(NEED_LOGIN), true;
+      const party = parties.get(String(m.code ?? "").toUpperCase());
+      if (!party) return fail("Không có tổ bay này — kiểm tra lại mã."), true;
+      if (conn.party === party) return reply({ ok: true }), true;
+      if (party.members.length >= PARTY_MAX) return fail(`Tổ bay đã đủ ${PARTY_MAX} người.`), true;
+      if (party.ticket) return fail("Tổ bay đang tìm trận, chờ chủ tổ huỷ tìm rồi vào nhé."), true;
+      if (party.members.some(c => c.user?.id === conn.user.id)) return fail("Tài khoản này đã ở trong tổ."), true;
+      leaveParty(conn);
+      party.members.push(conn);
+      conn.party = party;
+      reply({ ok: true });
+      sendParty(party);
+      return true;
+    }
+    case "pleave":
+      leaveParty(conn);
+      return reply({ ok: true }), true;
+    case "pmode": {
+      const party = conn.party;
+      if (!party || party.members[0] !== conn) return fail("Chỉ chủ tổ đổi được."), true;
+      if (!MM_MODES.includes(m.mode)) return fail("Không có chế độ này."), true;
+      if (party.ticket) return fail("Đang tìm trận, huỷ tìm rồi đổi nhé."), true;
+      party.mode = m.mode;
+      reply({ ok: true });
+      sendParty(party);
+      return true;
+    }
+    case "queue": {
+      if (!conn.user) return fail(NEED_LOGIN), true;
+      const party = conn.party ?? newParty(conn);
+      if (party.members[0] !== conn) return fail("Chỉ chủ tổ bấm tìm trận được."), true;
+      if (party.ticket) return reply({ ok: true }), true;
+      const lock = modeLock(party.mode, party.members.length);
+      if (lock) return fail(lock), true;
+      const busy = party.members.find(c => c.room);
+      if (busy) return fail(`${busy.user?.name ?? "Một người"} đang ở trong phòng khác.`), true;
+      party.ticket = { party, mode: party.mode, at: now, size: party.members.length };
+      queue.push(party.ticket);
+      reply({ ok: true });
+      sendParty(party);
+      return true;
+    }
+    case "unqueue":
+      if (conn.party?.ticket) { cancelTicket(conn.party); sendParty(conn.party); }
+      return reply({ ok: true }), true;
+    default:
+      return false;
+  }
+}
+
+function queueTick(now) {
+  // vé hỏng (có người mất kết nối / đã vào phòng khác) thì huỷ
+  for (const t of [...queue]) if (t.party.members.some(c => c.room || !c.user || c.closed)) { cancelTicket(t.party); sendParty(t.party); }
+  for (const mode of MM_MODES) {
+    const list = queue.filter(t => t.mode === mode);
+    if (!list.length) continue;
+    if (mode === "team") {
+      const pick = teamMatch(list);
+      if (pick) makeMatch(pick.take.map(i => list[i]), mode, pick.sides && pick.sides.map(side => side.map(i => list[i])), now);
+    } else {
+      const take = soloMatch(list, now - list[0].at);
+      if (take) makeMatch(take.map(i => list[i]), mode, null, now);
+    }
+  }
+  if (now - queueSentAt >= 1000) {
+    queueSentAt = now;
+    for (const t of queue) {
+      const n = queue.filter(x => x.mode === t.mode).reduce((a, x) => a + x.size, 0);
+      for (const c of t.party.members) c.send({ t: "queue", n, need: MM_FULL, wait: now - t.at, mode: t.mode });
+    }
+  }
+}
+function makeMatch(tickets, mode, sides, now) {
+  for (const t of tickets) { const i = queue.indexOf(t); if (i >= 0) queue.splice(i, 1); t.party.ticket = null; }
+  const r = new Room(genRoomId());
+  rooms.set(r.id, r);
+  r.mm = true;
+  r.open = false;
+  r.cfg = normCfg({ mode: mode === "team" ? "team" : "solo", wins: MM_WINS });
+  const seated = []; // [conn, partyId, partySize, side]
+  if (mode === "team" && sides) sides.forEach((side, k) => side.forEach(t => t.party.members.forEach(c => seated.push([c, t.party.id, t.size, k ? "right" : "left"]))));
+  else tickets.forEach(t => t.party.members.forEach(c => seated.push([c, t.party.id, t.size, null])));
+  const roles = seated.map((_, i) => SLOTS[i]);
+  const rnd = mode === "team" && !sides ? shuffleTeams(roles) : {};
+  seated.forEach(([c, pid, size, side], i) => {
+    r.players[roles[i]] = { ...identity(c), online: true, ship: null, team: side ?? rnd[roles[i]] ?? "left", cid: c.cid, party: size > 1 ? pid : null };
+  });
+  seated.forEach(([c], i) => r.seat(roles[i], c));
+  r.status = "playing";
+  match.startMatch(r, now);
+  r.metaDirty = true;
+  r.statsDirty = true;
+  seated.forEach(([c], i) => c.send({ t: "matched", room: r.id, role: roles[i], mode: r.cfg.mode }));
+  for (const t of tickets) sendParty(t.party);
+}
+
+/** Hết trận ghép: cộng vàng + EXP cho từng người còn ở lại (máy chủ quyết theo thắng thua, số mạng hạ, đi cùng tổ) */
+function payPvp(room) {
+  const sky = room.sky;
+  const mid = sky.mid;
+  const roles = Object.keys(sky.alive ?? {});
+  if (!sky.matchWinner) return;
+  const team = sky.cfg?.mode === "team";
+  const sideOf = role => (team ? (sky.teams?.[role] ?? teamOf(room.players, role)) : role);
+  const kills = Object.fromEntries(summarize(room.stats, mid, roles).map(r => [r.role, r.kills]));
+  sky.pvp = { rewards: {} };
+  for (const role of roles) {
+    const p = room.players[role];
+    if (!p?.uid || !p.online) continue; // tự thoát giữa chừng thì không nhận
+    const won = sideOf(role) === sky.matchWinner;
+    const party = !!p.party && roles.some(r => r !== role && room.players[r]?.party === p.party);
+    grantPvp(p.uid, { won, kills: kills[role] ?? 0, party })
+      .then(reward => { if (room.sky?.mid === mid) { room.sky.pvp = { rewards: { ...room.sky.pvp?.rewards, [role]: reward } }; room.metaDirty = true; } })
+      .catch(e => { if (room.sky?.mid === mid) { room.sky.pvp = { rewards: { ...room.sky.pvp?.rewards, [role]: { error: e?.message || "Không cộng được thưởng." } } }; room.metaDirty = true; } });
+  }
+  room.metaDirty = true;
 }
 
 /* ── Vòng lặp chung cho mọi phòng ── */
@@ -302,6 +506,7 @@ export function tickAll() {
   const now = Date.now();
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  try { queueTick(now); } catch (e) { console.error("[queue]", e); }
   for (const room of rooms.values()) {
     if (room.status === "playing") {
       try { match.tick(room, now, dt); } catch (e) { console.error(`[room ${room.id}] tick`, e); }
@@ -309,6 +514,7 @@ export function tickAll() {
       if (sky?.phase === "matchEnd" && room.savedMid !== sky.mid && !room.exped) {
         room.savedMid = sky.mid;
         recordMatch(room).catch(e => console.error("[history]", e.message));
+        if (room.mm) { try { payPvp(room); } catch (e) { console.error(`[room ${room.id}] pvp`, e); } }
       }
     }
     room.flush(now);

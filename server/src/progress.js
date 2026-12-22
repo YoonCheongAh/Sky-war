@@ -9,6 +9,7 @@
      shards   số mảnh trợ thủ                   nâng cấp trợ thủ
      exped    { cleared, day, n }              số ải đã qua; ngày (giờ VN) và số lượt thưởng lặp lại đã nhận hôm đó
      expRun   { id, stage, at, ship, loot }    vé của lượt vào ải đang chơi (mỗi tài khoản một vé), kèm bảng rơi đã gieo
+     pvp      { day, n }                       số trận ghép đã nhận thưởng hôm đó (giờ VN)
 
    Vàng và mảnh chỉ trừ/cộng bằng một lệnh cập nhật có điều kiện (đủ vàng, đúng cấp, đúng vé)
    nên bấm hai lần, mở hai tab hay gửi lại yêu cầu cũng không bị trừ hay cộng hai lần.
@@ -19,6 +20,7 @@ import { AuthError, getUser } from "./auth.js";
 import { addExp } from "../../src/SkyWar/skyWarProgress.js";
 import { helperOf, helperCost, cleanOwned, cleanEquip, rewardBonus, HELPER_MAX_LV } from "../../src/SkyWar/skyWarHelpers.js";
 import { KINDS } from "../../src/SkyWar/skyWarTeams.js";
+import { pvpReward, PVP_CAP } from "../../src/SkyWar/skyWarArena.js";
 import { gearOf, activeHelpers, cleanPlanes, planeUpCost, PLANE_MAX_LV } from "../../src/SkyWar/skyWarHangar.js";
 import {
   stageOf, canPlay, stageReward, withBonus, stageMinMs, RUN_MAX_MS, REPLAY_CAP, vnDay, rollLoot, lootTotal,
@@ -175,4 +177,22 @@ export async function grantCoop(uid, { stage, loot, ship }, now = Date.now()) {
   const res = await c.findOneAndUpdate({ _id: u._id, exped: u.exped ?? { $exists: false } }, pay.update, { returnDocument: "after" });
   if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi, thưởng chưa được cộng.");
   return { reward: pay.reward, cleared: pay.cleared };
+}
+
+/* ── Đấu thường: thưởng trận ghép (máy chủ gọi khi trận ghép kết thúc, mỗi người một lần) ── */
+export async function grantPvp(uid, { won, kills, party }, now = Date.now()) {
+  const c = col();
+  const u = await mustUser(uid);
+  const today = vnDay(now);
+  const used = u.pvp?.day === today ? u.pvp?.n ?? 0 : 0;
+  if (used >= PVP_CAP) return { gold: 0, exp: 0, capped: true, left: 0, level: u.level ?? 1, up: 0 };
+  const reward = pvpReward({ won, kills, party });
+  const lv = addExp(u.level ?? 1, u.exp ?? 0, reward.exp);
+  const res = await c.findOneAndUpdate(
+    { _id: u._id, pvp: u.pvp ?? { $exists: false } },
+    { $inc: { gold: reward.gold }, $set: { level: lv.level, exp: lv.exp, pvp: { day: today, n: used + 1 } } },
+    { returnDocument: "after" },
+  );
+  if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi, thưởng chưa được cộng.");
+  return { ...reward, capped: false, left: PVP_CAP - used - 1, level: lv.level, up: lv.up };
 }

@@ -10,12 +10,18 @@ Cần tài khoản để chơi: đăng ký bằng tên đăng nhập + mật kh�
 
 Vào game là tới sảnh đảo. Bấm vào từng toà nhà để vào khu tương ứng:
 
-- **Đấu thường:** tạo phòng tuỳ chọn, gửi mã 6 ký tự hoặc link mời (`/?room=ABC234`) cho bạn bè. Chủ phòng chọn bản đồ, chế độ, chỉnh chỉ số (máu, tốc độ bắn, sát thương, vòng bo...). Mỗi ván một mạng, thắng đủ số ván đặt trước là vô địch.
+- **Ghép tự do & tổ bay:** lập tổ bay (tối đa 4 người, mời bằng mã tổ), chủ tổ chọn chế độ rồi bấm tìm trận.
+  - **2 đấu 2:** tổ 2 người luôn chung phe, người lẻ được ghép cho đủ; tổ 4 người đánh luôn với nhau (chia 2 phe trong tổ). Tổ 3 người bị khoá chế độ này.
+  - **Đấu đơn:** mỗi người một phe, tối đa 4; chờ quá 45 giây mà có từ 2 người thì đánh luôn.
+  - Luật chuẩn, thắng 5 ván là vô địch (mọi chế độ mặc định 5 ván).
+  - Thưởng: thắng 60 vàng + 60 EXP, thua 20 vàng + 30 EXP, mỗi mạng hạ thêm 4 vàng + 4 EXP (tối đa 5 mạng); chung trận với bạn trong tổ được thêm 15%. Tối đa 10 trận có thưởng mỗi ngày. Ai thoát giữa trận thì không nhận.
+- **Danh sách phòng:** xem các phòng tuỳ chọn đang mở và vào chơi cùng. Chủ phòng tắt "Hiện trong Danh sách phòng" thì chỉ vào được bằng mã.
+- **Phòng tuỳ chọn:** tạo phòng, gửi mã 6 ký tự hoặc link mời (`/?room=ABC234`) cho bạn bè. Chủ phòng chọn bản đồ, chế độ, chỉnh chỉ số (máu, tốc độ bắn, sát thương, vòng bo...). Mỗi ván một mạng, thắng đủ số ván đặt trước là vô địch.
 - **Ải viễn chinh:** 10 ải, mỗi ải vài đợt quái bay vào bắn mình. Có quái tinh anh (to hơn, trâu hơn, bắn kiểu riêng) và trùm ở ải cuối. Bị hạ là thua. Esc mở menu và tạm dừng ải. Quái thường và tinh anh nhặt được vật phẩm như người chơi (trùm thì không). Qua ải nhận vàng + EXP: lần đầu đủ thưởng, chơi lại được 40% vàng và 50% EXP, tối đa 20 lượt thưởng mỗi ngày.
   - Quái rơi hai loại mảnh riêng. **Mảnh sắt** phổ thông, quái nào cũng rơi (quái thường 2–3, tinh anh 5–8, trùm 20–30), dùng nâng máy bay. **Mảnh trợ thủ** hiếm (quái thường 3%, tinh anh 8%, trùm chắc chắn 1 mảnh), dùng nâng trợ thủ. Qua ải mới được giữ, thua hay bỏ ải thì mất.
 - **Xưởng máy bay:** nâng từng kiểu máy bay (nặng / cân bằng / cơ động) từ Lv1 lên Lv10 bằng vàng + mảnh sắt. Mỗi cấp cộng vào thế mạnh của kiểu đó (Lv10 mạnh thêm chừng 25%). Lv3 mở ô trợ thủ thứ nhất, Lv5 mở ô thứ hai.
 - **Cửa hàng:** 13 trợ thủ là máy bay nhỏ (drone) bay kèm hai bên cánh, mỗi chiếc một dáng theo vai trò (tấn công, hỗ trợ, tiện ích, kinh tế). Thuê bằng vàng, nâng cấp 1–10 bằng vàng + mảnh trợ thủ. Trợ thủ cộng chỉ số (máu, tốc độ bắn, sát thương...) hoặc làm vật phẩm mạnh hơn (bình máu hồi thêm, khiên đỡ thêm...), có tác dụng ở mọi chế độ. Mang theo tối đa 2 trợ thủ; ô nào bay theo tuỳ cấp của máy bay đang lái.
-- **Phòng tập:** bay một mình, bắn mục tiêu, thả vật phẩm để thử, chỉnh chỉ số tuỳ ý.
+- **Phòng tập:** bay một mình, bắn mục tiêu, thả vật phẩm để thử, chỉnh chỉ số tuỳ ý. Menu Esc có "Thử trợ thủ (drone)": lắp bất kỳ drone nào ở cấp bất kỳ để xem tác dụng, không tốn gì.
 
 Máy bay có 4 màu × 3 kiểu: **hạng nặng** (nhiều máu, đạn đau, bay chậm), **cân bằng**, **cơ động** (bay nhanh, bắn nhanh, ít máu).
 
@@ -54,7 +60,7 @@ Máy chủ cần MongoDB để có tài khoản. Không đặt `MONGODB_URI` th�
 | `npm run build` | Build ra thư mục `dist` |
 | `npm run preview` | Xem thử bản đã build |
 | `npm run lint` | Kiểm tra code |
-| `npm test` | Chạy test (luật chung, trợ thủ, xưởng máy bay, ải viễn chinh, bảng rơi, AI quái) |
+| `npm test` | Chạy test (luật chung, trợ thủ, xưởng máy bay, ải viễn chinh, bảng rơi, AI quái, ghép trận) |
 
 ## Máy chủ game
 
@@ -64,6 +70,7 @@ Máy chủ riêng (`server/`, Node.js + WebSocket) giữ luật chơi:
 - **Cấp máy bay và trợ thủ:** máy chủ đọc từ tài khoản (không tin trình duyệt) rồi áp vào chỉ số máy bay trong trận.
 - **Đánh ải cùng bạn:** tạo phòng ở khu ải rồi gửi mã, tối đa 3 người. Cả nhóm phải đã mở ải; ai đã qua ải thì nhận thưởng mức chơi lại. Đông người thì quái đông và trâu hơn. Bị hạ thì xem tiếp, đồng đội quét sạch đợt là hồi sinh với nửa máu; cả nhóm bị hạ là thua. Trận này máy chủ chạy quái và cộng thưởng.
 - **Ải viễn chinh:** trận chạy trên trình duyệt (không lag, không tốn máy chủ). Máy chủ cấp vé khi vào ải (kèm bảng rơi mảnh gieo sẵn) và chỉ cộng thưởng khi vé hợp lệ, qua ải không nhanh hơn mức có thể, mỗi vé nhận một lần.
+- **Ghép tự do:** hàng chờ và phòng ghép nằm trên máy chủ (`rooms.js`); không vào phòng ghép bằng mã được. Tổ bay và hàng chờ cũng nằm ở máy chủ (`partyCmd`, `queueTick`). Thưởng do máy chủ cộng khi trận có người thắng đủ số ván, người đã thoát không nhận. Phòng tuỳ chọn không có thưởng để không cày được bằng tài khoản phụ.
 - **Vàng:** chỉ đổi bằng lệnh cập nhật có điều kiện, nên bấm nhiều lần hay mở nhiều tab cũng không bị trừ hoặc cộng trùng.
 - Luật dùng chung file với trang web (`src/SkyWar/skyWarPhysics.js`, `skyWarHelpers.js`, `skyWarExpedition.js`...), nên hai bên luôn khớp.
 - Tài khoản, tiến trình và lịch sử trận lưu ở MongoDB Atlas.
