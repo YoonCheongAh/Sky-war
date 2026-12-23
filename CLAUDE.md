@@ -37,6 +37,7 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 
 ## Quy ước giao diện
 - Token màu, chữ, khoảng cách ở `src/SkyWar/skyWarTheme.js` (`--ink --bg --panel --acc --ok --bad --zone --font-ui --font-title --fs-* --sp-*`…). Không viết mã màu hex trực tiếp vào style mới.
+- **Dòng báo có lúc hiện lúc ẩn** (hết lượt, thiếu vàng, lỗi) không được đẩy lệch nút: luôn render thẻ và chừa sẵn chiều cao (`min-height`), hoặc bọc lỗi trong `.sw-errpop` để nó nổi phía trên nút (người dùng báo lệch ở quầy Vật phẩm).
 - CSS gom ở `skyWarStyles.js`, `hub/hubStyles.js`, `accountStyles.js`.
   - Chú ý độ ưu tiên: `.sw-shell .sw-btn` của hub sẽ đè nút trong game, nên phải viết `.sw-shell .sw-btn.sw-btn-danger`.
   - Hiệu ứng nút (người dùng duyệt từ phác thảo B, C, E, F; viết ở cả `skyWarStyles.js` và `hubStyles.js`): `.sw-btn-primary` nổi khối (bậc đế mực 6px, rê nhô lên, bấm sập xuống); `.sw-btn-shine` vệt sáng lướt khi rê (nút mua / thuê / nâng); `.sw-btn-pulse` quầng vàng nhịp, mỗi màn chỉ một nút việc cần làm ngay (đang dùng cho "Lưu điểm"); `.sw-icon-btn` hình nghiêng + phóng khi rê. Đều tắt khi giảm chuyển động. Đã loại D (viền đinh tán) và G (sọc cảnh báo).
@@ -63,14 +64,17 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
   - Đếm 3-2-1 trước trận. Phòng tập thả đồ bằng phím 4–0.
 
 ## Ải viễn chinh & trợ thủ
-- **Ải:** 2 chương × 10 ải (`CHAPTERS`), ký hiệu quái `b h a s m` (thường), `B H A S M` (tinh anh), `X` (trùm Thiết Ưng, chương 1), `Y` (trùm Hoả Long, chương 2). Bị hạ là thua.
+- **Ải:** 3 chương × 10 ải (`CHAPTERS`), ký hiệu quái `b h a s m` (thường), `B H A S M` (tinh anh), `X` (trùm Thiết Ưng, chương 1), `Y` (trùm Hoả Long, chương 2), `c g` / `G` / `Z` (chương 3). Bị hạ là thua.
+  - Chương 3 "Căn Cứ Lõi" (ải 21–30, map `core`, người dùng nêu ý: map công nghệ có tháp pháo + laser, tăng dần theo ải). Mỗi ải có `turrets` (1→6) và `lasers` (1→7), chữ hiện bằng `trapText(n)`. `c` drone cảm tử (lao vào nổ), `g`/`G` hộ vệ (`guard`: bật khiên cho đồng đội gần), `Z` trùm Mắt Thần (`boss3`). Từ ải 21 `stageMul` tăng chậm lại vì đã có bẫy.
+  - **Tháp pháo** (`t`, `makeTurrets`): quái đứng yên (`fixed`), không nằm trong `waves`, không tính vào việc dọn đợt (`waveAlive`), không rơi mảnh, máy bay bay qua được, tên lửa không khoá vào. Bắn hỏng được, đợt sau dựng lại; giữa hai đợt ngừng bắn (`ctx.hold`). Chỉ có trong ải.
+  - Hình Hoả Long (rồng 6 khung vỗ cánh, người dùng muốn hầm hố, giống rồng), Mắt Thần, tháp pháo, drone, hộ vệ: `skyWarBossArt.js` (lưới pixel thuần, test được); `skyWarFoeArt.js` dựng ảnh, `warmBosses()` gọi lúc tải.
   - Chương 2 (ải 11–20) chơi trên map `volcano` / `storm`. `s` xạ thủ: ngắm `SNIPE_CHARGE` = 1,2 giây (`d.charge`, vẽ tia đỏ; đánh cùng nhau gửi cờ 8 trong `snap.f`), khoá hướng `SNIPE_LOCK` = 0,4 giây cuối rồi bắn viên `sn` rất nhanh. `m` pháo tên lửa: tên lửa đuổi (`f.multi` quả). `Y`: lượn elip (`boss2`), xoắn ốc đạn, gọi lính theo `f.minions` (`minionOf`).
   - Bảng chọn ải phải vừa khít không cuộn với ải 3 đợt (18/20 ải), đầu trang không tràn khi ví có số lớn. Số trên bản đồ là số trong chương (2-7 → 7). Biểu tượng quái dùng chung `expedition/FoeIcon.jsx` (cả phòng ải). Thêm hộp thoại mới ở màn ải thì thêm vào điều kiện chặn Esc, nếu không Esc văng về sảnh.
   - Bản đồ chương 2 theo màu hai map thật: biển dung nham quanh đảo núi lửa, trời giông tím than quanh đảo bay (ô biển theo vùng gần hơn, `heat`), sông dung nham `rivers`, mắt bão `eye`, đồ đặt tay `props`. Ải trùm có dải đỏ + hình trùm lớn làm tiêu đề, ải có tinh anh có huy hiệu sao trên bản đồ và một dòng báo (`StageThreat`, `EliteBadge` trong `FoeIcon.jsx`).
   - **Thư viện kẻ địch** (nút quyển sách trên bản đồ ải) và nút "i" ở mỗi đợt (bảng địch của đợt, chỉ số tính theo ải bằng `foeStats`): `expedition/FoeBook.jsx`. Hình quái vẽ lại bằng `drawFoe` rồi cắt sát, cache dataURL. "Đã gặp" = có trong ải đã qua (kể cả lính trùm gọi), chưa gặp hiện bóng đen + ải sẽ gặp. Mô tả cách đánh viết tay trong `FOE_NOTES`, thêm quái mới thì thêm vào đó và `CH_FOES`.
   - Dấu ải trên bản đồ là điểm tròn pixel, ải đã qua cắm cờ (người dùng yêu cầu thay ô vuông): `expedition/MapMarks.jsx` (`StageDot`, `StageFlag`), màu theo trạng thái bằng class CSS `.sw-exdot .o/.e/.h/.f`.
   - Trùm Thiết Ưng (X) đã vẽ lại kiểu chiến hạm bọc thép cho hầm hố (người dùng yêu cầu): `BOSS_HALF` trong `skyWarFoeArt.js`.
-  - Màn ải có nút chọn chương; bản đồ ải mỗi chương ở `exMapArt.js` (`LAYOUTS`, `nodesOf`, `regionsOf`, `mapArtUrl(ch, cleared)`).
+  - Chọn chương bằng **bộ lọc xổ xuống** (`ChapterFilter`, `.sw-exmenu` cuộn được; người dùng yêu cầu để nhiều chương không tràn, không làm dãy nút ngang), mỗi dòng hiện số ải đã qua hoặc ổ khoá; bản đồ ải mỗi chương ở `exMapArt.js` (`LAYOUTS`, `nodesOf`, `regionsOf`, `mapArtUrl(ch, cleared)`).
   - Trận chạy trên trình duyệt; server cấp vé (`expRun`), chỉ nhận thắng khi qua ải không nhanh hơn `stageMinMs` và vé chưa dùng.
   - Thưởng: lần đầu đủ, chơi lại 40% vàng / 50% EXP, tối đa `REPLAY_CAP = 20` lượt mỗi ngày (ngày giờ VN).
   - Mảnh: server gieo bảng rơi lúc cấp vé (`expRun.loot`, mỗi quái một ô theo thứ tự đợt), chỉ cộng khi thắng; hết lượt thưởng thì không rơi. Hai loại riêng (người dùng yêu cầu): sắt phổ thông (thường 2–3, tinh anh 5–8, trùm 20–30), mảnh trợ thủ hiếm (thường 3% do người dùng chọn, tinh anh 8%, trùm đúng 1). Bảng chọn ải hiện dự kiến rơi riêng từng loại (`lootPreview`), trong trận chữ bay lên và ô HUD cũng tách riêng.
@@ -124,13 +128,14 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 - **Tổng kết trận ghép**: cuối trận ghép / rank có dải "Nổi bật nhất trận" (`MatchMvp.jsx`, xếp theo `mvpScore` trong `skyWarStats.js`) + thứ hạng của mình trong trận.
 
 ## Bản đồ có cơ chế riêng
-- 6 map: `hills canyon frost neon` (chỉ khác hình) + `volcano` (Hoả Sơn) + `storm` (Mắt Bão), người dùng muốn map khác nhau về lối chơi chứ không chỉ đồ hoạ.
+- 7 map: `hills canyon frost neon` (chỉ khác hình) + `volcano` (Hoả Sơn) + `storm` (Mắt Bão) + `core` (Căn Cứ Lõi, laser), người dùng muốn map khác nhau về lối chơi chứ không chỉ đồ hoạ.
 - Luật ở `skyWarHazards.js` (thuần, dùng chung): `vents` miệng núi lửa phun theo nhịp tính từ `sky.startAt` (nghỉ → sôi 1,7 giây → phun 2,3 giây, chu kỳ 9 giây, lệch pha `ph`), đứng trong miệng đang phun mất `VENT.dmg` mỗi `VENT.tick` (nguồn sát thương `"lava"`, khiên không đỡ, như `"zone"`). `winds` vòng gió elip đẩy máy bay (`windAt`), máy chủ nới giới hạn tốc độ bằng `windMax`. Đạn không bị gió đẩy.
 - Online: máy chủ trừ máu dung nham trong `fight`; trình duyệt chỉ trừ khi offline. Quái né miệng sắp phun (`hotVent`, cần `ctx.t0 = sky.startAt` khi gọi `stepFoe`), bị gió đẩy 70% (trùm 15%).
 - Vẽ: `skyWarHazardArt.js` (`drawHazards`, gọi sau `drawZone`; xem trước map trong `MapArt` cũng vẽ).
-  - Vẽ lại lần 3 ngày 23/12/2026. Người dùng đã chê: bản xám đục (lệch tông), bản trộn đồi cỏ xanh (lệch tông, map gió trông như map đồi xanh), **miệng phun hình tròn (buồn cười)**. Xem 6 map cạnh nhau trước khi báo xong.
+  - Vẽ lại lần 3 ngày 23/12/2026. Người dùng đã chê: bản xám đục (lệch tông), bản trộn đồi cỏ xanh (lệch tông, map gió trông như map đồi xanh), **miệng phun hình tròn (buồn cười)**. Xem mọi map cạnh nhau trước khi báo xong.
   - Hoả Sơn (đã làm dịu vì người dùng thấy khó nhìn: nền đất sáng đều, ít chi tiết vụn, dung nham sẫm, khe nứt lúc nghỉ tối) = đất bazan giữa biển dung nham: biome `volcano` (nước = dung nham, phiến đá nguội trôi bằng `floeAt`) + `scoria` (đất đỏ), nhà mái `ash`, núi `cone`. Miệng phun = mảng đất nứt nhiều phiến, mép lởm chởm quanh `v.r` (`skyWarVentArt.js`: `ventCells`, dùng chung cho nền và lớp động); nghỉ → khe nứt sáng lan ra + mép vàng chớp → trào, tia văng. Khung hình dựng sẵn lúc tải (`warmVents`).
   - Mắt Bão = nhìn từ trên xuống cơn bão: biome `sky` (xoáy `swirl` tím than, mắt bão `eye` sáng), phế tích bay, cây tím, tinh thể `spark`, núi `crag`. Gió là **một vòng elip liền** `winds: [{ x, y, rx, ry, half, v }]`, vẽ bằng tường mây giông quay thật + chớp (`stormWall`, chỉ để ngắm, không gây sát thương). Hình gió trôi theo `windTravel` (cộng dồn); đừng nhân thời gian với độ giật, gió sẽ giật lùi (lỗi cũ).
+- **Laser** (`core`): tính từ `sky.startAt` như miệng phun: nghỉ → nhắm 1,5 giây (tia mảnh nhấp nháy) → bắn 1,5 giây, chu kỳ 6,5 giây, 8 máu mỗi 0,45 giây, khiên không đỡ (nguồn `"laser"`). Trong ải số máy theo `stage.lasers`, ngoài ải theo `map.pvpLasers` = 6; ngoài ải không có tháp pháo (nắp ụ đóng). Máy chủ trừ máu khi online. Quái biết né (`laserNear`). Test: `tests/chapter3.test.js`.
 - Test: `tests/hazards.test.js` (nhịp phun, đối xứng tâm, điểm xuất phát không sát miệng phun, chiều gió, quái chương 2).
 
 ## Rank, hồ sơ, bạn bè (đợt 4–6)
@@ -188,5 +193,6 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 8. ✅ Trang phục (6 sơn + 5 vệt bay) mua ở Cửa hàng / Xưởng, đổi nhanh ở phòng chờ và ải.
 9. ✅ Nhiệm vụ ngày + rương, bang hội (điểm tuần, bảng xếp hạng bang, chat bang), tổng kết trận ghép.
 10. ✅ Quầy Vật phẩm (x2 EXP, sắt, mảnh trợ thủ, đổi tên) có giới hạn ngày / tuần.
+11. ✅ Chương 3 (map Căn Cứ Lõi: tháp pháo, laser, trùm Mắt Thần), vẽ lại Hoả Long, bộ lọc chương.
 
-Đang phác: chiến cơ loại mới (người dùng chưa ưng bản 1). Ý tưởng sau: quầy "Máy bay" trong cửa hàng (đang để "Sắp có", chờ chiến cơ mới); thêm map cơ chế riêng, chương 3.
+Đang phác: chiến cơ loại mới (người dùng chưa ưng bản 1). Ý tưởng sau: quầy "Máy bay" trong cửa hàng (đang để "Sắp có", chờ chiến cơ mới); thêm map cơ chế riêng, chấm sao ải.

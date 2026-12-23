@@ -33,8 +33,8 @@ import { helperOf } from "./skyWarHelpers";
 import { stepDrones, drawDrones, drawDroneShadows } from "./skyWarDroneArt";
 import { drawLootPops, SCRAP_ROWS, SCRAP_COLORS, SHARD_ROWS, SHARD_COLORS } from "./skyWarLootArt";
 import { stageOf, stageLabel, foeStats, expeditionCfg, WAVE_GAP_MS, FOE_BULLET_LIFE, FOE_MISSILE_LIFE, DROP_TYPES, DROP_MS, dropsItem } from "./skyWarExpedition";
-import { makeFoe, stepFoe, foeCanTake, foeTakeItem, foeAbsorb, foeShielded, foeHidden, minionOf } from "./skyWarBots";
-import { drawFoe, drawFoeShadow, drawFoeBullet, drawIncoming, incomingOf, ELITE_COLORS, FOE_COLORS } from "./skyWarFoeArt";
+import { makeFoe, makeTurrets, waveAlive, stepFoe, foeCanTake, foeTakeItem, foeAbsorb, foeShielded, foeHidden, minionOf } from "./skyWarBots";
+import { drawFoe, drawMounts, drawTurret, drawFoeShadow, drawFoeBullet, drawIncoming, incomingOf, ELITE_COLORS, FOE_COLORS } from "./skyWarFoeArt";
 import { getMap, resolveMap } from "./skyWarMaps";
 import { makeCrashBook, shieldedAt } from "./skyWarCrash";
 import { MISSILE_SPEED, MISSILE_R, pickLock, closerTarget, steerMissile, catchUp } from "./skyWarMissile";
@@ -42,8 +42,8 @@ import { newTally, recordDeath } from "./skyWarStats";
 import { makeReplay, record, markDeath, startReplay, replayState, drawReplay } from "./skyWarReplay";
 import { EMOTE_KEYS, EMOTE_GAP_MS } from "./skyWarEmotes";
 import { zoneAt, zonePlace, outsideZone } from "./skyWarZone";
-import { windAt, burningVent, hotVent, VENT } from "./skyWarHazards";
-import { drawHazards, LAVA_DPS } from "./skyWarHazardArt";
+import { windAt, burningVent, hotVent, VENT, LASER, laserHit, laserNear } from "./skyWarHazards";
+import { drawHazards, LAVA_DPS, LASER_DPS } from "./skyWarHazardArt";
 import { loadSprites, spritesReady } from "./skyWarSprites";
 import PixelSprite from "./PixelSprite";
 import ItemIcon from "./ItemIcon";
@@ -515,7 +515,9 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       const zone = zoneAt(sky, sky.phase === "fight" ? now : sky.endAt ?? now); // hết ván thì bo đứng yên
       if (replay !== "play") drawZone(g, zone, t, calm);
       const hazT = sky.phase === "fight" ? now - sky.startAt : -1; // ms tính từ đầu ván, cho miệng núi lửa
-      if (replay !== "play") drawHazards(g, map, hazT, t, calm);
+      const rules = stageOf(exped || sky.exp?.stage); // ải: số tháp pháo, số máy laser theo ải
+      const lasers = rules ? rules.lasers ?? 0 : undefined;
+      if (replay !== "play") { drawMounts(g, map, rules?.turrets ?? 0); drawHazards(g, map, hazT, t, calm, lasers); }
 
       const me = s.me;
       me.ship = shipIn(sky, players, myRole); // phòng tập đổi máy bay được ngay khi đang bay
@@ -612,7 +614,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         s.tally.taken += Math.min(amt, me.hp + (hasShield() ? me.shieldHp : 0));
         // Khiên chỉ hút sát thương ĐẠN (va chạm xử lý riêng): hết độ bền thì vỡ, phần dư trừ vào máu
         const isCrash = by.startsWith("crash:");
-        const env = by === "zone" || by === "lava"; // bo, dung nham: khiên không đỡ, không ai được tính hạ
+        const env = by === "zone" || by === "lava" || by === "laser"; // bo, dung nham, laser của bản đồ: khiên không đỡ, không ai được tính hạ
         const isBullet = !isCrash && !env;
         if (isBullet && hasShield()) {
           const absorbed = Math.min(me.shieldHp, amt);
@@ -635,6 +637,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           recordDeath(s.tally, round, !env && !sameTeam(sky, myRole, foe) ? foe : null, s.hurtBy);
           net.sendFeed(by === "zone" ? `${nameOf(myRole)} chết ngoài bo`
             : by === "lava" ? `${nameOf(myRole)} rơi vào dung nham`
+            : by === "laser" ? `${nameOf(myRole)} bị tia laser cắt trúng`
             : other === "target" ? `${nameOf(myRole)} đâm vào ${exped ? "máy bay địch" : "mục tiêu"}`
             : other ? `${nameOf(myRole)} đâm vào ${sameTeam(sky, myRole, other) ? "đồng đội " : ""}${nameOf(other)}`
             : `${nameOf(by)} ${sameTeam(sky, myRole, by) ? "bắn nhầm đồng đội" : weapon === "missile" ? "phóng tên lửa hạ" : "bắn hạ"} ${nameOf(myRole)}`, round);
@@ -644,7 +647,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       // mục tiêu tên lửa: kẻ địch còn sống và không tàng hình
       const lockable = () => [
         ...Object.entries(s.disp).filter(([role, d]) => d.alive && !vanished(d) && !sameTeam(sky, myRole, role)),
-        ...s.targets.filter(d => d.alive && !d.hidOn).map(d => [`t${d.id}`, d]),
+        ...s.targets.filter(d => d.alive && !d.hidOn && !d.f?.fixed).map(d => [`t${d.id}`, d]), // tên lửa không phí vào tháp pháo
       ];
       const avoid = (x, y) => missileAvoids(map, x, y);
       const targetPos = key => {
@@ -782,6 +785,15 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         burst(s.parts, me.x, me.y, 6, ["#ff7a3a", "#ffc85a"], 140, 2.4);
         damage(VENT.dmg, "lava");
       }
+      /* ── Tia laser của bản đồ: chạm là mất máu, khiên không đỡ ── */
+      const inLaser = me.alive && fighting && laserHit(map, lasers, hazT, me.x, me.y, 12);
+      if (!inLaser) me.laserTick = Math.max(me.laserTick ?? 0, now);
+      else while (offline && me.alive && now >= me.laserTick) { // online: máy chủ trừ
+        me.laserTick += LASER.tick;
+        burst(s.parts, me.x, me.y, 8, ["#ff2f4e", "#ffd0d8", "#ffffff"], 170, 2.4);
+        damage(LASER.dmg, "laser");
+      }
+      const nearLaser = me.alive && fighting && !inLaser && !!laserNear(map, lasers, hazT, me.x, me.y, 16);
       const nearLava = me.alive && fighting && !inLava && !!hotVent(map, hazT, me.x, me.y, 6);
 
       /* ── Mục tiêu tập bắn / quái trong ải ── */
@@ -825,17 +837,26 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         const f = foeStats(code, exped);
         const d = makeFoe(f, s.exp.foeId++, map);
         d.li = summoned ? -1 : s.exp.lootIdx++; // lính trùm gọi ra không rơi mảnh
+        return dress(d, f);
+      };
+      const dress = (d, f) => {
         d.key = `f${d.id}`;
         d.colors = f.elite ? { ...ELITE_COLORS, ship: d.ship } : { ...FOE_COLORS, ship: d.ship };
         return d;
       };
       const spawnFoe = (code, summoned = false) => { s.targets.push(makeOne(code, summoned)); };
+      // tháp pháo của ải: mỗi đợt dựng lại đủ, không tính vào số quái phải hạ
+      const buildTurrets = () => {
+        s.targets = s.targets.filter(d => !d.f?.fixed);
+        const f = foeStats("t", exped);
+        for (const d of makeTurrets(map, stage.turrets ?? 0, f, () => s.exp.foeId++)) { d.li = -1; s.targets.push(dress(d, f)); }
+      };
       // đếm ngược trước trận: tính sẵn đợt đầu để mũi tên báo chỗ quái sẽ bay vào
       if (stage && sky.phase === "fight" && now < sky.startAt && s.exp.wave < 0 && !s.exp.next) s.exp.next = [...stage.waves[0]].map(code => makeOne(code));
       if (stage && sky.phase === "fight" && now >= sky.startAt && !s.exp.done) {
         if (s.exp.wave < 0) s.exp.from = sky.startAt;
         s.targets = s.targets.filter(d => d.alive);
-        if (!s.targets.length) {
+        if (!waveAlive(s.targets)) {
           s.exp.clearAt ??= s.exp.wave < 0 ? now - WAVE_GAP_MS : now;
           // đợt sau tính sẵn ngay lúc dọn xong đợt trước: biết chỗ bay vào để hiện mũi tên cảnh báo trong lúc chờ
           if (!s.exp.next && s.exp.wave + 1 < stage.waves.length) s.exp.next = [...stage.waves[s.exp.wave + 1]].map(code => makeOne(code));
@@ -844,6 +865,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
               s.exp.wave += 1;
               s.exp.clearAt = null;
               s.exp.waveAt = now;
+              buildTurrets();
               s.targets.push(...s.exp.next);
               s.exp.next = null;
               if (s.exp.wave > 0) sfx.beep(true);
@@ -857,9 +879,10 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         }
         const target = me.alive && fighting ? { x: me.x, y: me.y, alive: true, hidden: vanished(me) } : null;
         const loose = activeItems(sky, now).filter(it => !s.claimed.has(it.key)); // vật phẩm quái có thể đi nhặt
+        const hold = !waveAlive(s.targets); // giữa hai đợt tháp pháo ngừng bắn
         for (const d of [...s.targets]) {
-          const shots = stepFoe(d, { map, target, others: s.targets, items: loose, dt, now, t0: sky.startAt });
-          if (d.alive) pushTrail(d, dt);
+          const shots = stepFoe(d, { map, target, others: s.targets, items: loose, dt, now, t0: sky.startAt, lasers, hold });
+          if (d.alive && !d.f.fixed) pushTrail(d, dt);
           if (d.used) { // quái vừa dùng đồ trong túi: toé màu vật phẩm
             burst(s.parts, d.x, d.y, 16, [ITEM_TYPES[d.used]?.color ?? "#fff", "#fff"], 160, 2.5);
             d.used = null;
@@ -923,7 +946,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           d.y = jump ? d.ty : d.y + (d.ty - d.y) * kf;
           d.a += angleDiff(d.a, d.ta) * kf;
           d.flash = Math.max(0, d.flash - dt * 5);
-          pushTrail(d, dt);
+          if (!d.f.fixed) pushTrail(d, dt);
         }
         const kills = fkillQueueRef.current;
         fkillQueueRef.current = [];
@@ -1030,7 +1053,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       if (me.alive && fighting) {
         const others = [
           ...Object.entries(s.disp).filter(([, d]) => d.alive).map(([role, d]) => [role, role, d]),
-          ...s.targets.filter(d => d.alive).map(d => [`t${d.id}`, "target", d]),
+          ...s.targets.filter(d => d.alive && !d.f?.fixed).map(d => [`t${d.id}`, "target", d]), // tháp pháo nằm dưới đất: bay qua được
         ];
         for (const [key, who, d] of others) {
           const gap = planeGap(myHull(), d);
@@ -1046,7 +1069,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           if (vn < 0) { me.vx -= vn * nx; me.vy -= vn * ny; }
           if (!isNew || !offline) continue; // online chỉ đẩy nhau ra, cú đâm do máy chủ xét
           const x = (me.x + d.x) / 2, y = (me.y + d.y) / 2;
-          if (who === "target") hitTarget(d, cfg.collideDmg);
+          if (who === "target") hitTarget(d, d.f?.ram ? 9999 : cfg.collideDmg); // drone cảm tử đâm trúng thì nổ
           applyCrash(who, nx, ny, x, y, now);
           if (!me.alive) break;
         }
@@ -1258,16 +1281,17 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           d.vis = d.vis == null ? goal : d.vis + (goal - d.vis) * Math.min(1, dt * 6);
           if (Math.abs(goal - d.vis) < 0.02) d.vis = goal;
         }
-        for (const d of s.targets) if (d.f && d.alive && d.vis > 0) drawFoeShadow(g, d);
+        for (const d of s.targets) if (d.f?.fixed && d.alive) drawTurret(g, d, t); // tháp pháo dưới mọi máy bay
+        for (const d of s.targets) if (d.f && d.alive && d.vis > 0) drawFoeShadow(g, d, t);
         drawDroneShadows(g, s.drones, droneAlpha);
         for (const it of activeItems(sky, now)) drawItem(g, it, t, now);
         for (const [p, col] of planes) { // vệt bay của trang phục thay vệt khí mặc định; Rồng lửa / Bóng ma còn tàn lửa, khói ma
           if (col.trail || col.skin === "dragon" || col.skin === "ghost") drawCosTrail(g, p, col, t, seen(p));
           if (!col.trail) drawTrail(g, p, th.trail);
         }
-        for (const d of s.targets) if (d.f && d.alive && !d.hidOn && d.vis >= 1) drawTrail(g, d, th.trail);
+        for (const d of s.targets) if (d.f && !d.f.fixed && d.alive && !d.hidOn && d.vis >= 1) drawTrail(g, d, th.trail);
         for (const b of s.bullets) if (b.m) drawMissile(g, b); else if (b.foe) drawFoeBullet(g, b); else drawBullet(g, b, lookWear(sky, players, b.r));
-        for (const d of s.targets) if (d.f && d.alive) drawFoe(g, d, t, map);
+        for (const d of s.targets) if (d.f && !d.f.fixed && d.alive) drawFoe(g, d, t, map);
         drawDrones(g, s.drones, droneAlpha);
         for (const [p, col] of planes) drawPlane(g, p, col, t, seen(p));
         drawParticles(g, s.parts);
@@ -1278,7 +1302,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           drawIncoming(g, [...warn, ...incomingOf(s.targets)], t);
         }
         for (const d of s.targets) {
-          if (!d.alive || d.f?.boss || d.vis <= 0) continue; // trùm có thanh máu riêng trên đầu màn hình
+          if (!d.alive || d.f?.boss || d.vis <= 0 || (d.f?.fixed && d.hp >= d.maxHp)) continue; // trùm có thanh máu riêng trên đầu màn hình
           g.globalAlpha = d.vis ?? 1;
           drawPlaneLabel(g, d, d.f ? (d.f.elite ? "Tinh anh" : "") : "Mục tiêu", d.f ? d.colors : TARGET_COLORS, false, false, true);
           g.globalAlpha = 1;
@@ -1321,20 +1345,20 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       if (hudAcc > 0.15) {
         hudAcc = 0;
         // ô HUD nào đang đè lên máy bay thì ô đó mờ đi (lúc phát lại thì không tính)
-        fadeHud(canvas.parentElement, replay ? [] : fadePlanes(me, Object.values(s.disp), s.targets), t, s.hudHeld ??= new WeakMap(), W, H);
+        fadeHud(canvas.parentElement, replay ? [] : fadePlanes(me, Object.values(s.disp), s.targets.filter(d => !d.f?.fixed)), t, s.hudHeld ??= new WeakMap(), W, H);
         const hp = { [myRole]: me.hp };
         const alive = { [myRole]: me.alive };
         for (const [role, d] of Object.entries(s.disp)) { hp[role] = d.hp; alive[role] = d.alive; }
         setHud({
           hp, alive, now, ended: s.ended ? round : 0, replay: replayState(s.replay, t), ammo: me.ammo, chased, unfocused: !document.hasFocus(),
           zone: fighting && zone ? { ...zone, out: inStorm } : null,
-          lava: inLava ? "in" : nearLava ? "near" : null,
+          lava: inLava ? "in" : inLaser ? "laser" : nearLava ? "near" : nearLaser ? "aim" : null,
           kills: s.kills, unlimited,
           killN: s.killN, killPop: t - s.killT < 1.2,
           exp: stage || coop ? (() => {
             const boss = s.targets.find(d => d.f?.boss && d.alive);
             return {
-              wave: Math.max(0, s.exp.wave) + 1, waves: coop ? sky.exp.waves : stage.waves.length, left: s.targets.filter(d => d.alive).length, kills: s.exp.kills, scrap: s.exp.scrap, shards: s.exp.shards,
+              wave: Math.max(0, s.exp.wave) + 1, waves: coop ? sky.exp.waves : stage.waves.length, left: s.targets.filter(d => d.alive && !d.f?.fixed).length, kills: s.exp.kills, scrap: s.exp.scrap, shards: s.exp.shards,
               waveNews: s.exp.wave >= 0 && now - (s.exp.waveAt ?? 0) < 2200 ? s.exp.wave + 1 : 0,
               boss: boss ? { name: boss.f.name, hp: Math.max(0, Math.round(boss.hp)), max: boss.maxHp } : null,
               elapsed: s.exp.from && now >= s.exp.from ? now - s.exp.from : 0,
@@ -1589,7 +1613,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           {zone?.out && !meDead && <div className="sw-banner sw-banner-warn" role="status">Ngoài bo! −{cfg.zoneDmg} máu/giây · bay vào vòng tím</div>}
           {!zone?.out && hud.lava && !meDead && (
             <div className="sw-banner sw-banner-warn" role="status">
-              {hud.lava === "in" ? `Dung nham! −${LAVA_DPS} máu/giây · bay ra khỏi miệng núi lửa` : "Miệng núi lửa sắp phun · bay ra ngay"}
+              {{ in: `Dung nham! −${LAVA_DPS} máu/giây · bay ra khỏi miệng núi lửa`, laser: `Laser! −${LASER_DPS} máu/giây · bay ra khỏi tia`, aim: "Laser đang nhắm qua đây · tránh ra" }[hud.lava] ?? "Miệng núi lửa sắp phun · bay ra ngay"}
             </div>
           )}
           {expN > 0 && hud.exp?.waveNews > 0 && !meDead && (

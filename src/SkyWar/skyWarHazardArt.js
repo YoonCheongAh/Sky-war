@@ -6,7 +6,7 @@
      Quãng trôi lấy từ windTravel (cộng dồn), đừng nhân thời gian với độ giật: hình sẽ giật lùi.
    Vẽ theo lưới 2px (1 điểm ảnh nền). Không trạng thái: mọi thứ suy ra từ thời gian.
 ───────────────────────────────────────────── */
-import { ventState, VENT, windTravel } from "./skyWarHazards.js";
+import { ventState, VENT, windTravel, LASER, lasersOf, laserState, laserLines } from "./skyWarHazards.js";
 import { hash, noise } from "./skyWarPeaks.js";
 import { ventCells } from "./skyWarVentArt.js";
 
@@ -246,15 +246,56 @@ function smoke(g, p, time, i) {
   g.globalAlpha = 1;
 }
 
+/* ── Laser: trụ phóng ở hai đầu, tia mảnh nhấp nháy khi nhắm, cột sáng đỏ lõi trắng khi bắn ── */
+const alongLine = ([x1, y1, x2, y2], step, fn) => {
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  for (let s = 0; s <= len; s += step) fn(x1 + ((x2 - x1) * s) / len, y1 + ((y2 - y1) * s) / len, s);
+};
+const box = (g, x, y, s, c) => { g.fillStyle = c; g.fillRect(snap(x - s / 2), snap(y - s / 2), s, s); };
+function laser(g, l, t, time, calm) {
+  const { phase, k } = laserState(l, t), lines = laserLines(l, t), hot = phase === "fire";
+  const blink = phase === "warn" && (calm || Math.floor(time * (k > 0.6 ? 14 : 7)) % 2 === 0);
+  for (const s of lines) {
+    if (phase === "idle") { // vạch mờ dưới sàn: biết trước tia sẽ đi qua đâu
+      g.globalAlpha = 0.3;
+      alongLine(s, 20, (x, y) => box(g, x, y, 4, "#7a2a3c"));
+    } else if (phase === "warn") {
+      g.globalAlpha = blink ? 1 : 0.45;
+      alongLine(s, 8, (x, y) => box(g, x, y, 4, blink ? "#ff5a6e" : "#c22a44"));
+    } else {
+      const grow = Math.min(1, k * 12, (1 - k) * 10), w = v => Math.max(P, snap(v * grow));
+      g.globalAlpha = 0.3;
+      alongLine(s, 8, (x, y, q) => box(g, x, y, w(30 + 4 * Math.sin(q * 0.2 + time * 30)), "#ff2f4e"));
+      g.globalAlpha = 1;
+      alongLine(s, 6, (x, y) => box(g, x, y, w(16), "#ff2f4e"));
+      alongLine(s, 6, (x, y, q) => box(g, x, y, w(8 + (Math.floor(q / 6 + time * 24) % 3) * 2), "#ffb3b8"));
+      alongLine(s, 4, (x, y) => box(g, x, y, w(4), "#ffffff"));
+    }
+    g.globalAlpha = 1;
+    const ends = [[s[0], s[1]], [s[2], s[3]]];
+    ends.forEach(([x, y], i) => {
+      if (l.spin !== undefined && i === 1) { if (hot) box(g, x, y, 14, "#ffb3b8"); return; } // tia quay: đầu xa không có trụ
+      box(g, x, y, 34, "#12222c");
+      box(g, x, y, 30, "#c3dde0");
+      g.fillStyle = "#6d919b";
+      g.fillRect(snap(x - 15), snap(y + 7), 30, 8);
+      box(g, x, y, 18, "#12222c");
+      box(g, x, y, 12, hot ? "#ffffff" : phase === "warn" ? (blink ? "#ff5a6e" : "#a5122f") : "#6b1d2f");
+    });
+  }
+}
+
 /**
- * Vẽ cơ chế của bản đồ.
+ * Vẽ cơ chế của bản đồ. lasers: số máy laser đang bật (theo ải; không truyền thì theo bản đồ).
  * t: ms tính từ đầu ván (âm/undefined = chưa vào trận: miệng phun nghỉ). time: giây, cho chuyển động.
  */
-export function drawHazards(g, map, t, time, calm) {
+export function drawHazards(g, map, t, time, calm, lasers) {
+  for (const l of lasersOf(map, lasers)) laser(g, l, t, time, calm);
   if (map.vents) map.vents.forEach((v, i) => vent(g, v, ventState(v, t), time, calm, i));
   map.peaks.forEach((p, i) => { if (p.kind === "cone") smoke(g, p, calm ? 3 : time, i); });
   for (const w of map.winds ?? []) wind(g, w, calm ? 0 : time, calm);
 }
 
 /** Mất máu mỗi lần ở trong miệng đang phun (để HUD hiện) */
+export const LASER_DPS = Math.round((LASER.dmg * 1000) / LASER.tick);
 export const LAVA_DPS = Math.round((VENT.dmg * 1000) / VENT.tick);

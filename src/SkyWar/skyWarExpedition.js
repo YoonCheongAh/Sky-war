@@ -8,8 +8,11 @@
    Ký hiệu quái trong một đợt (mỗi ký tự một chiếc):
      b cân bằng · h hạng nặng · a cơ động        (quái thường, máy bay xám)
      s xạ thủ (ngắm tia đỏ rồi bắn tỉa) · m pháo tên lửa (tên lửa đuổi)   (quái thường, từ chương 2)
-     B H A S M                                 (tinh anh: to hơn, trâu hơn, bắn kiểu riêng)
-     X Y                                       (trùm chương 1, chương 2)
+     c drone cảm tử (lao vào người chơi rồi nổ) · g hộ vệ (phát khiên cho đồng đội)   (từ chương 3)
+     B H A S M G                               (tinh anh: to hơn, trâu hơn, bắn kiểu riêng)
+     X Y Z                                     (trùm chương 1, 2, 3)
+     t tháp pháo: không nằm trong đợt. Ải có `turrets: n` thì n chỗ đặt đầu của bản đồ (map.mounts) có tháp,
+       mỗi đợt mới lại dựng đủ; không cần hạ tháp để qua đợt. Ải có `lasers: n` thì bật n máy laser đầu (skyWarHazards.js).
 ───────────────────────────────────────────── */
 import { DEFAULT_CFG, normCfg } from "./skyWarConfig.js";
 import { COUNTDOWN_MS } from "./skyWarPhysics.js";
@@ -32,6 +35,12 @@ export const FOES = {
   S: { name: "Tinh anh xạ thủ", kind: 1, elite: true, hp: 110, speed: 160, fireRate: 0.45, dmg: 13, bulletSpeed: 980, range: 950, turn: 3.6, aim: 0.02, style: "turret", fire: "snipe", multi: 3 },
   M: { name: "Tinh anh pháo tên lửa", kind: 0, elite: true, hp: 190, speed: 125, fireRate: 0.34, dmg: 12, bulletSpeed: 260, range: 800, turn: 3.2, aim: 0.08, style: "orbit", fire: "missile", multi: 2 },
   Y: { name: "Hoả Long", kind: 0, boss: true, hp: 1500, speed: 120, fireRate: 0.95, dmg: 8, bulletSpeed: 340, range: 1000, turn: 2.6, aim: 0.05, style: "boss2", fire: "boss2", minions: "sm" },
+  // chương 3
+  c: { name: "Drone cảm tử", kind: 2, ram: true, hp: 20, speed: 215, fireRate: 1, dmg: 0, bulletSpeed: 0, range: 0, turn: 5, aim: 0, style: "ram", fire: "none" },
+  g: { name: "Hộ vệ", kind: 1, guard: 0.25, hp: 50, speed: 150, fireRate: 0.6, dmg: 5, bulletSpeed: 440, range: 520, turn: 4, aim: 0.12, style: "turret", fire: "single" },
+  G: { name: "Tinh anh hộ vệ", kind: 1, elite: true, guard: 0.35, hp: 140, speed: 160, fireRate: 0.75, dmg: 6, bulletSpeed: 460, range: 560, turn: 4.4, aim: 0.1, style: "turret", fire: "spread" },
+  t: { name: "Tháp pháo", kind: 1, fixed: true, hp: 45, speed: 0, fireRate: 0.5, dmg: 5, bulletSpeed: 360, range: 430, turn: 2, aim: 0.08, style: "fixed", fire: "single" },
+  Z: { name: "Mắt Thần", kind: 0, boss: true, hp: 1300, speed: 110, fireRate: 1.1, dmg: 7, bulletSpeed: 330, range: 1100, turn: 2.4, aim: 0.05, style: "boss3", fire: "boss3", minions: "cg" },
 };
 /** Giây ngắm của xạ thủ: tia đỏ hiện ra, 0,4 giây cuối khoá hướng (né được nếu thấy) */
 export const SNIPE_CHARGE = 1.2;
@@ -73,6 +82,22 @@ export const CHAPTERS = [
       { name: "Trùm Hoả Long", map: "volcano", waves: ["mms", "Y"] },
     ],
   },
+  {
+    id: 3, name: "Chương 3 · Căn Cứ Lõi",
+    note: "Căn cứ máy tự vận hành của Mắt Thần. Tia laser mảnh nhấp nháy là sắp bắn: tránh khỏi đường tia. Tháp pháo bắn hỏng được, đợt sau tự sửa lại.",
+    stages: [
+      { name: "Cổng an ninh", map: "core", turrets: 1, lasers: 1, waves: ["bb", "cbb", "cca"] },
+      { name: "Bầy drone", map: "core", turrets: 2, lasers: 1, waves: ["ccc", "gbb", "ccab"] },
+      { name: "Xưởng robot", map: "core", turrets: 2, lasers: 2, waves: ["aac", "ghb", "gss"] },
+      { name: "Băng chuyền", map: "core", turrets: 3, lasers: 2, waves: ["bbc", "msb", "Gbb"] },
+      { name: "Tinh anh hộ vệ", map: "core", turrets: 3, lasers: 3, waves: ["gaa", "hhc", "GBc"] },
+      { name: "Hành lang laser", map: "core", turrets: 3, lasers: 4, waves: ["sscc", "gmb", "Abc"] },
+      { name: "Trạm phát tia", map: "core", turrets: 4, lasers: 5, waves: ["bbg", "cccc", "SGa"] },
+      { name: "Vành đai pháo", map: "core", turrets: 5, lasers: 5, waves: ["gsb", "mcch", "MHc"] },
+      { name: "Tầng phòng thủ cuối", map: "core", turrets: 6, lasers: 6, waves: ["ccca", "gmmb", "GSM"] },
+      { name: "Trùm Mắt Thần", map: "core", turrets: 6, lasers: 7, waves: ["gcc", "Z"] },
+    ],
+  },
 ];
 
 /** Danh sách phẳng: số ải từ 1 */
@@ -85,8 +110,17 @@ export const chapterOf = n => CHAPTERS.find(c => c.id === (stageOf(n)?.chapter ?
 export const hasElite = s => s.waves.some(w => [...w].some(c => FOES[c]?.elite));
 export const hasBoss = s => s.waves.some(w => [...w].some(c => FOES[c]?.boss));
 
-/** Độ khó tăng dần theo ải: máu và sát thương quái */
-export const stageMul = n => ({ hp: 1 + 0.07 * (n - 1), dmg: 1 + 0.05 * (n - 1) });
+/** Bẫy của ải (chương 3): số tháp pháo và máy laser, "" nếu không có */
+export const trapText = n => {
+  const s = stageOf(n);
+  return [s?.turrets && `${s.turrets} tháp pháo`, s?.lasers && `${s.lasers} laser`].filter(Boolean).join(" · ");
+};
+
+/** Độ khó tăng dần theo ải: máu và sát thương quái. Từ chương 3 tăng chậm lại vì đã có thêm tháp pháo và laser */
+export const stageMul = n => {
+  const a = Math.min(n, 20) - 1, b = Math.max(0, n - 20);
+  return { hp: 1 + 0.07 * a + 0.04 * b, dmg: 1 + 0.05 * a + 0.025 * b };
+};
 
 /** Chỉ số thật của một quái trong ải n, khi nhóm có k người (1–3) */
 export function foeStats(code, n, k = 1) {

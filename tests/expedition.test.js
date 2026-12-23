@@ -142,7 +142,7 @@ test("điểm xuất phát nằm ngoài mép và điểm bay vào không trong n
 test("bảng rơi: mảnh sắt phổ thông, mảnh trợ thủ hiếm; trùm chắc chắn rơi 1 mảnh trợ thủ", () => {
   for (const t of Object.values(LOOT)) assert.ok(t.scrap[0] >= 2, "quái nào cũng rơi vài mảnh sắt");
   assert.ok(LOOT.grunt.shard <= 0.03 && LOOT.elite.shard < 0.1, "mảnh trợ thủ hiếm");
-  for (const n of [10, 20]) { // ải trùm của từng chương
+  for (const n of [10, 20, 30]) { // ải trùm của từng chương
     const plan = rollLoot(n, mulberry32(7));
     assert.equal(plan.length, stageFoes(n).length);
     const bossAt = stageFoes(n).findIndex(c => FOES[c].boss);

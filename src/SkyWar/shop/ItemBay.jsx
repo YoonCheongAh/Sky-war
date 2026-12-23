@@ -63,7 +63,9 @@ export default function ItemBay() {
 
   return (
     <div className="sw-items">
-      {boost > 0 && <p className="sw-item-boost" role="status">Thẻ nhân đôi EXP đang chạy: còn <b className="sw-num">{hm(boost)}</b></p>}
+      <p className={`sw-item-boost${boost > 0 ? "" : " off"}`} role="status">
+        {boost > 0 ? <>Thẻ nhân đôi EXP đang chạy: còn <b className="sw-num">{hm(boost)}</b></> : "Chưa có thẻ nhân đôi EXP nào đang chạy."}
+      </p>
       <div className="sw-item-grid">
         {ITEMS.map(item => {
           const left = Math.min(leftToday(item, day), leftWeek(item, week));
@@ -86,12 +88,12 @@ export default function ItemBay() {
                 onClick={() => buy(item, item.id === "rename" ? `Đã đổi tên thành ${name.trim()}!` : `Đã mua ${item.name.toLowerCase()}.`)}>
                 <Coin size={2} /> <span className="sw-num">{vn(item.gold)}</span>
               </button>
-              {why && <small className="sw-item-why">{why}</small>}
+              <small className="sw-item-why">{why}</small>
             </article>
           );
         })}
       </div>
-      {msg && <p className={msg.bad ? "sw-load-err" : "sw-item-ok"} role="status">{msg.text}</p>}
+      <p className={`sw-item-ok${msg?.bad ? " bad" : ""}`} role="status">{msg?.text}</p>
       <p className="sw-item-note">Giới hạn ngày làm mới lúc 0h, giới hạn tuần làm mới 0h thứ Hai (giờ Việt Nam). Vật phẩm không đổi sức mạnh trong trận.</p>
     </div>
   );

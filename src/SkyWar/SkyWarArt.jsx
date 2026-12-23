@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { mapLayer } from "./skyWarEngine";
 import { getMap } from "./skyWarMaps";
 import { drawHazards } from "./skyWarHazardArt";
+import { drawMounts } from "./skyWarFoeArt";
 import { loadSprites } from "./skyWarSprites";
 
 // dựng một bản đồ mất vài trăm mili giây → làm lần lượt, có nghỉ ở giữa để giao diện không khựng
@@ -24,12 +25,13 @@ export function MapArt({ ids, className }) {
         if (off) return;
         const map = getMap(id);
         g.drawImage(mapLayer(map).canvas, i * w, 0, w, c.height, i * w, 0, w, c.height);
-        if (!map.vents && !map.winds) return;
+        if (!map.vents && !map.winds && !map.lasers) return;
         g.save(); // miệng núi lửa, luồng gió: vẽ đứng yên, chỉ trong phần của map này
         g.beginPath();
         g.rect(i * w, 0, w, c.height);
         g.clip();
         g.scale(c.width / 1280, c.height / 720);
+        drawMounts(g, map);
         drawHazards(g, map, -1, 0, true);
         g.restore();
       }));

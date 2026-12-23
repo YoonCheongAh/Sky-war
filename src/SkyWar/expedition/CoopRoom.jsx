@@ -23,7 +23,7 @@ import { SLOTS, onlineRoles, KINDS, assignShips } from "../skyWarTeams";
 import { helperOf } from "../skyWarHelpers";
 import { cleanGear, activeHelpers, planeLvOf } from "../skyWarHangar";
 import {
-  STAGES, COOP_MAX, stageOf, stageLabel, stageReward, canPlay, coopWaves, lootPreview, REPLAY_CAP,
+  STAGES, COOP_MAX, stageOf, stageLabel, stageReward, canPlay, coopWaves, lootPreview, REPLAY_CAP, hasBoss, trapText,
 } from "../skyWarExpedition";
 import {
   listenSkyMeta, leaveSkyRoom, holdSkyRoom, setExpStage, pickShip, startCoop, voteRematch, backToLobby, notAgreed,
@@ -219,6 +219,7 @@ export default function CoopRoom({ roomId, myRole, onExit }) {
               </label>
             ) : <p className="sw-coop-note">Chủ phòng chọn ải. Chỉ chọn được ải cả nhóm đều đã mở.</p>}
             <StageThreat n={n} />
+            {trapText(n) && !hasBoss(stageOf(n)) && <p className="sw-coop-note">{trapText(n)}</p>}
             <ol className="sw-waves" aria-label="Các đợt địch">
               {waves.map((w, i) => <li key={i}><span>Đợt {i + 1}</span><span className="sw-waves-foes">{[...w].map((code, j) => <FoeIcon key={j} code={code} />)}</span></li>)}
             </ol>
@@ -256,7 +257,7 @@ export default function CoopRoom({ roomId, myRole, onExit }) {
             </div>
             <button type="button" className="sw-btn sw-btn-sm" onClick={() => setCos(true)} title="Đổi sơn và vệt bay (chỉ đồ đã mua)">Trang phục</button>
             <p className="sw-coop-note">Mỗi người một màu. Cấp máy bay và trợ thủ lấy theo tài khoản (nâng ở Xưởng / Cửa hàng).</p>
-            {err && <p className="sw-load-err" role="alert">{err}</p>}
+            {err && <div className="sw-errpop"><p className="sw-load-err" role="alert">{err}</p></div>}
             {isHost
               ? <button className="sw-btn sw-btn-primary sw-btn-block" disabled={busy} onClick={() => run(() => startCoop())}>
                 {online.length > 1 ? `Xuất kích (${online.length} người)` : "Xuất kích một mình"}

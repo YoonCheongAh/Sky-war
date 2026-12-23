@@ -18,6 +18,7 @@ import { prepareHub } from "./hub/hubArt";
 import { MAP_IDS, getMap } from "./skyWarMaps";
 import { drawMap } from "./skyWarEngine";
 import { warmVents } from "./skyWarHazardArt";
+import { warmBosses } from "./skyWarFoeArt";
 import { makeCanvas } from "./skyWarSprites";
 import { W, H } from "./skyWarPhysics";
 import { SEA } from "./hub/hubMap";
@@ -68,6 +69,7 @@ function useAssets() {
       step("Đang dựng bản đồ…", async () => {
         const [, g] = makeCanvas(W, H);
         for (const id of MAP_IDS) await new Promise(r => setTimeout(() => { drawMap(g, getMap(id), 0, false); warmVents(getMap(id)); r(); }, 16));
+        await new Promise(r => setTimeout(() => { warmBosses(); r(); }, 16));
       }),
     ];
     (async () => {

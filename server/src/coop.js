@@ -21,7 +21,7 @@ import {
   stageOf, expeditionCfg, foeStats, coopWaves, WAVE_GAP_MS, FOE_BULLET_LIFE, FOE_MISSILE_LIFE, DROP_TYPES, DROP_MS,
   dropsItem, rollFoeLoot, COOP_MAX, canPlay,
 } from "../../src/SkyWar/skyWarExpedition.js";
-import { makeFoe, stepFoe, foeCanTake, foeTakeItem, foeAbsorb, foeHidden, foeShielded, pickTarget, minionOf } from "../../src/SkyWar/skyWarBots.js";
+import { makeFoe, makeTurrets, waveAlive, stepFoe, foeCanTake, foeTakeItem, foeAbsorb, foeHidden, foeShielded, pickTarget, minionOf } from "../../src/SkyWar/skyWarBots.js";
 import { grantCoop } from "./progress.js";
 
 export { COOP_MAX };
@@ -78,6 +78,14 @@ function makeOne(room, code, summoned = false) {
   d.key = `f${d.id}`;
   d.summoned = summoned;
   return d;
+}
+/** Tháp pháo của ải: mỗi đợt dựng lại đủ, không tính vào số quái phải hạ, không rơi mảnh */
+function buildTurrets(room) {
+  const co = room.co;
+  co.foes = co.foes.filter(d => !d.f.fixed);
+  for (const d of makeTurrets(getMap(room.sky.map), stageOf(room.exped).turrets ?? 0, foeStats("t", room.exped, room.sky.exp.k), () => co.foeId++)) {
+    co.foes.push(Object.assign(d, { key: `f${d.id}`, summoned: true }));
+  }
 }
 function spawnFoe(room, code, summoned = false) { room.co.foes.push(makeOne(room, code, summoned)); }
 const r0 = v => Math.round(v);
@@ -175,7 +183,7 @@ export function coopTick(room, now, dt, { vanished, hull, damage, crashDmg }) {
 
   /* đợt: hạ hết thì chờ một chút rồi đợt sau bay vào; hết đợt cuối là qua ải */
   co.foes = co.foes.filter(d => d.alive);
-  if (!co.foes.length) {
+  if (!waveAlive(co.foes)) {
     co.clearAt ??= co.wave < 0 ? now - WAVE_GAP_MS : now;
     // đợt sau tính sẵn lúc dọn xong đợt trước; chỗ bay vào gửi cho mọi người để hiện mũi tên cảnh báo
     if (!co.next && co.wave + 1 < waves.length) {
@@ -188,6 +196,7 @@ export function coopTick(room, now, dt, { vanished, hull, damage, crashDmg }) {
         co.wave += 1;
         co.clearAt = null;
         if (co.wave > 0) revive(room, now);
+        buildTurrets(room);
         co.foes.push(...co.next);
         co.next = null;
         sky.exp = { ...sky.exp, wave: co.wave, waveAt: now, warn: null };
@@ -202,9 +211,10 @@ export function coopTick(room, now, dt, { vanished, hull, damage, crashDmg }) {
   /* quái bay, bắn */
   const targets = planes.map(p => ({ role: p.role, x: p.x, y: p.y, alive: p.alive, hidden: vanished(p, now) }));
   const loose = activeItems(sky, now); // vật phẩm quái có thể đi nhặt
+  const lasers = stageOf(room.exped).lasers ?? 0, hold = !waveAlive(co.foes); // giữa hai đợt tháp pháo ngừng bắn
   for (const d of [...co.foes]) {
     const target = pickTarget(d, targets);
-    const shots = stepFoe(d, { map, target, others: co.foes, items: loose, dt, now, t0: sky.startAt });
+    const shots = stepFoe(d, { map, target, others: co.foes, items: loose, dt, now, t0: sky.startAt, lasers, hold });
     if (d.used) { room.broadcast({ t: "fuse", r: d.key, type: d.used, rd: sky.round }); d.used = null; }
     for (const sh of shots) {
       const b = sh.homing
@@ -234,14 +244,14 @@ export function coopTick(room, now, dt, { vanished, hull, damage, crashDmg }) {
   for (const p of planes) {
     if (!p.alive) continue;
     for (const d of co.foes) {
-      if (!d.alive) continue;
+      if (!d.alive || d.f.fixed) continue; // tháp pháo nằm dưới đất: bay qua được
       const gap = planeGap(hull(p, now), foeHull(d));
       if (!room.crash.detect(`${p.role}|${d.key}`, gap, now)) continue;
       const dx = p.x - d.x, dy = p.y - d.y, dist = Math.hypot(dx, dy) || 1;
       p.vx = (dx / dist) * p.cfg.speed; p.vy = (dy / dist) * p.cfg.speed;
       p.pushUntil = now + 700;
       room.broadcast({ t: "crash", a: p.role, b: d.key, x: r1((p.x + d.x) / 2), y: r1((p.y + d.y) / 2), rd: sky.round, hit: 1, va: [r1(p.vx), r1(p.vy)], vb: [0, 0], sa: 0, sb: 0 });
-      hitFoe(room, d, crashDmg, p.role, now);
+      hitFoe(room, d, d.f.ram ? 9999 : crashDmg, p.role, now); // drone cảm tử đâm trúng thì nổ
       damage(room, p, crashDmg, `crash:${d.key}`);
     }
   }

@@ -315,6 +315,62 @@ export const MAPS = {
       weather: { kind: "rain", count: 60, color: "#b9c8ff" },
     },
   },
+
+  /* Cơ chế riêng ở skyWarHazards.js: máy laser bật tắt theo nhịp; mounts là chỗ đặt tháp pháo (chỉ trong ải) */
+  core: {
+    id: "core",
+    name: "Căn Cứ Lõi",
+    desc: "Sàn thép trên bể năng lượng, lò phản ứng ở giữa. Máy laser bắn theo nhịp: tia mảnh nhấp nháy là sắp bắn, ra khỏi đường tia ngay.",
+    land: mirror([
+      "GGGGGG.GGGGGG.GGGGGG",
+      "GGGGGG.GGGGGG.GGGGGG",
+      "GGGGGGGGGGGGGGGGGGGG",
+      "GG..GGGG....GGGG..GG",
+      "GG..GG..GGGG..GG..GG",
+      "GGGGGG.GGGGGG.GGGGGG",
+    ]),
+    peaks: [
+      { x: 640, y: 360, rx: 58, ry: 54, kind: "reactor" },
+      { x: 300, y: 200, rx: 60, ry: 44, kind: "module", n: 6 },
+      { x: 980, y: 520, rx: 60, ry: 44, kind: "module", n: 6 },
+      { x: 930, y: 190, rx: 48, ry: 42, kind: "tank" },
+      { x: 350, y: 530, rx: 48, ry: 42, kind: "tank" },
+    ],
+    lasers: [
+      { x1: 420, y1: 110, x2: 820, y2: 110, ph: 0 },
+      { x1: 860, y1: 610, x2: 460, y2: 610, ph: 0 },
+      { x1: 1090, y1: 250, x2: 1090, y2: 470, ph: 0.5 },
+      { x1: 190, y1: 470, x2: 190, y2: 250, ph: 0.5 },
+      { x1: 830, y1: 290, x2: 830, y2: 490, ph: 0.25 },
+      { x1: 450, y1: 430, x2: 450, y2: 230, ph: 0.25 },
+      { x: 640, y: 360, r0: 66, r1: 250, a: Math.PI / 2, spin: 0.35, ph: 0.75 },
+    ],
+    pvpLasers: 6,
+    mounts: [[1020, 350], [640, 200], [640, 520], [780, 540], [740, 230], [260, 370], [540, 490], [500, 180]],
+    itemSpots: [[700, 60], [580, 660], [320, 330], [960, 390], [120, 260], [1160, 460], [540, 290], [740, 430]],
+    targets: [
+      { cx: 640, cy: 60, ax: 380, ay: 10, f1: 0.35, f2: 0.7, ph: 0 },
+      { cx: 640, cy: 660, ax: 380, ay: 10, f1: 0.42, f2: 0.6, ph: 2 },
+      { cx: 330, cy: 370, ax: 40, ay: 40, f1: 0.5, f2: 0.4, ph: 4 },
+    ],
+    paths: [],
+    decor: [
+      ["mast", 60, 70], ["mast", 1220, 668], ["crates", 180, 60], ["crates", 1100, 676], ["crates", 60, 540], ["crates", 1220, 196],
+      ["lamp", 480, 60], ["lamp", 800, 676], ["lamp", 360, 60], ["lamp", 920, 676], ["mast", 1200, 90], ["mast", 80, 648],
+      ["crates", 1010, 70], ["crates", 270, 668],
+    ],
+    theme: {
+      biome: "tech",
+      music: { track: "level3", rate: 1.05 },
+      foam: "#4fe8d2",
+      outline: "#12222c",
+      debris: ["#4c6b78", "#86a7b2", "#d5eef0"],
+      clouds: { color: "#7fb4b8", shade: "#5a8d96", alpha: 0.16, count: 3 },
+      trail: "255,255,255",
+      glint: "#7ff5e4",
+      weather: { kind: "ember", count: 16, color: "#7ff5e4" },
+    },
+  },
 };
 
 export const MAP_IDS = Object.keys(MAPS);

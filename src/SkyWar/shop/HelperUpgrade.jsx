@@ -66,7 +66,7 @@ export default function HelperUpgrade({ id, busy, run, compact = false, headingI
           : <span className="sw-maxed">Đã đạt cấp tối đa</span>}
         {children}
       </div>
-      {short && <p className="sw-shop-msg bad sw-hdetail-short">{short}</p>}
+      <p className="sw-shop-msg bad sw-hdetail-short">{short}</p>
     </section>
   );
 }

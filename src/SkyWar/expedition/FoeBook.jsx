@@ -6,7 +6,7 @@
 ───────────────────────────────────────────── */
 import { useState } from "react";
 import { BitIcon } from "../SkyWarArt";
-import { FOES, STAGES, CHAPTERS, SNIPE_CHARGE, foeStats, foeScale, stageLabel } from "../skyWarExpedition";
+import { FOES, STAGES, CHAPTERS, SNIPE_CHARGE, foeStats, foeScale, stageLabel, expeditionCfg } from "../skyWarExpedition";
 import { drawFoe } from "../skyWarFoeArt";
 import { makeCanvas } from "../skyWarSprites";
 
@@ -27,15 +27,25 @@ const FOE_NOTES = {
   Y: "Trùm chương 2. Lượn elip quanh giữa màn, xả đạn xoắn ốc, mất máu thì thêm tên lửa đuổi và vòng đạn lớn. Gọi xạ thủ và pháo tên lửa hỗ trợ.",
 };
 
-const TIER = f => (f.boss ? ["boss", "Trùm"] : f.elite ? ["elite", "Tinh anh"] : ["", "Thường"]);
+Object.assign(FOE_NOTES, {
+  c: "Không có súng: lao thẳng vào bạn rồi nổ. Máu mỏng, bắn hạ từ xa hoặc bẻ lái gắt ở phút cuối.",
+  g: "Cứ vài giây phát khiên cho mọi đồng đội ở gần. Hạ nó trước, không thì đánh con nào cũng lâu.",
+  G: "Khiên phát ra dày hơn hộ vệ thường, mỗi lần bắn 3 viên toả hình quạt. Luôn là mục tiêu số một.",
+  t: "Nằm dưới đất nên bay qua được, xoay nòng bắn khi bạn vào tầm. Bắn hỏng được, đợt sau tự sửa lại. Không cần hạ để qua ải.",
+  Z: "Trùm chương 3. Xả chữ thập đạn quay, rồi dừng lại ngắm nhiều tia đỏ cùng lúc: tìm khe giữa hai tia mà đứng. Mất máu thì thêm tên lửa, vòng đạn chừa một khe. Gọi drone cảm tử và hộ vệ.",
+});
+
+const TIER = f => (f.fixed ? ["", "Công trình"] : f.boss ? ["boss", "Trùm"] : f.elite ? ["elite", "Tinh anh"] : ["", "Thường"]);
 const CH_FOES = [
   { id: 1, codes: ["b", "h", "a", "B", "H", "A", "X"] },
   { id: 2, codes: ["s", "m", "S", "M", "Y"] },
+  { id: 3, codes: ["t", "c", "g", "G", "Z"] },
 ];
 
 /** Các mã quái có trong ải n (kể cả lính trùm gọi ra) */
 const foesOfStage = st => {
   const set = new Set(st.waves.flatMap(w => [...w]));
+  if (st.turrets) set.add("t");
   for (const c of [...set]) for (const m of FOES[c]?.minions ?? "") set.add(m);
   return set;
 };
@@ -111,10 +121,10 @@ export function FoeCard({ code, n, count = 0 }) {
         </header>
         <dl className="sw-fb-stats">
           <div><dt>Máu</dt><dd className="sw-num">{f.hp}</dd></div>
-          <div><dt>Sát thương</dt><dd className="sw-num">{num(f.dmg)}</dd></div>
-          <div><dt>Bắn/giây</dt><dd className="sw-num">{num(f.fireRate)}</dd></div>
-          <div><dt>Tốc độ</dt><dd className="sw-num">{f.speed}</dd></div>
-          <div><dt>Tầm bắn</dt><dd className="sw-num">{f.range}</dd></div>
+          <div><dt>Sát thương</dt><dd className="sw-num">{f.ram ? expeditionCfg(n).collideDmg : num(f.dmg)}</dd></div>
+          {!f.ram && <div><dt>Bắn/giây</dt><dd className="sw-num">{num(f.fireRate)}</dd></div>}
+          {!f.fixed && <div><dt>Tốc độ</dt><dd className="sw-num">{f.speed}</dd></div>}
+          {!f.ram && <div><dt>Tầm bắn</dt><dd className="sw-num">{f.range}</dd></div>}
         </dl>
         <p>{FOE_NOTES[code]}</p>
         {f.minions && <p className="sw-fb-minion">Gọi lính: {[...f.minions].map(m => FOES[m].name).join(", ")}</p>}

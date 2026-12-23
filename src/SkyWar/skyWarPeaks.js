@@ -225,7 +225,55 @@ function crag(put, p) {
   }
 }
 
-const PAINTERS = { rock, mesa, hoodoo, ice, tower, cone, crag };
+/* ── Căn Cứ Lõi: khối máy có mặt tiền đèn, cụm bồn chứa, lò phản ứng ── */
+const PANEL = { ink: "#1c3440", d: "#3a5866", m: "#8fb0b8", l: "#c3dde0", w: "#f0fbfb", glow: "#4fe8d2", hot: "#d8fffb", o: "#f2a23c" };
+function module(put, p) {
+  const inside = (x, y) => Math.abs((x + 0.5 - p.x) / p.rx) ** p.n + Math.abs((y + 0.5 - p.y) / p.ry) ** p.n < 1;
+  const F = 11, cy = p.y - F / 2;
+  eachPixel(p, (x, y) => {
+    if (!inside(x, y)) return;
+    if (!inside(x, y + F)) { // mặt tiền: dải đèn ngang
+      let k = 0;
+      while (!inside(x, y + F - k - 1)) k++;
+      const a = Math.floor(x - p.x + p.rx);
+      put(x, y, k < 1 ? PANEL.o : k > 3 && k < 7 && a % 7 > 1 ? (a % 21 < 7 ? PANEL.hot : PANEL.glow) : a % 7 === 0 ? PANEL.ink : PANEL.d);
+      return;
+    }
+    if (!inside(x - 1, y) || !inside(x, y - 1)) { put(x, y, PANEL.w); return; }
+    if (!inside(x - 3, y) || !inside(x + 3, y) || !inside(x, y - 3) || !inside(x, y + F + 3)) { put(x, y, PANEL.l); return; }
+    const u = x + 0.5 - p.x, v = y + 0.5 - cy, fan = Math.hypot(Math.abs(u) - p.rx * 0.45, v); // hai quạt thông gió
+    if (fan < 8) { const t = Math.atan2(v, Math.abs(u) - p.rx * 0.45); put(x, y, fan < 1.8 ? PANEL.o : fan > 6.8 ? PANEL.d : Math.sin(t * 4 + fan * 0.4) > 0.1 ? "#5d7d88" : PANEL.ink); return; }
+    put(x, y, Math.abs(u) < 1 ? PANEL.d : Math.floor(y) % 5 === 0 ? "#7c9fa8" : PANEL.m);
+  });
+}
+function tank(put, p) { // ba bồn tròn trên một đế elip
+  const T = [[-0.4, 0.12, 0.46], [0.4, 0.12, 0.46], [0, -0.34, 0.46]];
+  eachPixel(p, (x, y, u, v, d) => {
+    if (d >= 1) return;
+    let c = v > 0.72 || d > 0.93 ? PANEL.d : (x + y) % 6 < 3 && d > 0.84 ? PANEL.o : "#5d7d88";
+    for (const [a, b, r] of [T[2], T[0], T[1]]) {
+      const e = Math.hypot(u - a, v - b) / r;
+      if (e > 1) continue;
+      c = e > 0.9 ? PANEL.ink : e > 0.62 ? (u - a + v - b < 0 ? PANEL.w : PANEL.m) : e > 0.5 ? PANEL.d : e < 0.22 ? PANEL.hot : u - a + v - b < 0 ? PANEL.glow : "#23a59c";
+    }
+    put(x, y, c);
+  });
+}
+function reactor(put, p) {
+  eachPixel(p, (x, y, u, v, d) => {
+    if (d >= 1) return;
+    const a = (Math.atan2(v, u) + Math.PI) / TAU, rib = (a * 12) % 1 < 0.16;
+    if (d > 0.9) put(x, y, v > 0.35 ? PANEL.ink : PANEL.w);
+    else if (d > 0.68) put(x, y, rib ? PANEL.d : u + v < -0.3 ? PANEL.l : v > 0.45 ? "#6d919b" : PANEL.m);
+    else if (d > 0.62) put(x, y, PANEL.ink);
+    else if (d > 0.5) put(x, y, (a * 24) % 1 < 0.5 ? PANEL.o : "#5a3a1c");
+    else if (d > 0.45) put(x, y, PANEL.ink);
+    else put(x, y, d < 0.16 ? "#ffffff" : d < 0.27 ? PANEL.hot : (Math.floor(a * 40 + d * 12) % 3 ? PANEL.glow : "#23a59c"));
+  });
+}
+const TAU = Math.PI * 2;
+
+const PAINTERS = { rock, mesa, hoodoo, ice, tower, cone, crag, module, tank, reactor };
 
 /** Vẽ mọi vật cản lên g (canvas w×h, cỡ 1/scale thế giới) */
 export function paintPeaks(g, map, w, h, scale) {

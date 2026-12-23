@@ -18,6 +18,7 @@ export const FRAMES = [
   { id: "wing", name: "Cánh đồng", need: "Cấp 10", a: "#5a3a1e", b: "#c97a3a", c: "#ffd29a", ok: p => (p?.level ?? 1) >= 10 },
   { id: "fort", name: "Phá pháo đài", need: "Qua chương 1 (ải 10)", a: "#3b2a1a", b: "#de4b1e", c: "#ffbd20", ok: p => (p?.exped?.cleared ?? 0) >= 10 },
   { id: "storm", name: "Mắt bão", need: "Qua chương 2 (ải 20)", a: "#1b2a4a", b: "#45a8ff", c: "#e8f6ff", ok: p => (p?.exped?.cleared ?? 0) >= 20 },
+  { id: "core", name: "Lõi máy", need: "Qua chương 3 (ải 30)", a: "#12222c", b: "#4fe8d2", c: "#ff5a6e", ok: p => (p?.exped?.cleared ?? 0) >= 30 },
   { id: "ace", name: "Át chủ bài", need: "Hạ 200 mạng (đấu người)", a: "#3a1420", b: "#e0435c", c: "#ffd0d8", ok: p => (p?.stats?.kills ?? 0) >= 200 },
   { id: "hawk", name: "Mắt diều hâu", need: "Chính xác ≥ 35% sau 500 phát rank", a: "#163322", b: "#3fcf6e", c: "#d8ffe4", ok: p => shotsAll(p) >= 500 && hitsAll(p) / shotsAll(p) >= 0.35 },
   { id: "silver", name: "Hạng Bạc", need: "Đạt Bạc ở rank", a: "#2c3140", b: "#c3cad8", c: "#ffffff", ok: p => bestRating(p) >= tierMin("silver") },

@@ -65,6 +65,15 @@ export const BIOMES = {
     tuft: pal(["#6d4852", "#a57f80"]),
     shore: pal(["#8a3428", "#4c2834", "#5e323c"]), rim: rgb("#5e323c"),
   },
+  // căn cứ máy: sàn thép xanh cổ vịt trên bể năng lượng
+  tech: {
+    water: pal(["#35d3bf", "#1c8f92", "#14626d", "#104e5a", "#0e434f"]), conduit: rgb("#1a6a74"), node: rgb("#4fe8d2"),
+    bank: pal(["#2b4a57", "#203a47", "#162b37"]),
+    ground: pal(["#53767f", "#5a7e87", "#62878f", "#6b9199"]), seam: rgb("#456670"), edge: rgb("#7ba1a8"), bolt: rgb("#8fb4ba"), grate: rgb("#3f5e68"),
+    rim: pal(["#a9cdd0", "#3a5661"]), stripe: pal(["#d99a3a", "#3a4650"]), light: rgb("#5fe6d6"),
+    scree: pal(["#3f5c67", "#48666f"]),
+    trunk: rgb("#1c3440"), ink: rgb("#12222c"),
+  },
   // mắt bão nhìn từ trên: xoáy mây tím than quanh khoảng trời sáng; đất là phế tích bay
   sky: {
     swirl: pal(["#272a58", "#30356a", "#3b427c", "#4a5290", "#6069a8"]),
@@ -120,6 +129,9 @@ export const SHAPES = {
   mill: { c: { a: "#c8694b", A: "#9d4d3f", w: "#fff4da", W: "#dcc9a3", k: "#7a5338" }, r: ["...aaA...", "..aaaAA..", ".aaaaaAA.", "..wwwWW..", "..wwwWW..", "..wwwWW..", ".wwwwWWW.", ".wwkkWWW.", ".wwkkWWW."] },
   charred: { c: { a: "#33202e", b: "#6e5062" }, r: ["b...b..", ".b..b.b", ".ab.bb.", "..aab..", "...ab..", "...a...", "...a..."] },
   obsidian: { c: { a: "#2a1a38", b: "#5c4080", c: "#b795e8" }, r: ["...c...", "..cb...", "..cba.c", ".ccbacb", ".cbbabb", "ccbbaba"] },
+  mast: { c: { a: "#6f8f9a", b: "#b9d6da", r: "#ff5a4a", w: "#eafcff" }, r: ["...r...", "...a...", "w..a..w", ".waaaw.", "..www..", "...b...", "...b...", "..bab..", ".bbabb."] },
+  crates: { c: { o: "#d08a3a", O: "#f0b45e", d: "#8f5a2c", c: "#3f8f96", C: "#74c4c6", k: "#245c66" }, r: [".OOOOO...", ".Oooood..", ".Oooood..", ".Odddd...", "OOOOOCCCC", "OoooodccK", "OoooodccK", "OddddkkkK"].map(s => s.replaceAll("K", "k")) },
+  lamp: { c: { y: "#d8fffb", c: "#4fe8d2", k: "#2b4a57" }, r: [".yy.", "cyyc", ".cc.", ".kk.", ".kk.", "kkkk"] },
   spark: { c: { a: "#2c7fae", b: "#5fd8f0", c: "#e4ffff" }, r: ["...c...", "..cb...", "..cba.c", ".ccbacb", ".cbbabb", "ccbbaba"] },
   fire: { c: { y: "#ffe27a", o: "#ff9c3e", r: "#d9542f", k: "#6b4536" }, r: ["..o..", ".oyo.", ".yyo.", "krork"] },
 };

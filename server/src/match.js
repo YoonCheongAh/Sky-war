@@ -21,7 +21,8 @@ import {
 import { normCfg, ammoCap } from "../../src/SkyWar/skyWarConfig.js";
 import { planeCfg } from "../../src/SkyWar/skyWarHangar.js";
 import { zoneAt, outsideZone } from "../../src/SkyWar/skyWarZone.js";
-import { burningVent, windMax, VENT } from "../../src/SkyWar/skyWarHazards.js";
+import { burningVent, windMax, VENT, LASER, laserHit } from "../../src/SkyWar/skyWarHazards.js";
+import { stageOf } from "../../src/SkyWar/skyWarExpedition.js";
 import { MISSILE_SPEED, MISSILE_R, pickLock, closerTarget, steerMissile } from "../../src/SkyWar/skyWarMissile.js";
 import { makeCrashBook } from "../../src/SkyWar/skyWarCrash.js";
 import { newTally, bump, recordDeath } from "../../src/SkyWar/skyWarStats.js";
@@ -180,7 +181,7 @@ function damage(room, p, amt, by, weapon) {
   tally.taken += Math.min(amt, p.hp + (shieldOn(p, now) ? p.shieldHp : 0));
   // Khiên chỉ hút sát thương ĐẠN (va chạm xử lý riêng): hết độ bền thì vỡ, phần dư trừ vào máu
   const isCrash = by.startsWith("crash:");
-  const env = by === "zone" || by === "lava"; // bo, dung nham: khiên không đỡ, không ai được tính hạ
+  const env = by === "zone" || by === "lava" || by === "laser"; // bo, dung nham, laser của bản đồ: khiên không đỡ, không ai được tính hạ
   const isBullet = !isCrash && !env;
   if (isBullet && shieldOn(p, now)) {
     const absorbed = Math.min(p.shieldHp, amt);
@@ -201,6 +202,7 @@ function damage(room, p, amt, by, weapon) {
   const me = name(p.role);
   room.feed(by === "zone" ? `${me} chết ngoài bo`
     : by === "lava" ? `${me} rơi vào dung nham`
+    : by === "laser" ? `${me} bị tia laser cắt trúng`
     : isCrash ? `${me} đâm vào ${sameTeam(sky, p.role, foe) ? "đồng đội " : ""}${name(foe)}`
     : `${name(by)} ${sameTeam(sky, p.role, by) ? "bắn nhầm đồng đội" : weapon === "missile" ? "phóng tên lửa hạ" : "bắn hạ"} ${me}`);
   kill(room, p.role, isCrash);
@@ -293,7 +295,7 @@ function lockable(room, owner, now) {
     .filter(p => p.role !== owner && p.alive && !vanished(p, now) && !sameTeam(room.sky, owner, p.role))
     .map(p => [p.role, p]);
   // ải: tên lửa người chơi khoá quái (quái tàng hình thì không)
-  if (room.co && !isFoeKey(owner)) for (const d of room.co.foes) if (d.alive && !foeHidden(d, now)) out.push([d.key, d]);
+  if (room.co && !isFoeKey(owner)) for (const d of room.co.foes) if (d.alive && !d.f.fixed && !foeHidden(d, now)) out.push([d.key, d]);
   return out;
 }
 function targetPos(room, key, now) {
@@ -366,6 +368,7 @@ function fight(room, now, dt) {
   const map = getMap(sky.map);
   const zone = zoneAt(sky, now);
   const planes = Object.values(room.planes);
+  const lasers = room.exped ? stageOf(room.exped)?.lasers ?? 0 : undefined; // ải: số máy theo ải, ngoài ải theo bản đồ
 
   for (const p of planes) {
     if (!p.alive) continue;
@@ -376,6 +379,11 @@ function fight(room, now, dt) {
     /* Miệng núi lửa đang phun (nhịp tính từ sky.startAt, trình duyệt vẽ theo cùng nhịp) */
     if (!map.vents || !burningVent(map, now - sky.startAt, p.x, p.y, 8)) p.lavaTick = now + 150;
     else while (p.alive && now >= (p.lavaTick ??= now + 150)) { p.lavaTick += VENT.tick; damage(room, p, VENT.dmg, "lava"); }
+    /* Tia laser của bản đồ (cùng cách tính nhịp) */
+    if (map.lasers) {
+      if (!laserHit(map, lasers, now - sky.startAt, p.x, p.y, 12)) p.laserTick = Math.max(p.laserTick ?? 0, now);
+      else while (p.alive && now >= p.laserTick) { p.laserTick += LASER.tick; damage(room, p, LASER.dmg, "laser"); }
+    }
   }
 
   /* Nhặt vật phẩm */

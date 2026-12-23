@@ -1,6 +1,6 @@
 /* ─────────────────────────────────────────────
    Bản đồ ải viễn chinh: vẽ biển + các đảo theo bản đồ của từng cụm ải (pixel 4px, canvas tĩnh).
-   Mỗi cụm ải nằm trên một hòn đảo đúng tông bản đồ trận: đồi cỏ, hẻm cát, băng nguyên, phố đèn, pháo đài trùm.
+   Mỗi cụm ải nằm trên một hòn đảo đúng tông bản đồ trận: đồi cỏ, hẻm cát, băng nguyên, phố đèn, pháo đài trùm, bệ thép chương 3.
    Vùng chưa mở bị mây che. Vẽ một lần cho mỗi mức "đã qua", cache lại.
 ───────────────────────────────────────────── */
 
@@ -14,6 +14,7 @@ const INK = "#2a2f42";
    Chương 1 uốn từ dưới trái lên trên phải, chương 2 từ trên trái xuống dưới phải. */
 const NODES1 = [[70, 450], [190, 395], [130, 285], [255, 210], [385, 270], [515, 345], [640, 275], [600, 160], [470, 95], [665, 70]];
 const NODES2 = [[80, 80], [205, 125], [135, 235], [265, 300], [400, 245], [525, 170], [650, 225], [610, 345], [470, 410], [665, 450]];
+const NODES3 = [[80, 440], [90, 310], [205, 235], [335, 290], [300, 415], [440, 445], [570, 395], [515, 265], [640, 200], [655, 70]];
 
 /* Bảng màu theo vùng */
 const THEMES = {
@@ -27,11 +28,18 @@ const THEMES = {
   lava: { top: "#6b5263", top2: "#5d4656", hi: "#8a6d7e", shore: "#4a3541", cliff: "#3b2832", cliff2: "#2a1b24" },
   sky: { top: "#5fa58a", top2: "#50937c", hi: "#a9f0cb", shore: "#8fdcb6", cliff: "#5d578f", cliff2: "#463f73" },
   storm: { top: "#6a67a6", top2: "#5b5894", hi: "#a5a4dd", shore: "#8fdcb6", cliff: "#4a4580", cliff2: "#363163" },
+  // chương 3: các bệ thép của Căn Cứ Lõi trên bể năng lượng
+  dock: { top: "#62878f", top2: "#577a83", hi: "#8fb4ba", shore: "#45626c", cliff: "#2b4a57", cliff2: "#1d3541" },
+  foundry: { top: "#a8794a", top2: "#976a3f", hi: "#d09a5e", shore: "#6d4a30", cliff: "#4a3328", cliff2: "#33231d" },
+  lab: { top: "#cfe0e6", top2: "#bacfd8", hi: "#ffffff", shore: "#8fb0bb", cliff: "#567683", cliff2: "#3b5662" },
+  array: { top: "#4a5a86", top2: "#404e76", hi: "#6f82b4", shore: "#323e62", cliff: "#28304e", cliff2: "#1b2138" },
+  eye: { top: "#3a3448", top2: "#312b3e", hi: "#5a4f6e", shore: "#ff3b56", cliff: "#221c2c", cliff2: "#15111d" },
   lair: { top: "#5a2a3a", top2: "#4a2230", hi: "#8a3a48", shore: "#ff7a3a", cliff: "#2a1620", cliff2: "#1a0e14" },
 };
 /* Biển: chương 1 trong xanh. Chương 2 có hai nền: dung nham quanh các đảo núi lửa, trời giông quanh các đảo bay (vùng nào gần hơn thì theo nền đó) */
 const SEAS = {
   1: { sea: "#3f9bcf", sea2: "#3891c4", shallow: "#68c1e6", shallow2: "#5bb6de", foam: "#dff6ff", ripple: "#9ad8f2", ripple2: "#6fbde3" },
+  core: { sea: "#0f4650", sea2: "#0f4650", shallow: "#1c8f92", shallow2: "#17757c", foam: "#4fe8d2", ripple: "#1f7f86", ripple2: "#1a6a74", wire: "#17606a", node: "#4fe8d2" },
   lava: { sea: "#8a3022", sea2: "#7e2b20", shallow: "#b84a20", shallow2: "#a8421f", foam: "#ffab40", ripple: "#d9662a", ripple2: "#b04a22", crust: "#5e2628", crust2: "#6d2a26" },
   storm: { sea: "#3a3f78", sea2: "#343869", shallow: "#5a5f9f", shallow2: "#50558f", foam: "#8f95cf", ripple: "#7f86c4", ripple2: "#5a609f", crust: "#474c8a", crust2: "#41467f" },
 };
@@ -52,6 +60,13 @@ const REGIONS2 = [
   { id: "storm", theme: "storm", label: "Mắt Bão", stages: [18, 19], blobs: [[610, 345, 54], [470, 410, 56], [540, 380, 40]], tag: [330, 470] },
   { id: "lair", theme: "lair", label: "Hang Hoả Long", stages: [20], blobs: [[665, 452, 58], [712, 410, 30]], tag: [560, 500] },
 ];
+const REGIONS3 = [
+  { id: "dock", theme: "dock", label: "Cổng An Ninh", stages: [21, 22], blobs: [[80, 440, 58], [90, 310, 56], [85, 375, 48]], tag: [120, 512] },
+  { id: "foundry", theme: "foundry", label: "Xưởng Robot", stages: [23, 24, 25], blobs: [[205, 235, 56], [335, 290, 58], [300, 415, 54], [268, 262, 44], [318, 352, 46]], tag: [225, 165] },
+  { id: "lab", theme: "lab", label: "Trạm Laser", stages: [26, 27], blobs: [[440, 445, 54], [570, 395, 56], [505, 420, 44]], tag: [600, 470] },
+  { id: "array", theme: "array", label: "Vành Đai Pháo", stages: [28, 29], blobs: [[515, 265, 54], [640, 200, 54], [578, 232, 44]], tag: [440, 190] },
+  { id: "eye", theme: "eye", label: "Mắt Thần", stages: [30], blobs: [[655, 70, 58], [704, 104, 30]], tag: [545, 60] },
+];
 
 /* Bố cục từng chương: nút ải, vùng đảo, màu biển, đồ trên biển */
 const LAYOUTS = {
@@ -63,6 +78,10 @@ const LAYOUTS = {
       [486, 150, "vtree"], [560, 142, "gem"], [492, 214, "vtree"], [566, 226, "ruin"], [612, 188, "vtree"], [684, 200, "gem"], [690, 262, "vtree"], [622, 268, "vtree"],
       [578, 322, "gem"], [650, 330, "vtree"], [642, 384, "ruin"], [432, 392, "vtree"], [430, 440, "gem"], [508, 446, "ruin"], [500, 372, "gem"]] },
 };
+LAYOUTS[3] = { nodes: NODES3, regions: REGIONS3, sea: SEAS.core, grid: true,
+  seaProps: [[60, 34, "pylon"], [98, 28, "pylon"], [24, 44, "pylon"], [120, 40, "barge"], [184, 86, "pylon"], [36, 60, "barge"], [190, 132, "pylon"]],
+  props: [[128, 420, "crate"], [40, 400, "mast"], [128, 340, "post"], [46, 340, "crate"], [160, 210, "stack"], [250, 220, "crate"], [262, 300, "gear"], [376, 330, "stack"], [350, 236, "gear"], [262, 384, "crate"], [346, 440, "stack"],
+    [404, 410, "post"], [480, 470, "post"], [500, 392, "server"], [536, 440, "server"], [612, 430, "post"], [470, 240, "gun"], [548, 304, "gun"], [574, 216, "server"], [598, 250, "gun"], [686, 214, "gun"], [670, 160, "mast"]] };
 const layoutOf = ch => LAYOUTS[ch] ?? LAYOUTS[1];
 /** Vị trí nút ải của chương (khung 740×520) */
 export const nodesOf = ch => layoutOf(ch).nodes;
@@ -112,6 +131,17 @@ const SPR = {
   vtree: { rows: [".pp..", "pPPp.", "pPpPp", ".ppp.", "..t..", "..t.."], c: { p: "#8a4fae", P: "#c07ae0", t: "#3b2f5a" } },
   gem: { rows: ["..w..", ".wc..", ".wcb.", "wccb.", "wcbb."], c: { w: "#ecfeff", c: "#7fe9f5", b: "#3f9fd0" } },
   ruin: { rows: ["s.s..s", "S.S..S", "S.SssS", "SSSSSS"], c: { s: "#c9c8ea", S: "#8f8cc4" } },
+  // chương 3
+  crate: { rows: ["OOOo", "OooD", "oDDD"], c: { O: "#f0b45e", o: "#d08a3a", D: "#8f5a2c" } },
+  mast: { rows: [".r.", ".a.", "waw", ".b.", ".b.", "bbb"], c: { r: "#ff5a4a", a: "#8fb0b8", w: "#ffffff", b: "#33505c" } },
+  post: { rows: [".w.", "krk", "kak", "kkk"], c: { w: "#ffd0d8", r: "#ff2f4e", k: "#1c3440", a: "#8fb0b8" } },
+  stack: { rows: ["ss...", ".s...", "kk.kk", "kK.kK", "kKkkK", "kyykK", "kkkkk"], c: { s: "#d9cdbd", k: "#4a3328", K: "#6d4a30", y: "#ffb52e" } },
+  gear: { rows: [".g.g.", "ggggg", ".gkg.", "ggggg", ".g.g."], c: { g: "#5a4030", k: "#ffb52e" } },
+  server: { rows: ["kkkk", "kckc", "kkkk", "kcrk", "kkkk"], c: { k: "#26364a", c: "#4fe8d2", r: "#ff5a6e" } },
+  gun: { rows: ["..k..", "..k..", ".kkk.", "ykrky", "yyyyy"], c: { k: "#1b2138", r: "#ff2f4e", y: "#ff9d2e" } },
+  pylon: { rows: ["c", "k", "k", "k"], c: { c: "#d8fffb", k: "#2f6f7a" } },
+  barge: { rows: [".OO.cc..", "kkkkkkkk", ".kkkkkk."], c: { O: "#d08a3a", c: "#74c4c6", k: "#33505c" } },
+  eye: { rows: ["..wwwww..", ".wkkkkkw.", "wkrrrrrkw", "wkrhkhrkw", "wkrrrrrkw", ".wkkkkkw.", "..wwwww..", "..k...k..", ".kk...kk."], c: { w: "#dfe7f2", k: "#262b40", r: "#ff2f4e", h: "#ffd9c2" } },
   dead: { rows: ["k.k", ".k.", ".k."], c: { k: "#2a2329" } },
   islet: { rows: [".gg.", "gGGg", "rrrr", ".rr."], c: { g: "#5fa58a", G: "#a9f0cb", r: "#5d578f" } },
   bolt: { rows: ["..y", ".y.", "yyy", ".y.", "y.."], c: { y: "#ffe066" } },
@@ -129,6 +159,11 @@ const PROPS = {
   lava: [["cone", 3], ["ember", 3], ["dead", 2], ["rock", 1]],
   sky: [["vtree", 4], ["gem", 2], ["ruin", 1], ["flower", 1]],
   storm: [["gem", 4], ["ruin", 2], ["vtree", 2]],
+  dock: [["crate", 4], ["mast", 1], ["post", 1]],
+  foundry: [["gear", 3], ["stack", 2], ["crate", 3]],
+  lab: [["server", 3], ["post", 3]],
+  array: [["gun", 3], ["server", 1]],
+  eye: [["post", 2], ["gun", 1]],
   lair: [["ember", 3], ["bones", 2], ["rock", 2]],
 };
 
@@ -145,7 +180,7 @@ function stamp(put, name, gx, gy) {
 
 /** Vẽ cả bản đồ lên một canvas ART_W×ART_H. cleared: số ải đã qua (vùng chưa mở bị mây che) */
 function paint(ch, cleared) {
-  const { nodes: NODES, regions: REGIONS, sea: baseSea, seaProps, lavaSea, hot, eye, rivers = [], props = [] } = layoutOf(ch);
+  const { nodes: NODES, regions: REGIONS, sea: baseSea, seaProps, lavaSea, hot, eye, rivers = [], props = [], grid } = layoutOf(ch);
   const cv = document.createElement("canvas");
   cv.width = ART_W; cv.height = ART_H;
   const g = cv.getContext("2d");
@@ -201,6 +236,7 @@ function paint(ch, cleared) {
       if (n > 0.74) c = n > 0.8 ? S.crust : S.crust2;
     } else if (lavaSea) { const w = swirl(x, y); if (w > 0.55) c = S.crust; else if (w > 0.25 && (x + y) % 2) c = S.crust2; }
     if (lavaSea && Math.abs(h) < 9) c = (x + y) % 2 ? "#5a3350" : "#472b4c"; // chỗ dung nham nguội dần vào vùng giông
+    if (grid && (x % 12 === 0 || y % 12 === 0)) c = x % 12 === 0 && y % 12 === 0 ? S.node : S.wire; // lưới ống dẫn dưới bể năng lượng
     if (near(x, y, 4)) c = (x + y) % 2 && !near(x, y, 2) ? S.shallow2 : S.shallow;
     if (near(x, y, 1)) c = (x * 3 + y) % 4 ? S.foam : S.shallow;
     put(x, y, c);
@@ -284,6 +320,11 @@ function paint(ch, cleared) {
     stamp(put, "lair", fx + 18, fy + 4);
     block(fx + 12, fy - 3, fx + 24, fy + 5);
     stamp(put, "cone", fx - 4, fy + 19);
+    block(fx - 8, fy + 14, fx, fy + 20);
+  } else if (ch === 3) {
+    stamp(put, "eye", fx + 18, fy + 4);
+    block(fx + 12, fy - 6, fx + 24, fy + 5);
+    stamp(put, "gun", fx - 4, fy + 19);
     block(fx - 8, fy + 14, fx, fy + 20);
   } else {
     const keep = SPR.keep;
@@ -375,4 +416,4 @@ export function cloudArtUrl() {
 }
 
 /** Vùng chứa một ải */
-export const regionOfStage = n => [...REGIONS1, ...REGIONS2].find(r => r.stages.includes(n));
+export const regionOfStage = n => [...REGIONS1, ...REGIONS2, ...REGIONS3].find(r => r.stages.includes(n));

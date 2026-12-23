@@ -17,7 +17,7 @@ import { lookOfShip, KINDS, COLOR_IDS } from "../skyWarTeams";
 import { helperOf, rewardBonus, SLOT_LEVELS } from "../skyWarHelpers";
 import { gearOf, planeCfg, activeHelpers, planeLvOf } from "../skyWarHangar";
 import {
-  CHAPTERS, STAGES, REPLAY_CAP, COOP_MAX, stageOf, stageLabel, stageReward, withBonus, expeditionCfg, hasBoss, hasElite, canPlay, cleanLoot, lootPreview,
+  CHAPTERS, STAGES, REPLAY_CAP, COOP_MAX, stageOf, stageLabel, stageReward, withBonus, expeditionCfg, hasBoss, hasElite, canPlay, cleanLoot, lootPreview, trapText,
 } from "../skyWarExpedition";
 import { HelperFace, Scrap, Shard, Wallet } from "../shop/HelperArt";
 import HelperBay from "../shop/HelperBay";
@@ -34,7 +34,54 @@ import { nodesOf, regionsOf, ART_W, ART_H, ART_OX, ART_OY, mapArtUrl, cloudArtUr
 
 const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
 const Coin = ({ size = 3 }) => <BitIcon rows={COIN} size={size} colors={{ "#": "#b07a0c", y: "#ffbd20", w: "#fff3c4" }} />;
+const LOCK = [".ooo.", "o...o", "ooooo", "oo.oo", "ooooo"];
+const LockIcon = () => <BitIcon rows={LOCK} size={2} colors={{ o: "#a3acc9" }} />;
 const vn = n => n.toLocaleString("vi-VN");
+
+/** Bộ lọc chương: bấm nút thì xổ danh sách (cuộn được) để chọn, nên thêm bao nhiêu chương cũng không tràn */
+function ChapterFilter({ ch, cleared, onPick }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null), btn = useRef(null);
+  const rows = CHAPTERS.map(c => {
+    const list = STAGES.filter(st => st.chapter === c.id);
+    return { ...c, total: list.length, done: list.filter(st => st.n <= cleared).length, locked: !canPlay(cleared, list[0].n) };
+  });
+  const cur = rows.find(c => c.id === ch) ?? rows[0];
+  useEffect(() => {
+    if (!open) return undefined;
+    box.current?.querySelector('[aria-checked="true"]')?.focus();
+    const away = e => { if (!box.current?.contains(e.target)) setOpen(false); };
+    window.addEventListener("pointerdown", away);
+    return () => window.removeEventListener("pointerdown", away);
+  }, [open]);
+  const close = () => { setOpen(false); btn.current?.focus(); };
+  const onKey = e => {
+    if (!open) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; } // không để Esc văng về sảnh
+    if (e.key === "Tab") { setOpen(false); return; }
+    const items = [...box.current.querySelectorAll('[role="menuitemradio"]')], i = items.indexOf(document.activeElement);
+    const to = { ArrowDown: (i + 1) % items.length, ArrowUp: (i - 1 + items.length) % items.length, Home: 0, End: items.length - 1 }[e.key];
+    if (to !== undefined) { e.preventDefault(); items[to].focus(); }
+  };
+  const count = c => <small className="sw-num">{c.locked ? <LockIcon /> : `${c.done}/${c.total}`}</small>;
+  return (
+    <div className="sw-exfilter" ref={box} onKeyDown={onKey}>
+      <button ref={btn} type="button" className={`sw-btn sw-btn-sm sw-exfilter-btn${open ? " open" : ""}`} aria-haspopup="menu" aria-expanded={open} title="Chọn chương" onClick={() => setOpen(o => !o)}>
+        <span>{cur.name}</span>{count(cur)}<i aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="sw-exmenu" role="menu" aria-label="Chọn chương">
+          {rows.map(c => (
+            <button key={c.id} type="button" role="menuitemradio" aria-checked={c.id === ch} className={`sw-exopt${c.id === ch ? " on" : ""}${c.locked ? " locked" : ""}`}
+              aria-label={`${c.name}, ${c.locked ? "chưa mở" : `đã qua ${c.done}/${c.total} ải`}`} onClick={() => { onPick(c.id); close(); }}>
+              <span>{c.name}</span>{count(c)}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 const mmss = ms => { const n = Math.round(ms / 1000); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`; };
 
 
@@ -159,6 +206,7 @@ function StageDetail({ n, cleared, user, ship, onShip, onGo, onBay, onCos, onWav
               <span className="sw-exside-no sw-num">Ải {stageLabel(n)}</span>
               <h2 id="sw-ex-h">{st.name}</h2>
               <span className="sw-exside-sub">{getMap(st.map).name} · {st.waves.length} đợt</span>
+              {trapText(n) && <span className="sw-exside-sub trap"> · {trapText(n)}</span>}
             </div>
           </div>
           <StageThreat n={n} />
@@ -201,7 +249,7 @@ function StageDetail({ n, cleared, user, ship, onShip, onGo, onBay, onCos, onWav
         })}
         <button type="button" className="sw-btn sw-btn-sm sw-exgear-edit" onClick={onBay} title="Lắp, tháo, đổi chỗ drone (giống tab Trợ thủ ở Xưởng)">Chỉnh drone</button>
       </div>
-      {err && <p className="sw-load-err" role="alert">{err}</p>}
+      {err && <div className="sw-errpop"><p className="sw-load-err" role="alert">{err}</p></div>}
       <button className="sw-btn sw-btn-primary sw-btn-block" disabled={busy} onClick={onGo}>{busy ? "Đang chuẩn bị…" : "Xuất kích"}</button>
     </aside>
   );
@@ -338,8 +386,6 @@ export default function ExpeditionApp({ onExit, coopCode = null }) {
   }
 
   const chapter = CHAPTERS.find(c => c.id === ch) ?? CHAPTERS[0];
-  const inCh = STAGES.filter(st => st.chapter === ch);
-  const doneCh = inCh.filter(st => st.n <= cleared).length;
   return (
     <Stage bg={SEA} label="Ải viễn chinh">
       <div className="sw-expedition">
@@ -352,18 +398,11 @@ export default function ExpeditionApp({ onExit, coopCode = null }) {
         <div className="sw-exbody">
           <section className={`sw-panel sw-exmap-wrap ch${ch}`} aria-label={chapter.name}>
             <div className="sw-exmap-top">
-              <div className="sw-extabs" role="tablist" aria-label="Chương">
-                {CHAPTERS.map(c => (
-                  <button key={c.id} role="tab" aria-selected={c.id === ch} className={`sw-btn sw-btn-sm${c.id === ch ? " on" : ""}`}
-                    onClick={() => pickChapter(c.id)} title={c.name}>
-                    Chương <span className="sw-num">{c.id}</span>
-                  </button>
-                ))}
-              </div>
+              <ChapterFilter ch={ch} cleared={cleared} onPick={pickChapter} />
               <button type="button" className="sw-btn sw-btn-sm sw-exbook" onClick={() => setBook(true)} title="Thư viện kẻ địch: các loại máy bay địch đã gặp">
                 <BookIcon /><span>Thư viện</span>
               </button>
-              <p className="sw-exmap-note"><b>{chapter.name}</b> · đã qua <span className="sw-num">{doneCh}/{inCh.length}</span> · {chapter.note}</p>
+              <p className="sw-exmap-note">{chapter.note}</p>
             </div>
             <StageMap ch={ch} cleared={cleared} sel={sel} onSel={setSel} ship={ship} />
           </section>

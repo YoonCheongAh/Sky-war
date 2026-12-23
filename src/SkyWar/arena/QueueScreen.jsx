@@ -175,6 +175,7 @@ export default function QueueScreen({ onExit, onMatched: matched, ranked = false
                 <span key={i} className={`sw-radar-dot d${i}${queued && i < (q?.n ?? size) - 1 ? " on" : ""}`} />
               ))}
             </div>
+            {err && <div className="sw-errpop"><p className="sw-load-err" role="alert">{err}</p></div>}
             {queued ? (
               <>
                 <p className="sw-queue-n">Đang tìm trận · <b className="sw-num">{mmss(q?.wait ?? 0)}</b></p>
@@ -188,7 +189,6 @@ export default function QueueScreen({ onExit, onMatched: matched, ranked = false
                 <button className="sw-btn sw-btn-primary sw-btn-block" disabled={busy || !!lock || !party} onClick={() => run(joinQueue)}>Tìm trận</button>
               </>
             ) : <p className="sw-coop-wait" role="status">Chờ chủ tổ tìm trận…</p>}
-            {err && <p className="sw-load-err" role="alert">{err}</p>}
             {size > 1 && <ChatBox ch="party" className="sw-party-chat" />}
           </section>
         </div>

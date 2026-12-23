@@ -1,7 +1,7 @@
 import PixelSprite from "../PixelSprite";
 import { BitIcon } from "../SkyWarArt";
 import { getMap } from "../skyWarMaps";
-import { FOES, stageOf, stageLabel, foeStats } from "../skyWarExpedition";
+import { FOES, stageOf, stageLabel, foeStats, trapText } from "../skyWarExpedition";
 import { FoePortrait } from "./FoeBook";
 
 const SKULL = [".ooooo.", "owwwwwo", "owowowo", "owwwwwo", ".owowo.", "..ooo.."];
@@ -11,6 +11,11 @@ export const Skull = () => <BitIcon rows={SKULL} size={3} colors={{ o: "#2a2f42"
 export function FoeIcon({ code }) {
   const f = FOES[code];
   if (f.boss) return <span className="sw-foe-ic boss" title={f.name}><FoePortrait code={code} size={30} />{f.name}</span>;
+  if (f.ram || f.guard) return ( // hình riêng, không có trong bộ máy bay xám
+    <span className={`sw-foe-ic${f.elite ? " elite" : ""}`} title={f.ram ? `${f.name}: lao vào người chơi rồi nổ` : `${f.name}: phát khiên cho đồng đội`}>
+      <FoePortrait code={code} size={34} />
+    </span>
+  );
   return (
     <span className={`sw-foe-ic${f.elite ? " elite" : ""}${f.fire === "snipe" ? " snipe" : f.fire === "missile" ? " missile" : ""}`}
       title={f.fire === "snipe" ? `${f.name}: ngắm tia đỏ rồi bắn tỉa` : f.fire === "missile" ? `${f.name}: bắn tên lửa đuổi` : f.name}>
@@ -35,6 +40,7 @@ export function StageThreat({ n, titleId }) {
         <span className="sw-exboss-tag">{titleId ? <>Ải <span className="sw-num">{stageLabel(n)}</span> · Trùm</> : "Ải trùm"}</span>
         {titleId ? <h2 id={titleId}>{FOES[boss].name}</h2> : <b>{FOES[boss].name}</b>}
         {titleId && <small>{getMap(stageOf(n).map).name} · {stageOf(n).waves.length} đợt</small>}
+        {trapText(n) && <small className="sw-num">{trapText(n)}</small>}
         <small><span className="sw-num">{foeStats(boss, n).hp}</span> máu{elites > 0 && <> · <EliteBadge size={2} /> <span className="sw-num">{elites}</span> tinh anh</>}</small>
       </div>
     </div>

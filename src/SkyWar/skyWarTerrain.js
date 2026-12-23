@@ -93,7 +93,7 @@ function pathField(paths = []) {
 export function paintTerrain(g, map) {
   const biome = map.theme.biome;
   const isles = biome === "isles", desert = biome === "desert", polar = biome === "polar";
-  const volcano = biome === "volcano", sky = biome === "sky";
+  const volcano = biome === "volcano", sky = biome === "sky", tech = biome === "tech";
   const bio = BIOMES[biome];
   const PLANK = volcano ? PLANK_ASH : sky ? PLANK_SKY : WOOD, SLAB = sky ? SLAB_SKY : SAND;
   const seed = map.id.charCodeAt(0);
@@ -127,7 +127,7 @@ export function paintTerrain(g, map) {
   for (let y = 0; y < LH; y++) {
     for (let x = 0; x < LW; x++) {
       let f = (field(x - 8, y - 5, anyLand) + field(x + 8, y - 5, anyLand) + field(x - 8, y + 5, anyLand) + field(x + 8, y + 5, anyLand)) / 4;
-      f += (noise(x / 15 + seed, y / 15) - 0.5) * 0.34 + (noise(x / 5, y / 5 + seed) - 0.5) * 0.12;
+      if (!tech) f += (noise(x / 15 + seed, y / 15) - 0.5) * 0.34 + (noise(x / 5, y / 5 + seed) - 0.5) * 0.12;
       const i = y * LW + x;
       const vg = volcano ? ventGap(x, y) : 99, pg = peakGap(x, y);
       land[i] = f > 0.5 || pg < 1.06 || vg < 1.45 ? 1 : 0;
@@ -177,6 +177,10 @@ export function paintTerrain(g, map) {
     } else if (bio.bank) { // bờ phía bắc là vách đứng, lộ ra vài điểm ảnh
       for (let k = 1; k <= 5 && y >= k; k++) if (land[(y - k) * LW + x]) return bio.bank[k < 2 ? 0 : k < 4 ? 1 : 2];
     }
+    if (tech) { // bể năng lượng: mép rực, dưới sâu là lưới ống dẫn
+      const c = bio.water[d < 2 ? 0 : d < 4 ? 1 : d < 8 ? 2 : d < 14 ? 3 : 4], gx = x % 20, gy = y % 20;
+      return d < 5 ? c : gx < 2 && gy < 2 ? bio.node : gx === 0 || gy === 0 ? bio.conduit : c;
+    }
     const depth = d + (noise(x / 11, y / 11) - 0.5) * 9;
     const c = bio.water[depth < 3 ? 0 : depth < 8 ? 1 : depth < 16 ? 2 : depth < 28 ? 3 : 4];
     if (isles && d > 3 && d < 15 && noise(x / 4, y / 4) > 0.83) return mix(c, REEF, 0.35);
@@ -196,6 +200,19 @@ export function paintTerrain(g, map) {
 
   /* 3. Đất */
   const groundAt = (x, y, d, i) => {
+    if (tech) { // tấm sàn thép 28×20, đường ghép sáng một bên; vài tấm là lưới thông gió hoặc có dải đèn
+      if (d < 1.5) return bio.rim[0];
+      if (d < 2.5) return bio.rim[1];
+      const col = Math.floor(x / 28), row = Math.floor(y / 20), u = x % 28, v = y % 20, kind = hash(col * 31 + row * 17, 12);
+      if (d < 6 && kind > 0.62) return bio.stripe[(x + y) % 8 < 4 ? 0 : 1];
+      if (peakGap(x, y) < 1.12) return bio.scree[(x + y) % 6 < 3 ? 0 : 1];
+      if (u === 0 || v === 0) return bio.seam;
+      if (u === 1 || v === 1) return bio.edge;
+      if ((u === 4 || u === 25) && (v === 4 || v === 17)) return bio.bolt;
+      if (kind < 0.09 && u > 5 && u < 24 && v > 4 && v < 17) return v % 3 === 0 ? bio.grate : bio.ground[1];
+      if (kind > 0.93 && v === 10 && u > 6 && u < 23) return bio.light;
+      return bio.ground[Math.floor(hash(col * 7 + row * 41, 13) * 3) + (hash(i, 6) > 0.985 ? 1 : 0)];
+    }
     const b = clay[i] ? (volcano ? BIOMES.scoria : BIOMES.clay) : bio;
     const w = d + (noise(x / 6, y / 6) - 0.5) * 3;
     if (desert) { // cỏ ven sông
@@ -380,7 +397,7 @@ export function paintTerrain(g, map) {
       const id = r * 97 + c + seed * 1000;
       const x = Math.floor((c + 0.1 + hash(id, 1) * 0.8) * S), y = Math.floor((r + 0.1 + hash(id, 2) * 0.8) * S), i = y * LW + x;
       if (!land[i]) { // đá nhỏ nhô lên mặt nước
-        if (!polar && !sky && !volcano && path.d[i] > 8 && dist[i] > 5 && dist[i] < 16 && hash(id, 3) > 0.94) {
+        if (!polar && !sky && !volcano && !tech && path.d[i] > 8 && dist[i] > 5 && dist[i] < 16 && hash(id, 3) > 0.94) {
           add(x, y, [[-1, 0, 0], [0, 0, 0], [1, 0, 0], [2, 0, 0], [-1, -1, 1], [0, -1, 1], [1, -1, 0], [0, -2, 2], [1, -2, 1]].map(([a, b, k]) => [a, b, debris[k]]), { wet: true });
         }
         continue;
@@ -388,7 +405,9 @@ export function paintTerrain(g, map) {
       if (dist[i] < 8 || path.d[i] < 7 || path.d[Math.max(0, i - 6 * LW)] < 7 || peakGap(x, y) < 1.4 || lakeAt(x, y) < 1.25) continue;
       if (taken.some(([a, b, d]) => Math.hypot(x - a, (y - 4 - b) * 1.1) < d)) continue;
       const wood = noise(x / 42 + seed * 3, y / 42), roll = hash(id, 3), pick = hash(id, 4);
-      if (volcano) { // cây cháy, đá vỏ chai, đá vụn, than hồng
+      if (tech) { // sàn trống, thỉnh thoảng có thùng hàng, đèn
+        if (roll < 0.018) shape(pick > 0.5 ? "crates" : "lamp", x, y);
+      } else if (volcano) { // cây cháy, đá vỏ chai, đá vụn, than hồng
         if (ventGap(x, y) < 1.35) continue;
         if (wood > 0.6 && roll < 0.2) shape(pick > 0.35 ? "charred" : "obsidian", x, y);
         else if (roll < 0.012) shape("charred", x, y);
@@ -420,13 +439,13 @@ export function paintTerrain(g, map) {
   stamps.sort((a, b) => a.y - b.y);
 
   // ánh lửa và đèn cửa sổ hắt xuống tuyết
-  for (const [kind, wx, wy] of polar || volcano || sky ? map.decor : []) {
-    if (kind !== "cabin" && kind !== "fire" && kind !== "house" && kind !== "spark") continue;
+  for (const [kind, wx, wy] of polar || volcano || sky || tech ? map.decor : []) {
+    if (kind !== "lamp" && kind !== "cabin" && kind !== "fire" && kind !== "house" && kind !== "spark") continue;
     const cx = wx / 2, cy = wy / 2 + 2;
     for (let y = Math.max(0, Math.floor(cy - 20)); y < Math.min(LH, cy + 20); y++) {
       for (let x = Math.max(0, Math.floor(cx - 26)); x < Math.min(LW, cx + 26); x++) {
         const i = y * LW + x, d = Math.hypot((x - cx) / 1.3, y - cy) + ((x + y) % 2) * 1.5;
-        if (land[i] && d < 19) px[i] = mix(px[i], kind === "spark" ? 0x8ff5ff : GLOW, d < 7 ? 0.42 : d < 13 ? 0.24 : 0.1);
+        if (land[i] && d < 19) px[i] = mix(px[i], kind === "spark" || kind === "lamp" ? 0x8ff5ff : GLOW, d < 7 ? 0.42 : d < 13 ? 0.24 : 0.1);
       }
     }
   }
