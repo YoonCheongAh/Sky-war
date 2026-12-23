@@ -224,8 +224,8 @@ export default function CoopRoom({ roomId, myRole, onExit }) {
               {waves.map((w, i) => <li key={i}><span>Đợt {i + 1}</span><span className="sw-waves-foes">{[...w].map((code, j) => <FoeIcon key={j} code={code} />)}</span></li>)}
             </ol>
             <p className="sw-coop-note">{k > 1
-              ? `${k} người: quái thường đông hơn, tinh anh và trùm trâu hơn. Bị hạ thì xem tiếp, đồng đội quét sạch đợt là bạn hồi sinh với nửa máu. Cả nhóm bị hạ là thua.`
-              : `Đang một mình: quái như ải thường. Có bạn vào thì quái đông và trâu hơn (tối đa ${COOP_MAX} người).`}</p>
+              ? `${k} người: số quái như cũ nhưng quái trâu và bắn đau hơn. Bị hạ thì xem tiếp, đồng đội quét sạch đợt là bạn hồi sinh với nửa máu. Cả nhóm bị hạ là thua.`
+              : `Đang một mình: quái như ải thường. Có bạn vào thì quái trâu và đau hơn, số lượng không đổi (tối đa ${COOP_MAX} người).`}</p>
             <div className="sw-exreward" aria-label="Phần thưởng của bạn">
               <span className="sw-exreward-tag">{first ? "Thưởng lần đầu" : `Chơi lại · còn ${user?.exped?.replaysLeft ?? REPLAY_CAP}/${REPLAY_CAP} lượt`}</span>
               <b><Coin /> <span className="sw-num">+{vn(reward.gold)}</span></b>

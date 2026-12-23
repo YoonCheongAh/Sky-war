@@ -166,6 +166,7 @@ export function randomSpawns(roles, rnd = Math.random) {
 // Chia phe: mỗi phe một bên màn hình, xếp dọc theo số người
 const TEAM_ROWS = { 1: [360], 2: [130, 590], 3: [130, 360, 590] };
 export function spawnOf(sky, role) {
+  if (sky?.spots?.[role]) return sky.spots[role]; // ải viễn chinh: chỗ tính sẵn quanh giữa màn (expSpots)
   const team = sky?.teams?.[role];
   if (!team) return CORNERS[sky?.spawns?.[role] ?? SLOTS.indexOf(role)] ?? CORNERS[0];
   const mates = SLOTS.filter(r => sky.teams[r] === team);

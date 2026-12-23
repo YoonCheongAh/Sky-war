@@ -27,7 +27,7 @@ import { MISSILE_SPEED, MISSILE_R, pickLock, closerTarget, steerMissile } from "
 import { makeCrashBook } from "../../src/SkyWar/skyWarCrash.js";
 import { newTally, bump, recordDeath } from "../../src/SkyWar/skyWarStats.js";
 import { EMOTES, EMOTE_GAP_MS } from "../../src/SkyWar/skyWarEmotes.js";
-import { coopSky, coopStart, coopTick, coopDeath, coopProblem, hitFoe, foeOf, foeHull, isFoeKey, nameIn, foesSnap } from "./coop.js";
+import { coopSky, coopStart, coopPrep, coopTick, coopDeath, coopProblem, hitFoe, foeOf, foeHull, isFoeKey, nameIn, foesSnap } from "./coop.js";
 import { foeHidden } from "../../src/SkyWar/skyWarBots.js";
 
 export { COUNTDOWN_MS, RESTART_MS, ROUND_END_MS };
@@ -354,7 +354,7 @@ export function tick(room, now, dt) {
     if (now >= sky.startAt) {
       fight(room, now, dt);
       if (room.co && room.sky.phase === "fight") coopTick(room, now, dt, { vanished, hull, damage, crashDmg: sky.cfg.collideDmg });
-    }
+    } else if (room.co) coopPrep(room); // đếm ngược: tạo sẵn đợt đầu cho mũi tên cảnh báo
   } else if (sky.phase === "roundEnd") {
     if (now >= (sky.endAt ?? 0) + ROUND_END_MS) nextRound(room, now);
   } else if (sky.phase === "matchEnd") {

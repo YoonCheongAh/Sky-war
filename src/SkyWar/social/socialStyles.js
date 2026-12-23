@@ -113,6 +113,7 @@ export const SOCIAL_STYLES = `
 .sw-shell .sw-room-top .sw-btn.on{background:var(--acc);color:var(--ink);}
 
 /* lời mời vào tổ / phòng ải */
+.sw-edges .sw-invites{pointer-events:auto;}
 .sw-invites{position:absolute;left:50%;top:16px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:60;width:min(560px,90%);}
 .sw-invite{display:flex;align-items:center;gap:10px;padding:8px 10px;animation:swInviteIn .25s steps(3);}
 .sw-invite p{flex:1;margin:0;line-height:1.25;}

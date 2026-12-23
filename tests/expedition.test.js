@@ -189,27 +189,19 @@ test("dự kiến rơi hiện cho người chơi khớp bảng rơi", () => {
   assert.ok(p1.shards.chance > 5 && p1.shards.chance < 25, `ải 1: ${p1.shards.chance}%`);
 });
 
-test("đánh cùng nhau: tối đa 3 người, thêm quái thường, tinh anh/trùm trâu hơn; 1 người giữ nguyên ải", () => {
+test("đánh cùng nhau: tối đa 3 người, số quái giữ nguyên, quái trâu hơn theo số người; 1 người giữ nguyên ải", () => {
   assert.equal(COOP_MAX, 3);
   for (const st of STAGES) {
-    assert.deepEqual(coopWaves(st.n, 1), st.waves);
-    const w2 = coopWaves(st.n, 2), w3 = coopWaves(st.n, 3);
-    assert.deepEqual(coopWaves(st.n, 9), w3, "quá 3 người tính như 3");
-    st.waves.forEach((w, i) => {
-      assert.ok(w2[i].startsWith(w) && w3[i].startsWith(w2[i].slice(0, w.length)));
-      assert.ok(w3[i].length >= w2[i].length && w2[i].length > w.length, `ải ${st.n} đợt ${i + 1} đông hơn theo số người`);
-      // chỉ thêm quái thường, số tinh anh / trùm không đổi
-      const big = s => [...s].filter(c => FOES[c].elite || FOES[c].boss).length;
-      assert.equal(big(w3[i]), big(w));
-      assert.ok(w3[i].length <= w.length * 2 + 1, "không quá gấp đôi");
-    });
-    assert.equal(stageFoes(st.n, 3).length, w3.join("").length);
+    // người dùng chỉ muốn quái mạnh lên, không đông hơn
+    for (const k of [1, 2, 3, 9]) assert.deepEqual(coopWaves(st.n, k), st.waves, `ải ${st.n}, ${k} người: số quái như cũ`);
+    assert.equal(stageFoes(st.n, 3).length, st.waves.join("").length);
     assert.equal(rollLoot(st.n, mulberry32(1), 3).length, stageFoes(st.n, 3).length);
   }
   assert.deepEqual(coopMul(1, FOES.X), { hp: 1, dmg: 1, fire: 1 });
+  assert.deepEqual(coopMul(9, FOES.b), coopMul(3, FOES.b), "quá 3 người tính như 3");
   const g = coopMul(3, FOES.b), e = coopMul(3, FOES.B), x = coopMul(3, FOES.X);
-  assert.ok(x.hp > e.hp && e.hp > g.hp && g.hp > 1);
-  assert.ok(x.hp <= 2.5 && x.fire > 1 && g.fire === 1);
+  assert.ok(x.hp > e.hp && e.hp > g.hp && g.hp >= 1.8, "quái thường cũng trâu lên rõ vì không đông thêm");
+  assert.ok(x.hp <= 2.5 && x.fire > g.fire && g.fire > 1 && g.dmg <= 1.25);
   assert.ok(foeStats("X", 10, 3).hp > foeStats("X", 10, 1).hp);
 });
 

@@ -4,7 +4,7 @@
    Đánh một mình thì trận chạy trên trình duyệt (SkyWarGame offline + vé ở progress.js).
    Đánh cùng nhau thì máy chủ chạy quái để cả nhóm thấy giống nhau và máy chủ tự cộng thưởng:
      - Phòng có room.exped = số ải. Cả nhóm phải đã mở ải đó. Người đã qua ải nhận thưởng mức chơi lại.
-     - Quái đông và trâu hơn theo số người (coopWaves / foeStats trong skyWarExpedition.js).
+     - Số quái như ải một mình, quái trâu và đau hơn theo số người (coopMul / foeStats trong skyWarExpedition.js).
      - Bị hạ thì xem tiếp; quét sạch một đợt thì người bị hạ hồi sinh với nửa máu.
        Cả nhóm bị hạ cùng lúc là thua.
      - Quái rơi vật phẩm (người và quái thường/tinh anh đều nhặt được, trùm thì không),
@@ -19,7 +19,7 @@ import { onlineRoles, assignShips, spawnOf } from "../../src/SkyWar/skyWarTeams.
 import { normCfg } from "../../src/SkyWar/skyWarConfig.js";
 import {
   stageOf, expeditionCfg, foeStats, coopWaves, WAVE_GAP_MS, FOE_BULLET_LIFE, FOE_MISSILE_LIFE, DROP_TYPES, DROP_MS,
-  dropsItem, rollFoeLoot, COOP_MAX, canPlay,
+  dropsItem, rollFoeLoot, COOP_MAX, canPlay, expSpots,
 } from "../../src/SkyWar/skyWarExpedition.js";
 import { makeFoe, makeTurrets, waveAlive, stepFoe, foeCanTake, foeTakeItem, foeAbsorb, foeHidden, foeShielded, pickTarget, minionOf } from "../../src/SkyWar/skyWarBots.js";
 import { grantCoop } from "./progress.js";
@@ -54,12 +54,28 @@ export function coopSky(room, now, round = 1) {
     alive: Object.fromEntries(roles.map(r => [r, true])), wins: {},
     ships: assignShips(room.players, cfg),
     teams: Object.fromEntries(roles.map(r => [r, "left"])),
+    spots: expSpots(n, roles), // xuất phát quanh giữa màn, quái bay vào từ mép
     exp: { stage: n, k, wave: 0, waves: coopWaves(n, k).length, result: null },
   };
 }
 
 export function coopStart(room) {
   room.co = { foes: [], wave: -1, clearAt: null, foeId: 0, kills: 0, loot: { s: 0, h: 0 }, from: room.sky.startAt, done: false, dropId: 0 };
+}
+
+/** Chỗ quái sắp bay vào, gửi cho trình duyệt vẽ mũi tên cảnh báo: [x, y, góc, tinh anh, trùm] */
+const warnOf = list => list.map(d => [r0(d.x), r0(d.y), Math.round(d.a * 100) / 100, d.f.elite ? 1 : 0, d.f.boss ? 1 : 0]);
+
+/** Lúc đếm ngược: tạo sẵn đợt đầu để mũi tên cảnh báo hiện ngay từ 3-2-1 (như ải một mình).
+ *  Trước đây đợt đầu tạo rồi tung ra cùng một nhịp nên không bao giờ có mũi tên. */
+export function coopPrep(room) {
+  const co = room.co;
+  if (!co || co.done || co.wave >= 0 || co.next) return;
+  const first = coopWaves(room.exped, room.sky.exp.k)[0];
+  if (!first) return;
+  co.next = [...first].map(code => makeOne(room, code));
+  room.sky.exp = { ...room.sky.exp, warn: warnOf(co.next) };
+  room.metaDirty = true;
 }
 
 const foeName = (room, key) => room.co?.foes.find(d => d.key === key)?.f.name ?? "Máy bay địch";
@@ -188,7 +204,7 @@ export function coopTick(room, now, dt, { vanished, hull, damage, crashDmg }) {
     // đợt sau tính sẵn lúc dọn xong đợt trước; chỗ bay vào gửi cho mọi người để hiện mũi tên cảnh báo
     if (!co.next && co.wave + 1 < waves.length) {
       co.next = [...waves[co.wave + 1]].map(code => makeOne(room, code));
-      sky.exp = { ...sky.exp, warn: co.next.map(d => [r0(d.x), r0(d.y), Math.round(d.a * 100) / 100, d.f.elite ? 1 : 0, d.f.boss ? 1 : 0]) };
+      sky.exp = { ...sky.exp, warn: warnOf(co.next) };
       room.metaDirty = true;
     }
     if (now - co.clearAt >= WAVE_GAP_MS) {

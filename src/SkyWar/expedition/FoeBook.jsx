@@ -133,14 +133,14 @@ export function FoeCard({ code, n, count = 0 }) {
   );
 }
 
-/** Bảng địch của một đợt: mỗi loại một thẻ, kèm số lượng (đánh cùng nhau sẽ đông hơn) */
+/** Bảng địch của một đợt: mỗi loại một thẻ, kèm số lượng (đánh cùng nhau số quái không đổi, chỉ trâu hơn) */
 export function WaveInfo({ n, i, wave }) {
   const counts = {};
   for (const c of wave) counts[c] = (counts[c] ?? 0) + 1;
   return (
     <div className="sw-fb-wave">
       <h2 className="sw-room-h">Ải {stageLabel(n)} · Đợt <span className="sw-num">{i + 1}</span></h2>
-      <p className="sw-fb-hint">Chỉ số tính ở ải này. Đánh cùng nhau thì đông quái hơn và tinh anh, trùm trâu hơn.</p>
+      <p className="sw-fb-hint">Chỉ số tính ở ải này. Đánh cùng nhau số quái không đổi nhưng quái trâu và đau hơn.</p>
       <div className="sw-fb-list">
         {Object.entries(counts).map(([c, k]) => <FoeCard key={c} code={c} n={n} count={k} />)}
       </div>

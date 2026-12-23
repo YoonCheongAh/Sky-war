@@ -15,7 +15,9 @@
        mỗi đợt mới lại dựng đủ; không cần hạ tháp để qua đợt. Ải có `lasers: n` thì bật n máy laser đầu (skyWarHazards.js).
 ───────────────────────────────────────────── */
 import { DEFAULT_CFG, normCfg } from "./skyWarConfig.js";
-import { COUNTDOWN_MS } from "./skyWarPhysics.js";
+import { COUNTDOWN_MS, terrainHit, W, H } from "./skyWarPhysics.js";
+import { getMap } from "./skyWarMaps.js";
+import { lasersOf, laserLines } from "./skyWarHazards.js";
 
 /* ── Quái: chỉ số gốc trước khi nhân độ khó của ải ──
    kind: kiểu máy bay (0 nặng, 1 cân bằng, 2 cơ động) → chọn sprite xám cùng dáng
@@ -140,29 +142,21 @@ export const DROP_MS = 12000;
 export const dropsItem = (f, rnd = Math.random) => !f.boss && (f.elite || rnd() < 0.15);
 
 /* ── Đánh ải cùng nhau (tối đa COOP_MAX người) ──
-   Quái thường đông hơn (mỗi người thêm một nửa số quái thường của đợt), tinh anh và trùm trâu hơn hẳn
-   vì không nhân bản: mỗi người thêm 60% máu trùm, 45% máu tinh anh, quái thường thêm 10% máu.
-   Sát thương mỗi viên giữ gần như cũ (+5% mỗi người) để không bị hạ quá nhanh; trùm bắn nhanh hơn chút. */
+   Số quái giữ nguyên như ải một mình (người dùng chỉ muốn quái mạnh lên, không đông hơn).
+   Mỗi người thêm: quái thường +50% máu, tinh anh +60%, trùm +70%; sát thương mỗi viên +10%;
+   quái thường / tinh anh bắn nhanh hơn 5%, trùm 12%. */
 export const COOP_MAX = 3;
 export function coopMul(k, f = {}) {
   const e = Math.max(0, Math.min(COOP_MAX, k) - 1);
   return {
-    hp: 1 + e * (f.boss ? 0.6 : f.elite ? 0.45 : 0.1),
-    dmg: 1 + e * 0.05,
-    fire: 1 + e * (f.boss ? 0.12 : 0),
+    hp: 1 + e * (f.boss ? 0.7 : f.elite ? 0.6 : 0.5),
+    dmg: 1 + e * 0.1,
+    fire: 1 + e * (f.boss ? 0.12 : 0.05),
   };
 }
-/** Các đợt của ải n khi nhóm có k người: thêm quái thường (lấy xoay vòng theo quái thường có trong đợt) */
-export function coopWaves(n, k = 1) {
-  const waves = stageOf(n)?.waves ?? [];
-  const e = Math.max(0, Math.min(COOP_MAX, k) - 1);
-  return waves.map(w => {
-    const grunts = [...w].filter(c => FOES[c] && !FOES[c].elite && !FOES[c].boss);
-    const pool = grunts.length ? grunts : ["b", "a"];
-    const extra = Math.round(Math.max(grunts.length, 1) * 0.5 * e);
-    return w + Array.from({ length: extra }, (_, i) => pool[i % pool.length]).join("");
-  });
-}
+/** Các đợt của ải n khi nhóm có k người: giữ nguyên số quái (đông người thì quái trâu hơn qua coopMul) */
+// eslint-disable-next-line no-unused-vars
+export const coopWaves = (n, k = 1) => [...(stageOf(n)?.waves ?? [])];
 
 /** Chỉ số trận của người chơi trong ải (trước khi áp kiểu máy bay và trợ thủ) */
 export const expeditionCfg = n => normCfg({
@@ -260,3 +254,54 @@ export const canPlay = (cleared, n) => !!stageOf(n) && n <= (cleared ?? 0) + 1;
 
 /** Ngày theo giờ Việt Nam (UTC+7), để tính lượt thưởng lặp lại mỗi ngày */
 export const vnDay = (ms = Date.now()) => new Date(ms + 7 * 3600 * 1000).toISOString().slice(0, 10);
+
+/* ── Chỗ xuất phát trong ải ──
+   Quái bay vào từ mép màn, nên người chơi xuất phát quanh giữa màn (không ở góc như PvP) để kịp né.
+   Tìm tâm đội hình gần giữa nhất mà mọi chỗ đều tránh được núi, miệng núi lửa, tia laser và chỗ đặt tháp pháo. */
+const SPOT_FORM = [[0, 0], [-120, 50], [120, 50]]; // người 1 ở giữa, người 2–3 hai bên lùi xuống
+const SPOT_GAP = 60; // khoảng trống tối thiểu tới núi
+function segDist([x1, y1, x2, y2], x, y) {
+  const dx = x2 - x1, dy = y2 - y1, k = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x - x1 - dx * k, y - y1 - dy * k);
+}
+function spotFree(map, n, x, y) {
+  if (x < 140 || x > W - 140 || y < 160 || y > H - 140) return false;
+  if (terrainHit(map, x, y, SPOT_GAP)) return false;
+  if ((map.vents ?? []).some(v => Math.hypot(x - v.x, y - v.y) < v.r + 50)) return false;
+  if ((map.mounts ?? []).slice(0, stageOf(n)?.turrets ?? 0).some(([mx, my]) => Math.hypot(x - mx, y - my) < 100)) return false;
+  // tia laser (kể cả máy xoay): tránh chỗ tia đi qua trong 3 giây đầu ván, sau đó người chơi tự né
+  for (const l of lasersOf(map, stageOf(n)?.lasers ?? 0)) {
+    for (let t = 0; t <= 3000; t += 250) if (laserLines(l, t).some(sg => segDist(sg, x, y) < 55)) return false;
+  }
+  return true;
+}
+/** { role: { x, y, a } } cho ải n; không tìm được chỗ thì trả {} (spawnOf dùng chỗ mặc định) */
+/** Các điểm thử, từ giữa màn xoắn ra (elip dẹt theo khung 16:9) */
+function* around(max = 300) {
+  for (let r = 0; r <= max; r += 20) {
+    const steps = r ? Math.max(8, Math.round(r / 10)) : 1;
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      yield [Math.round(W / 2 + Math.cos(a) * r), Math.round(H / 2 + 30 + Math.sin(a) * r * 0.7)];
+    }
+  }
+}
+export function expSpots(n, roles) {
+  const map = getMap(stageOf(n)?.map);
+  const form = SPOT_FORM.slice(0, Math.max(1, roles.length));
+  const at = (x, y) => ({ x, y, a: -Math.PI / 2 });
+  // ưu tiên đội hình cân đối quanh một tâm
+  for (const [cx, cy] of around()) {
+    if (form.every(([ox, oy]) => spotFree(map, n, cx + ox, cy + oy))) {
+      return Object.fromEntries(roles.map((role, j) => [role, at(cx + form[j % form.length][0], cy + form[j % form.length][1])]));
+    }
+  }
+  // bản đồ chật: mỗi người một chỗ trống gần giữa nhất, cách nhau ít nhất 110
+  const out = {};
+  for (const role of roles) {
+    for (const [x, y] of around(340)) {
+      if (spotFree(map, n, x, y) && Object.values(out).every(p => Math.hypot(p.x - x, p.y - y) >= 110)) { out[role] = at(x, y); break; }
+    }
+  }
+  return out;
+}

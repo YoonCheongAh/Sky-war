@@ -32,7 +32,7 @@ function lookWear(sky, players, role) {
 import { helperOf } from "./skyWarHelpers";
 import { stepDrones, drawDrones, drawDroneShadows } from "./skyWarDroneArt";
 import { drawLootPops, SCRAP_ROWS, SCRAP_COLORS, SHARD_ROWS, SHARD_COLORS } from "./skyWarLootArt";
-import { stageOf, stageLabel, foeStats, expeditionCfg, WAVE_GAP_MS, FOE_BULLET_LIFE, FOE_MISSILE_LIFE, DROP_TYPES, DROP_MS, dropsItem } from "./skyWarExpedition";
+import { stageOf, stageLabel, foeStats, expeditionCfg, WAVE_GAP_MS, FOE_BULLET_LIFE, FOE_MISSILE_LIFE, DROP_TYPES, DROP_MS, dropsItem, expSpots } from "./skyWarExpedition";
 import { makeFoe, makeTurrets, waveAlive, stepFoe, foeCanTake, foeTakeItem, foeAbsorb, foeShielded, foeHidden, minionOf } from "./skyWarBots";
 import { drawFoe, drawMounts, drawTurret, drawFoeShadow, drawFoeBullet, drawIncoming, incomingOf, ELITE_COLORS, FOE_COLORS } from "./skyWarFoeArt";
 import { getMap, resolveMap } from "./skyWarMaps";
@@ -124,7 +124,7 @@ const clockOf = offline => (offline ? Date.now : serverNow);
 
 /** Ải viễn chinh: như phòng tập nhưng bản đồ, chỉ số theo ải; chỉ một mạng */
 function expeditionSky(n) {
-  return { ...practiceSky(1, expeditionCfg(n), null), map: stageOf(n).map, free: false, exped: n };
+  return { ...practiceSky(1, expeditionCfg(n), null), map: stageOf(n).map, free: false, exped: n, spots: expSpots(n, ["player1"]) }; // xuất phát giữa màn
 }
 
 function practiceSky(round, cfg, prevMap) {
@@ -638,7 +638,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           net.sendFeed(by === "zone" ? `${nameOf(myRole)} chết ngoài bo`
             : by === "lava" ? `${nameOf(myRole)} rơi vào dung nham`
             : by === "laser" ? `${nameOf(myRole)} bị tia laser cắt trúng`
-            : other === "target" ? `${nameOf(myRole)} đâm vào ${exped ? "máy bay địch" : "mục tiêu"}`
+            : other === "target" ? `${nameOf(myRole)} đâm vào ${exped || sky?.exp ? "máy bay địch" : "mục tiêu"}`
             : other ? `${nameOf(myRole)} đâm vào ${sameTeam(sky, myRole, other) ? "đồng đội " : ""}${nameOf(other)}`
             : `${nameOf(by)} ${sameTeam(sky, myRole, by) ? "bắn nhầm đồng đội" : weapon === "missile" ? "phóng tên lửa hạ" : "bắn hạ"} ${nameOf(myRole)}`, round);
         }
@@ -1295,9 +1295,9 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         drawDrones(g, s.drones, droneAlpha);
         for (const [p, col] of planes) drawPlane(g, p, col, t, seen(p));
         drawParticles(g, s.parts);
-        if (exped) drawLootPops(g, s.exp.pops, now);
+        if (exped || coop) drawLootPops(g, s.exp.pops, now); // đánh cùng nhau: máy chủ báo mảnh rơi kèm tin quái bị hạ
         drawWeather(g, map, t, calm);
-        if (exped) { // mũi tên chớp ở mép: đợt sắp tới (đánh cùng nhau: máy chủ báo trong sky.exp.warn) + quái đang bay vào từ ngoài màn
+        if (exped || coop) { // mũi tên chớp ở mép: đợt sắp tới (đánh cùng nhau: máy chủ báo trong sky.exp.warn) + quái đang bay vào từ ngoài màn
           const warn = coop ? (sky.exp?.warn ?? []).map(([x, y, a, el, bo]) => ({ x, y, a, elite: !!el, boss: !!bo })) : incomingOf(s.exp.next ?? []);
           drawIncoming(g, [...warn, ...incomingOf(s.targets)], t);
         }
