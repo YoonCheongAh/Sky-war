@@ -22,13 +22,13 @@ import { normCfg, ammoCap } from "../../src/SkyWar/skyWarConfig.js";
 import { planeCfg } from "../../src/SkyWar/skyWarHangar.js";
 import { zoneAt, outsideZone } from "../../src/SkyWar/skyWarZone.js";
 import { burningVent, windMax, VENT, LASER, laserHit } from "../../src/SkyWar/skyWarHazards.js";
-import { stageOf } from "../../src/SkyWar/skyWarExpedition.js";
+import { stageOf, FOE_BULLET_LIFE } from "../../src/SkyWar/skyWarExpedition.js";
 import { MISSILE_SPEED, MISSILE_R, pickLock, closerTarget, steerMissile } from "../../src/SkyWar/skyWarMissile.js";
 import { makeCrashBook } from "../../src/SkyWar/skyWarCrash.js";
 import { newTally, bump, recordDeath } from "../../src/SkyWar/skyWarStats.js";
 import { EMOTES, EMOTE_GAP_MS } from "../../src/SkyWar/skyWarEmotes.js";
 import { coopSky, coopStart, coopPrep, coopTick, coopDeath, coopProblem, hitFoe, foeOf, foeHull, isFoeKey, nameIn, foesSnap } from "./coop.js";
-import { foeHidden } from "../../src/SkyWar/skyWarBots.js";
+import { foeHidden, boomKids } from "../../src/SkyWar/skyWarBots.js";
 
 export { COUNTDOWN_MS, RESTART_MS, ROUND_END_MS };
 
@@ -183,6 +183,12 @@ function damage(room, p, amt, by, weapon) {
   const isCrash = by.startsWith("crash:");
   const env = by === "zone" || by === "lava" || by === "laser"; // bo, dung nham, laser của bản đồ: khiên không đỡ, không ai được tính hạ
   const isBullet = !isCrash && !env;
+  // đâm vào quái (ải đánh cùng nhau): khiên đỡ trọn cú đâm, trừ độ bền, hết thì vỡ
+  if (isCrash && isFoeKey(by.slice(6)) && shieldOn(p, now)) {
+    p.shieldHp -= amt;
+    if (p.shieldHp <= 0) breakShield(p, now);
+    return;
+  }
   if (isBullet && shieldOn(p, now)) {
     const absorbed = Math.min(p.shieldHp, amt);
     p.shieldHp -= absorbed;
@@ -441,6 +447,15 @@ function fight(room, now, dt) {
     b.x += Math.cos(b.a) * b.v * dt;
     b.y += Math.sin(b.a) * b.v * dt;
     b.life -= dt;
+    if (b.foe && b.boom != null && (b.boom -= dt) <= 0) { // cầu lửa của Hoả Long nổ toé thành mảnh lửa
+      room.bullets.splice(i, 1);
+      for (const k of boomKids(b)) {
+        const c = { id: ++room.bid, r: b.r, px: k.x, py: k.y, x: k.x, y: k.y, a: k.a, v: k.v, life: FOE_BULLET_LIFE, dmg: k.dmg, lag: 0, big: 0, sn: 0, fl: 1, foe: 1 };
+        room.bullets.push(c);
+        room.broadcast({ t: "shot", r: c.r, x: r1(c.x), y: r1(c.y), a: r3(c.a), at: now, rd: sky.round, id: c.id, fo: 1, v: Math.round(c.v), fl: 1 });
+      }
+      continue;
+    }
     const wall = pathBlocked(map, x0, y0, b.x, b.y);
     const x1 = wall?.x ?? b.x, y1 = wall?.y ?? b.y;
     const r = b.m ? MISSILE_R : BULLET_R;

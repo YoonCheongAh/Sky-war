@@ -21,7 +21,7 @@ import {
   stageOf, expeditionCfg, foeStats, coopWaves, WAVE_GAP_MS, FOE_BULLET_LIFE, FOE_MISSILE_LIFE, DROP_TYPES, DROP_MS,
   dropsItem, rollFoeLoot, COOP_MAX, canPlay, expSpots,
 } from "../../src/SkyWar/skyWarExpedition.js";
-import { makeFoe, makeTurrets, waveAlive, stepFoe, foeCanTake, foeTakeItem, foeAbsorb, foeHidden, foeShielded, pickTarget, minionOf } from "../../src/SkyWar/skyWarBots.js";
+import { makeFoe, makeTurrets, waveAlive, stepFoe, foeCanTake, foeTakeItem, foeAbsorb, foeHidden, foeShielded, pickTarget, takeSummons, hatchFrom } from "../../src/SkyWar/skyWarBots.js";
 import { grantCoop } from "./progress.js";
 
 export { COOP_MAX };
@@ -103,13 +103,12 @@ function buildTurrets(room) {
     co.foes.push(Object.assign(d, { key: `f${d.id}`, summoned: true }));
   }
 }
-function spawnFoe(room, code, summoned = false) { room.co.foes.push(makeOne(room, code, summoned)); }
 const r0 = v => Math.round(v);
 
 /** Một quái trúng đạn / bị đâm. by: role người gây sát thương */
-export function hitFoe(room, d, amt, by, now) {
+export function hitFoe(room, d, amt, by, now, crash = false) {
   if (!d.alive) return;
-  d.hp -= foeAbsorb(d, amt, now);
+  d.hp -= foeAbsorb(d, amt, now, crash); // cú đâm: khiên của quái đỡ trọn
   d.flash = 1;
   if (d.hp > 0) return;
   d.alive = false;
@@ -235,14 +234,14 @@ export function coopTick(room, now, dt, { vanished, hull, damage, crashDmg }) {
     for (const sh of shots) {
       const b = sh.homing
         ? { id: ++room.bid, r: d.key, m: 1, tg: target?.role ?? null, x: sh.x, y: sh.y, a: sh.a, v: sh.v, life: FOE_MISSILE_LIFE, dmg: sh.dmg, swap: 0, lag: 0 }
-        : { id: ++room.bid, r: d.key, px: sh.x, py: sh.y, x: sh.x, y: sh.y, a: sh.a, v: sh.v, life: FOE_BULLET_LIFE, dmg: sh.dmg, lag: 0, big: sh.big ? 1 : 0, sn: sh.sn ? 1 : 0 };
+        : { id: ++room.bid, r: d.key, px: sh.x, py: sh.y, x: sh.x, y: sh.y, a: sh.a, v: sh.v, life: FOE_BULLET_LIFE, dmg: sh.dmg, lag: 0, big: sh.big ? 1 : 0, sn: sh.sn ? 1 : 0, fl: sh.fl ?? 0, ...(sh.boom != null ? { boom: sh.boom, kids: sh.kids } : {}) };
       b.foe = 1;
       room.bullets.push(b);
-      room.broadcast({ t: "shot", r: d.key, x: r1(b.x), y: r1(b.y), a: r3(b.a), at: now, rd: sky.round, id: b.id, fo: 1, v: Math.round(b.v), ...(b.m ? { m: 1, tg: b.tg } : {}), ...(b.big ? { big: 1 } : {}), ...(b.sn ? { sn: 1 } : {}) });
+      room.broadcast({ t: "shot", r: d.key, x: r1(b.x), y: r1(b.y), a: r3(b.a), at: now, rd: sky.round, id: b.id, fo: 1, v: Math.round(b.v), ...(b.m ? { m: 1, tg: b.tg } : {}), ...(b.big ? { big: 1 } : {}), ...(b.sn ? { sn: 1 } : {}), ...(b.fl ? { fl: b.fl } : {}), ...(b.boom != null ? { bo: b.boom } : {}) });
     }
-    if (d.summon > 0) { // trùm gọi thêm lính
-      for (let i = 0; i < d.summon; i++) spawnFoe(room, minionOf(d.f, i), true);
-      d.summon = 0;
+    if (d.summon > 0) { // trùm gọi thêm lính (Thiết Ưng: tối đa 3 con, chui ra từ thân)
+      const codes = takeSummons(d, co.foes);
+      codes.forEach((code, i) => co.foes.push(hatchFrom(makeOne(room, code, true), d, i, codes.length)));
     }
   }
 
@@ -266,8 +265,10 @@ export function coopTick(room, now, dt, { vanished, hull, damage, crashDmg }) {
       const dx = p.x - d.x, dy = p.y - d.y, dist = Math.hypot(dx, dy) || 1;
       p.vx = (dx / dist) * p.cfg.speed; p.vy = (dy / dist) * p.cfg.speed;
       p.pushUntil = now + 700;
-      room.broadcast({ t: "crash", a: p.role, b: d.key, x: r1((p.x + d.x) / 2), y: r1((p.y + d.y) / 2), rd: sky.round, hit: 1, va: [r1(p.vx), r1(p.vy)], vb: [0, 0], sa: 0, sb: 0 });
-      hitFoe(room, d, d.f.ram ? 9999 : crashDmg, p.role, now); // drone cảm tử đâm trúng thì nổ
+      const sa = p.shieldHp > 0 && now < p.shieldUntil ? 1 : 0;
+      room.broadcast({ t: "crash", a: p.role, b: d.key, x: r1((p.x + d.x) / 2), y: r1((p.y + d.y) / 2), rd: sky.round, hit: 1, va: [r1(p.vx), r1(p.vy)], vb: [0, 0], sa, sb: 0 });
+      hitFoe(room, d, d.f.ram ? 9999 : crashDmg, p.role, now, true); // drone cảm tử đâm trúng thì nổ
+      // khiên đỡ trọn cú đâm vào quái (damage trong match.js), trước đây máy chủ bỏ qua khiên
       damage(room, p, crashDmg, `crash:${d.key}`);
     }
   }
@@ -279,7 +280,7 @@ export function foesSnap(room, now) {
   if (!co) return null;
   return {
     f: co.foes.filter(d => d.alive).map(d => [d.id, d.f.code, r1(d.x), r1(d.y), r3(d.a), Math.round(d.hp), d.maxHp, d.ship,
-      (foeShielded(d, now) ? 1 : 0) | (foeHidden(d, now) ? 2 : 0) | (d.phase === "in" ? 4 : 0) | (d.charge > 0 ? 8 : 0)]),
+      (foeShielded(d, now) ? 1 : 0) | (foeHidden(d, now) ? 2 : 0) | (d.phase === "in" ? 4 : 0) | (d.charge > 0 ? 8 : 0) | (d.warm ? 16 : 0)]),
     x: { sc: co.loot.s, sh: co.loot.h, kl: co.kills },
   };
 }

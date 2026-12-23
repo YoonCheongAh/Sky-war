@@ -287,9 +287,12 @@ export function foeUseItems(d, ctx) {
 }
 
 /** Sát thương vào quái: khiên đỡ trước. Trả về phần trừ vào máu (ghi lại lúc trúng để quái biết mà bật khiên) */
-export function foeAbsorb(d, amt, now) {
+/** Khiên của quái hút sát thương, trả phần còn trừ vào máu. whole = cú đâm: khiên còn thì đỡ TRỌN cú đó
+    (trừ độ bền, vỡ khi hết), giống khiên của người chơi trong ải */
+export function foeAbsorb(d, amt, now, whole = false) {
   d.hurtAt = now;
   if (d.shieldHp > 0 && now < (d.shieldUntil ?? 0)) {
+    if (whole) { d.shieldHp = Math.max(0, d.shieldHp - amt); return 0; }
     const a = Math.min(d.shieldHp, amt);
     d.shieldHp -= a;
     amt -= a;
@@ -331,6 +334,12 @@ export function stepFoe(d, ctx) {
   if (!d.alive) return [];
   if (f.fixed) return stepTurret(d, ctx);
   if (f.guard) guardAllies(d, others, now, dt);
+  // trùm có giới hạn lính (Thiết Ưng): từ giai đoạn 2 (máu ≤ 60%), cứ hatchEvery giây gọi bù cho đủ minionCap con
+  // (đếm theo thời gian thật, không theo nhịp bắn; số con thật sự sinh do takeSummons trừ lính còn sống)
+  if (f.minionCap && d.phase !== "in" && d.hp <= d.maxHp * 0.6) {
+    d.hatchT = (d.hatchT ?? 0) - dt;
+    if (d.hatchT <= 0) { d.hatchT = f.hatchEvery ?? 25; d.summon = f.minionCap; }
+  }
 
   // người chơi tàng hình hẳn: bay về chỗ thấy lần cuối, không bắn
   const visible = target?.alive && !target.hidden;
@@ -411,30 +420,62 @@ export function stepFoe(d, ctx) {
 
 const shot = (d, x, y, a, extra = {}) => ({ x, y, a, v: d.f.bulletSpeed, dmg: d.f.dmg, ...extra });
 
-/** Hoả Long: xoắn ốc đạn quay đều + một viên ngắm thẳng; giai đoạn 2 thêm cặp tên lửa, giai đoạn 3 thêm vòng đạn */
+/* Hoả Long: chiêu riêng là HƠI THỞ LỬA (miệng rực sáng BREATH_WARN giây rồi phun một luồng lửa quét ngang qua người chơi)
+   và CẦU LỬA NỔ (giai đoạn 2+: quả cầu lửa bay chậm, sau BOOM_S giây nổ toé thành vòng mảnh lửa, xem boomKids).
+   Đạn của rồng là đạn lửa (cờ fl: 1 lửa, 2 cầu lửa) để vẽ khác đạn thường. Ngoài ra: xoắn ốc lửa + một viên ngắm thẳng,
+   giai đoạn 3 thêm vòng lửa; gọi lính như cũ. */
+export const BREATH_WARN = 0.7, BREATH_LEN = 1.3, BREATH_TICK = 0.075, BOOM_S = 0.9, BOOM_V = 260;
 function dragonFire(d, x, y, face, err) {
-  const frac = d.hp / d.maxHp;
+  const f = d.f, frac = d.hp / d.maxHp;
   const stage = frac > 0.6 ? 1 : frac > 0.25 ? 2 : 3;
-  if (stage !== d.stage) { d.stage = stage; d.missile = 2; d.ring = 3; d.call = stage > 1 ? 1 : 99; }
+  if (stage !== d.stage) { d.stage = stage; d.orb = 1.5; d.ring = 3; d.breath = stage > 1 ? 1 : 3; d.call = stage > 1 ? 1 : 99; }
+  // đang phun lửa: hai luồng lửa quét từ bên này sang bên kia quanh hướng người chơi
+  if (d.breathLeft > 0) {
+    d.breathLeft -= BREATH_TICK;
+    const k = 1 - Math.max(0, d.breathLeft) / BREATH_LEN, sweep = d.breathDir * (k - 0.5) * (stage === 3 ? 1.3 : 1.0);
+    d.cd = BREATH_TICK;
+    const n = stage === 3 ? 3 : 2;
+    return Array.from({ length: n }, (_, j) => shot(d, x, y, face + sweep + (j - (n - 1) / 2) * 0.13 + err(), { fl: 1, v: f.bulletSpeed * 1.1, dmg: f.dmg * 0.6 }));
+  }
+  // vừa báo trước xong: bắt đầu phun
+  if (d.warm) {
+    d.warm = false;
+    d.breathLeft = BREATH_LEN;
+    d.breathDir = (d.breathDir ?? 1) * -1;
+    d.cd = 0;
+    return [];
+  }
   const out = [];
-  const gap = 1 / d.f.fireRate;
-  d.missile -= gap; d.ring -= gap; d.call -= gap;
+  const gap = 1 / f.fireRate;
+  d.orb -= gap; d.ring -= gap; d.call -= gap; d.breath -= gap;
+  if (d.breath <= 0) { // hít lửa: miệng rực sáng, đứng bắn chờ
+    d.breath = stage === 3 ? 5 : stage === 2 ? 6.5 : 8;
+    d.warm = true;
+    d.cd = BREATH_WARN;
+    return [];
+  }
   d.spin = (d.spin ?? 0) + 0.42;
   const arms = stage + 2;
-  for (let i = 0; i < arms; i++) out.push(shot(d, d.x, d.y, d.spin + (i / arms) * TAU, { big: true, v: d.f.bulletSpeed * 0.8 }));
-  out.push(shot(d, x, y, face + err(), { big: true }));
-  if (stage >= 2 && d.missile <= 0) {
-    d.missile = stage === 3 ? 3.5 : 5;
-    out.push(shot(d, x, y, face - 0.9, { homing: true, dmg: d.f.dmg * 2, v: 250 }), shot(d, x, y, face + 0.9, { homing: true, dmg: d.f.dmg * 2, v: 250 }));
+  for (let i = 0; i < arms; i++) out.push(shot(d, d.x, d.y, d.spin + (i / arms) * TAU, { big: true, fl: 1, v: f.bulletSpeed * 0.8 }));
+  out.push(shot(d, x, y, face + err(), { big: true, fl: 1 }));
+  if (stage >= 2 && d.orb <= 0) {
+    d.orb = stage === 3 ? 4 : 5.5;
+    out.push(shot(d, x, y, face + err(), { fl: 2, big: true, v: f.bulletSpeed * 0.55, dmg: f.dmg * 1.5, boom: BOOM_S, kids: stage === 3 ? 12 : 8 }));
   }
   if (stage === 3 && d.ring <= 0) {
     d.ring = 3.5;
     const m = 18, off = d.spin * 0.5;
-    for (let i = 0; i < m; i++) out.push(shot(d, d.x, d.y, off + (i / m) * TAU, { big: true, v: d.f.bulletSpeed * 0.65 }));
+    for (let i = 0; i < m; i++) out.push(shot(d, d.x, d.y, off + (i / m) * TAU, { big: true, fl: 1, v: f.bulletSpeed * 0.65 }));
   }
   if (d.call <= 0) { d.call = 11; d.summon = (d.summon ?? 0) + 2; }
   d.cd = gap * (stage === 3 ? 0.7 : stage === 2 ? 0.85 : 1);
   return out;
+}
+
+/** Cầu lửa nổ: các mảnh lửa toả đều ra mọi phía từ chỗ quả cầu (b: viên đạn có boom, kids) */
+export function boomKids(b) {
+  const n = b.kids ?? 8;
+  return Array.from({ length: n }, (_, i) => ({ x: b.x, y: b.y, a: (b.a ?? 0) + (i / n) * TAU, v: BOOM_V, dmg: Math.max(1, Math.round((b.dmg ?? 8) * 0.5)), fl: 1 }));
 }
 
 /** Mắt Thần: chữ thập đạn quay (đảo chiều mỗi lần ngắm) → ngừng, ngắm nhiều tia đỏ rồi bắn → lặp lại.
@@ -463,6 +504,32 @@ function eyeFire(d, x, y, face, err, rnd) {
 
 /** Mã lính trùm gọi ra (lần lượt theo f.minions) */
 export const minionOf = (f, i) => (f.minions ?? "ab")[i % (f.minions ?? "ab").length];
+
+/** Lấy danh sách mã lính trùm d vừa gọi (d.summon), rồi xoá lệnh gọi. Trùm có f.minionCap thì không để quá
+    chừng đó lính (cờ minion) còn sống trên sân. foes: mọi quái hiện có */
+export function takeSummons(d, foes) {
+  let n = d.summon ?? 0;
+  d.summon = 0;
+  if (d.f.minionCap) n = Math.min(n, d.f.minionCap - foes.filter(o => o.alive && o.minion).length);
+  return Array.from({ length: Math.max(0, n) }, (_, i) => minionOf(d.f, i));
+}
+
+/** Đặt lính m (thứ i trong n con) vừa được trùm gọi. Trùm có f.hatch: chui ra từ thân trùm, toả ra phía sau
+    và hai bên rồi mới vào đánh; không thì bay vào từ mép màn như quái thường */
+export function hatchFrom(m, boss, i, n) {
+  m.minion = true;
+  if (!boss.f.hatch) return m;
+  const a = boss.a + Math.PI + (n > 1 ? (i - (n - 1) / 2) * 1.1 : 0);
+  const r0 = 22 * (boss.scale ?? 1), r1 = r0 + 90;
+  m.x = boss.x + Math.cos(a) * r0;
+  m.y = boss.y + Math.sin(a) * r0;
+  m.a = a;
+  m.vx = Math.cos(a) * m.f.speed;
+  m.vy = Math.sin(a) * m.f.speed;
+  m.enter = { x: clampIn(boss.x + Math.cos(a) * r1, 70, W - 70), y: clampIn(boss.y + Math.sin(a) * r1, 90, H - 90) };
+  m.phase = "in";
+  return m;
+}
 
 function fire(d, x, y, face, { rnd = Math.random, others = [] }) {
   const f = d.f;
@@ -506,7 +573,7 @@ function bossFire(d, x, y, face, err) {
     for (let i = 0; i < m; i++) out.push(shot(d, d.x, d.y, off + (i / m) * TAU, { big: true, v: d.f.bulletSpeed * 0.75 }));
   }
   if (stage === 3 && d.missile <= 0) { d.missile = 5; out.push(shot(d, x, y, face, { homing: true, dmg: d.f.dmg * 2.5, v: 260 })); }
-  if (d.call <= 0) { d.call = stage === 3 ? 9 : 12; d.summon = (d.summon ?? 0) + 2; }
+  if (!d.f.minionCap && d.call <= 0) { d.call = stage === 3 ? 9 : 12; d.summon = (d.summon ?? 0) + 2; }
   d.cd = (1 / d.f.fireRate) * (stage === 3 ? 0.75 : 1);
   return out;
 }

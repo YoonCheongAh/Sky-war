@@ -200,7 +200,9 @@ export function drawFoe(g, d, t, map) {
   if (d.f.boss) {
     const code = bossCode(d), n = frameOf(code, t), [w, h] = BOSSES[code].size;
     if (d.charge > 0 || d.chOn) aimLines(g, d, t, map);
+    if (d.warm || d.wmOn) breathWarn(g, d, t, h); // Hoả Long sắp phun lửa: nón cảnh báo trước miệng
     blit(g, bossImg(code, n), d.x, d.y, d.a, w, h);
+    if (d.warm || d.wmOn) mouthGlow(g, d, t, h);
     const rage = d.hp / d.maxHp <= 0.25; // giai đoạn cuối: đỏ rực nhấp nháy
     if (rage) { g.globalAlpha = 0.25 + 0.2 * Math.sin(t * 10); blit(g, bossTint(code, n, "#ff4f6d"), d.x, d.y, d.a, w, h); }
     if (d.flash > 0) { g.globalAlpha = Math.min(1, d.flash) * 0.8; blit(g, bossTint(code, n, "#ffffff"), d.x, d.y, d.a, w, h); }
@@ -238,6 +240,60 @@ export function drawFoe(g, d, t, map) {
   if (d.f.fire === "snipe" && (d.charge > 0 || d.chOn)) aimLines(g, d, t, map);
 }
 
+/* ── Hoả Long hít lửa: nón lửa mờ chớp trước miệng (chỗ luồng lửa sắp quét qua) + miệng rực sáng ── */
+const mouthOf = (d, h) => ({ x: d.x + Math.cos(d.a) * h * 0.42, y: d.y + Math.sin(d.a) * h * 0.42 });
+function breathWarn(g, d, t, h) {
+  const m = mouthOf(d, h), on = Math.floor(t * 10) % 2 === 0;
+  g.save();
+  g.translate(Math.round(m.x), Math.round(m.y));
+  g.rotate(d.a);
+  g.globalAlpha = on ? 0.3 : 0.16;
+  g.fillStyle = "#fc683b";
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.arc(0, 0, 300, -0.6, 0.6);
+  g.closePath();
+  g.fill();
+  g.globalAlpha = on ? 0.9 : 0.5; // mép nón: chấm vàng
+  g.fillStyle = "#ffe066";
+  for (let r = 24; r < 300; r += 18) for (const s of [-0.6, 0.6]) g.fillRect(Math.round(Math.cos(s) * r) - 2, Math.round(Math.sin(s) * r) - 2, 4, 4);
+  g.restore();
+  g.globalAlpha = 1;
+}
+function mouthGlow(g, d, t, h) {
+  const m = mouthOf(d, h), s = 10 + (Math.floor(t * 12) % 3) * 4;
+  g.globalAlpha = 0.85;
+  g.fillStyle = "#fc683b"; g.fillRect(Math.round(m.x - s), Math.round(m.y - s), s * 2, s * 2);
+  g.fillStyle = "#ffe066"; g.fillRect(Math.round(m.x - s / 2), Math.round(m.y - s / 2), s, s);
+  g.fillStyle = "#fff3c4"; g.fillRect(Math.round(m.x - 3), Math.round(m.y - 3), 6, 6);
+  g.globalAlpha = 1;
+}
+
+/* Đạn lửa của Hoả Long: ngọn lửa chập chờn (2 khung) có tàn lửa bay sau; cầu lửa (fl 2) to, nhấp nháy, sắp nổ */
+const FLAME = [
+  ["..rrrr..", ".roooor.", "rooyyoor", "royywyor", "royyyyor", "rooyyoor", ".roooor.", "..rrrr.."],
+  ["...rr...", ".rroorr.", ".royyor.", "royywyor", "roywyyor", ".royyor.", ".rroorr.", "...rr..."],
+];
+const FLAME_COL = { o: "#fc683b", r: "#de4b1e", y: "#ffe066", w: "#fff3c4" };
+function drawFlame(g, b) {
+  const f = Math.floor((b.life ?? 0) * 18) % 2;
+  const big = b.fl === 2, s = big ? 30 : b.big ? 20 : 15;
+  const ux = Math.cos(b.a), uy = Math.sin(b.a);
+  // tàn lửa phía sau
+  for (let i = 1; i <= (big ? 4 : 2); i++) {
+    g.globalAlpha = 0.8 - i * 0.15;
+    g.fillStyle = i < 2 ? "#ffbd20" : "#de4b1e";
+    const q = big ? 6 : 4, back = s * 0.35 + i * (big ? 8 : 6);
+    g.fillRect(Math.round(b.x - ux * back + ((i * 7 + f * 3) % 5) - 2) - q / 2, Math.round(b.y - uy * back) - q / 2, q, q);
+  }
+  g.globalAlpha = 1;
+  if (big && (b.boom ?? 1) < 0.35 && f) { // sắp nổ: chớp trắng
+    g.drawImage(fromRows("flame-hot", FLAME[0], { o: "#ffffff", r: "#ffe066", y: "#ffffff", w: "#ffffff" }), Math.round(b.x - s / 2), Math.round(b.y - s / 2), s, s);
+    return;
+  }
+  g.drawImage(fromRows(`flame${f}`, FLAME[f], FLAME_COL), Math.round(b.x - s / 2), Math.round(b.y - s / 2), s, s);
+}
+
 /* Đạn quái: viên tròn đỏ cam (to hơn với trùm) để khác hẳn đạn người chơi */
 const FOE_BULLET = ["..oooo..", ".orrrro.", "orryyrro", "oryyyyro", "oryyyyro", "orryyrro", ".orrrro.", "..oooo.."];
 export function drawFoeBullet(g, b) {
@@ -251,6 +307,7 @@ export function drawFoeBullet(g, b) {
     g.globalAlpha = 1;
     return;
   }
+  if (b.fl) { drawFlame(g, b); return; }
   const img = fromRows("foe-bullet", FOE_BULLET, { o: INK, r: "#fc683b", y: "#ffe066" });
   const s = b.big ? 20 : 14;
   g.drawImage(img, Math.round(b.x - s / 2), Math.round(b.y - s / 2), s, s);

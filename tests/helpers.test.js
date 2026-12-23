@@ -134,3 +134,40 @@ test("drone bay kèm: hai bên máy bay, không chạm thân, không lên vùng 
   for (let i = 0; i < 200; i++) { const e = droneEdge(W - 106 + Math.sin(i) * 8, W, was); if (e !== was) flips++; was = e; }
   assert.ok(flips <= 1);
 });
+
+test("drone ở 4 góc màn: luôn trong phần màn nhìn thấy, không chạm thân, không đè nhau, không nhảy cóc", async () => {
+  const { stepDrones, droneBand, DRONE_GAP } = await import("../src/SkyWar/skyWarDroneShapes.js");
+  const W = 1280, H = 720, R = 13, VIS = { x0: 24, x1: W - 24, y0: 30, y1: H - 30 }; // màn trận cắt tối đa 24 / 30px
+  // khoảng dọc: sát mép dưới drone lên ngang thân, sát mép trên xuống dưới (nhãn đã nằm dưới), không lên vùng nhãn
+  assert.deepEqual(droneBand(360), [-4, 30]);
+  const [blo, bhi] = droneBand(700);
+  assert.ok(blo >= -25 && 700 + bhi + R <= VIS.y1 + 1);
+  const [tlo, thi] = droneBand(20);
+  assert.ok(thi <= 27 && 20 + tlo - R >= VIS.y0);
+  const corners = [[20, 20], [1260, 20], [20, 700], [1260, 700], [60, 690], [1220, 30]];
+  const paths = corners.flatMap(([cx, cy]) => [
+    t => ({ x: cx, y: cy, a: t * 1.5 }), // đứng ở góc, xoay đủ hướng
+    t => { const k = Math.min(1, t / 2); return { x: 640 + (cx - 640) * k, y: 360 + (cy - 360) * k }; }, // bay từ giữa vào góc
+    t => ({ x: Math.min(1260, Math.max(20, cx + Math.sin(t * 2) * 120)), y: Math.min(700, Math.max(20, cy + Math.cos(t * 2) * 90)) }), // lượn quanh góc
+  ]);
+  const dt = 1 / 60;
+  for (const [pi, path] of paths.entries()) for (const n of [1, 2]) {
+    const book = {}, hs = Array.from({ length: n }, (_, i) => ({ id: i }));
+    let prev = path(0), last = null;
+    for (let f = 0; f < 300; f++) {
+      const t = f * dt, q = path(t), p = { x: q.x, y: q.y, a: q.a ?? (Math.atan2(q.y - prev.y, q.x - prev.x) || 0) };
+      prev = q;
+      stepDrones(book, [{ key: "me", p, helpers: hs }], dt, t, W, H);
+      const ds = book.me;
+      if (f < 30) { last = ds.map(d => [d.ox, d.oy]); continue; }
+      ds.forEach((d, i) => {
+        const at = `đường ${pi}, ${n} drone, khung ${f}, drone ${i} (${d.x.toFixed(0)},${d.y.toFixed(0)})`;
+        assert.ok(d.x - R >= VIS.x0 - 1 && d.x + R <= VIS.x1 + 1 && d.y - R >= VIS.y0 - 1 && d.y + R <= VIS.y1 + 1, `${at}: ra ngoài màn`);
+        assert.ok(Math.hypot(d.ox, d.oy) >= DRONE_GAP - 1, `${at}: sát thân`);
+        assert.ok(Math.hypot(d.ox - last[i][0], d.oy - last[i][1]) <= 20, `${at}: nhảy cóc`);
+      });
+      if (n === 2) assert.ok(Math.hypot(ds[0].x - ds[1].x, ds[0].y - ds[1].y) >= 26, `đường ${pi} khung ${f}: hai drone đè nhau`);
+      last = ds.map(d => [d.ox, d.oy]);
+    }
+  }
+});

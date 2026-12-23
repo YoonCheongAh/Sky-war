@@ -5,7 +5,7 @@ import { VENT, ventState, burningVent, hotVent, windAt, windMax, windTravel } fr
 import { getMap, MAP_IDS } from "../src/SkyWar/skyWarMaps.js";
 import { terrainHit, W, H, mulberry32 } from "../src/SkyWar/skyWarPhysics.js";
 import { foeStats, SNIPE_CHARGE, SNIPE_LOCK } from "../src/SkyWar/skyWarExpedition.js";
-import { makeFoe, stepFoe, minionOf } from "../src/SkyWar/skyWarBots.js";
+import { makeFoe, stepFoe, minionOf, takeSummons, hatchFrom, boomKids, foeAbsorb } from "../src/SkyWar/skyWarBots.js";
 
 const volcano = getMap("volcano"), storm = getMap("storm");
 
@@ -132,18 +132,69 @@ test("Hoả Long: xoắn ốc đạn, gọi lính chương 2 khi xuống máu", 
   const first = [];
   for (let i = 0; i < 200 && !first.length; i++) first.push(...stepFoe(d, { map, target, dt: 1 / 60, now: i * 16, t0: 0 }));
   assert.ok(first.length >= 4, "giai đoạn 1: 3 tia xoắn ốc + 1 viên ngắm");
-  d.hp = d.maxHp * 0.5; // giai đoạn 2: gọi lính, có tên lửa
-  let summoned = 0, homing = 0;
+  assert.ok(first.every(s => s.fl), "đạn của rồng là đạn lửa");
+  d.hp = d.maxHp * 0.5; // giai đoạn 2: gọi lính, hơi thở lửa, cầu lửa nổ
+  let summoned = 0, orbs = 0, warned = false, breath = 0;
   for (let i = 0; i < 900; i++) {
     const out = stepFoe(d, { map, target, dt: 1 / 60, now: 4000 + i * 16, t0: 0 });
-    homing += out.filter(s => s.homing).length;
+    if (d.warm) warned = true;
+    if (d.breathLeft > 0) breath += out.length;
+    orbs += out.filter(s => s.fl === 2 && s.boom > 0 && s.kids >= 8).length;
     summoned += d.summon ?? 0;
     d.summon = 0;
   }
-  assert.ok(summoned >= 2 && homing >= 2);
+  assert.ok(summoned >= 2, "gọi lính");
+  assert.ok(warned && breath >= 20, "báo trước rồi phun một luồng lửa dày");
+  assert.ok(orbs >= 1, "cầu lửa nổ");
+  const kids = boomKids({ x: 100, y: 100, a: 0, dmg: 12, kids: 8 });
+  assert.equal(kids.length, 8);
+  assert.ok(kids.every(k => k.x === 100 && k.fl === 1 && k.dmg === 6));
   assert.equal(minionOf(d.f, 0), "s");
   assert.equal(minionOf(d.f, 1), "m");
   assert.equal(minionOf(foeStats("X", 10), 0), "a");
+});
+
+test("Thiết Ưng: tối đa 3 lính trên sân, cứ 25 giây gọi bù cho đủ 3, lính chui ra từ thân", () => {
+  const map = volcano;
+  const d = makeFoe(foeStats("X", 10), 0, map, mulberry32(3));
+  Object.assign(d, { x: 640, y: 220, phase: "fight", cd: 0, a: Math.PI / 2 });
+  const target = { x: 640, y: 560, alive: true };
+  const foes = [d], born = [];
+  const tick = (sec, at) => {
+    for (let i = 0; i < sec * 60; i++) {
+      stepFoe(d, { map, target, others: foes, dt: 1 / 60, now: at + i * 16, t0: 0 });
+      if (d.summon > 0) {
+        const codes = takeSummons(d, foes);
+        codes.forEach((c, j) => { const m = hatchFrom(makeFoe(foeStats(c, 10), foes.length, map), d, j, codes.length); born.push(Math.hypot(m.x - d.x, m.y - d.y)); foes.push(m); });
+      }
+    }
+  };
+  tick(20, 0);
+  assert.equal(foes.length, 1, "giai đoạn 1 chưa gọi lính");
+  d.hp = d.maxHp * 0.5;
+  tick(2, 20000);
+  const minions = () => foes.filter(o => o.minion && o.alive);
+  assert.equal(minions().length, 3, "vào giai đoạn 2 gọi ngay 3 con");
+  assert.ok(born.length === 3 && born.every(r => r < 80), "lính chui ra từ thân trùm");
+  tick(20, 22000);
+  assert.equal(minions().length, 3, "chưa tới 25 giây: không gọi thêm, không quá 3");
+  minions()[0].alive = false; minions()[0].alive = false;
+  assert.equal(minions().length, 1);
+  tick(6, 42000);
+  assert.equal(minions().length, 3, "tới 25 giây: gọi bù đủ 3");
+  tick(30, 48000);
+  assert.equal(minions().length, 3, "đủ 3 thì không gọi thêm");
+});
+
+test("khiên của quái đỡ trọn cú đâm, đạn thì trừ dần", () => {
+  const d = { shieldHp: 30, shieldUntil: 9e9 };
+  assert.equal(foeAbsorb(d, 25, 0, true), 0);
+  assert.equal(d.shieldHp, 5);
+  assert.equal(foeAbsorb(d, 25, 0, true), 0, "còn chút khiên vẫn đỡ trọn cú đâm");
+  assert.equal(d.shieldHp, 0);
+  assert.equal(foeAbsorb(d, 25, 0, true), 25, "hết khiên thì mất máu");
+  const e = { shieldHp: 10, shieldUntil: 9e9 };
+  assert.equal(foeAbsorb(e, 25, 0), 15, "đạn: khiên hút phần độ bền còn lại");
 });
 
 test("quái né miệng núi lửa đang sôi", () => {

@@ -221,9 +221,12 @@ export function drawShadow(g, p, colors, alpha = 1) {
 export function drawPlane(g, p, colors, t, alpha = 1) {
   const skin = colors.skin && skinImg(colors.ship, colors.skin, t);
   if (alpha > 0 && skin) {
-    // mặc trang phục: quầng màu người chơi / phe ở ngoài thân, bộ sơn giữ nguyên màu
-    g.globalAlpha = alpha;
-    blitShip(g, auraImg(colors.ship, colors.body), p.x, p.y, p.a, colors.ship, AURA_SIZE / 32);
+    // mặc trang phục: bộ sơn giữ nguyên màu; trận đông người thêm viền màu phe mảnh ngoài thân.
+    // Thiếu màu thì không vẽ viền (canvas sẽ tô đen: lỗi viền đen ở khung xem trước cửa hàng)
+    if (colors.aura && colors.body) {
+      g.globalAlpha = alpha;
+      blitShip(g, auraImg(colors.ship, colors.body), p.x, p.y, p.a, colors.ship, AURA_SIZE / 32);
+    }
     g.globalAlpha = alpha * skinAlpha(colors.skin, t);
     blitShip(g, skin, p.x, p.y, p.a, colors.ship);
     g.globalAlpha = 1;

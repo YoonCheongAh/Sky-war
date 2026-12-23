@@ -24,16 +24,18 @@ function lookWear(sky, players, role) {
   const look = lookIn(sky, players, role);
   const c = lookCos(players?.[role]?.gear, look.ship);
   if (!c.skin && !c.trail) return look;
-  const k = `${look.ship}|${c.skin}|${c.trail}`;
+  // viền màu phe quanh máy bay mặc sơn: chỉ trận từ 3 người (ngoài ải), lúc nhiều người có thể mặc cùng bộ
+  const aura = !sky?.exp && Object.keys(players ?? {}).length >= 3;
+  const k = `${look.ship}|${c.skin}|${c.trail}|${aura}`;
   let v = COS_LOOK.get(k);
-  if (!v) COS_LOOK.set(k, v = { ...look, ...c });
+  if (!v) COS_LOOK.set(k, v = { ...look, ...c, aura });
   return v;
 }
 import { helperOf } from "./skyWarHelpers";
 import { stepDrones, drawDrones, drawDroneShadows } from "./skyWarDroneArt";
 import { drawLootPops, SCRAP_ROWS, SCRAP_COLORS, SHARD_ROWS, SHARD_COLORS } from "./skyWarLootArt";
 import { stageOf, stageLabel, foeStats, expeditionCfg, WAVE_GAP_MS, FOE_BULLET_LIFE, FOE_MISSILE_LIFE, DROP_TYPES, DROP_MS, dropsItem, expSpots } from "./skyWarExpedition";
-import { makeFoe, makeTurrets, waveAlive, stepFoe, foeCanTake, foeTakeItem, foeAbsorb, foeShielded, foeHidden, minionOf } from "./skyWarBots";
+import { makeFoe, makeTurrets, waveAlive, stepFoe, foeCanTake, foeTakeItem, foeAbsorb, foeShielded, foeHidden, takeSummons, hatchFrom, boomKids } from "./skyWarBots";
 import { drawFoe, drawMounts, drawTurret, drawFoeShadow, drawFoeBullet, drawIncoming, incomingOf, ELITE_COLORS, FOE_COLORS } from "./skyWarFoeArt";
 import { getMap, resolveMap } from "./skyWarMaps";
 import { makeCrashBook, shieldedAt } from "./skyWarCrash";
@@ -801,8 +803,8 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         const it = { key: `fd${s.exp.foeId}-${now}`, x: Math.max(40, Math.min(W - 40, x)), y: Math.max(40, Math.min(H - 40, y)), type, spawnAt: now, despawnAt: now + DROP_MS };
         setLocal(m => ({ ...m, sky: { ...m.sky, drops: [...(m.sky.drops ?? []).filter(d => d.despawnAt > now), it] } }));
       };
-      const hitTarget = (d, amt) => {
-        d.hp -= d.f ? foeAbsorb(d, amt, now) : amt; // quái nhặt khiên: khiên đỡ trước
+      const hitTarget = (d, amt, crash = false) => {
+        d.hp -= d.f ? foeAbsorb(d, amt, now, crash) : amt; // quái nhặt khiên: khiên đỡ trước (cú đâm: đỡ trọn)
         d.flash = 1;
         if (d.hp > 0) return;
         d.alive = false;
@@ -844,7 +846,6 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         d.colors = f.elite ? { ...ELITE_COLORS, ship: d.ship } : { ...FOE_COLORS, ship: d.ship };
         return d;
       };
-      const spawnFoe = (code, summoned = false) => { s.targets.push(makeOne(code, summoned)); };
       // tháp pháo của ải: mỗi đợt dựng lại đủ, không tính vào số quái phải hạ
       const buildTurrets = () => {
         s.targets = s.targets.filter(d => !d.f?.fixed);
@@ -889,12 +890,13 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           }
           for (const sh of shots) {
             if (sh.homing) { s.bullets.push({ x: sh.x, y: sh.y, a: sh.a, v: sh.v, r: d.key, life: FOE_MISSILE_LIFE, m: 1, tg: myRole, foe: true, dmg: sh.dmg, id: `${d.key}-${now}` }); sfx.missile(); sfx.locked(); }
-            else s.bullets.push({ px: sh.x, py: sh.y, x: sh.x, y: sh.y, a: sh.a, v: sh.v, r: d.key, life: FOE_BULLET_LIFE, foe: true, dmg: sh.dmg, big: sh.big, sn: sh.sn });
+            else s.bullets.push({ px: sh.x, py: sh.y, x: sh.x, y: sh.y, a: sh.a, v: sh.v, r: d.key, life: FOE_BULLET_LIFE, foe: true, dmg: sh.dmg, big: sh.big, sn: sh.sn, fl: sh.fl, boom: sh.boom, kids: sh.kids });
           }
           if (shots.length) muzzleFlash(s.parts, d.x + Math.cos(d.a) * 26 * d.scale, d.y + Math.sin(d.a) * 26 * d.scale, d.a, "#ffbd20");
-          if (d.summon > 0) { // trùm gọi thêm lính
-            for (let i = 0; i < d.summon; i++) spawnFoe(minionOf(d.f, i), true);
-            d.summon = 0;
+          if (d.summon > 0) { // trùm gọi thêm lính (Thiết Ưng: tối đa 3 con, chui ra từ thân)
+            const codes = takeSummons(d, s.targets);
+            codes.forEach((code, i) => s.targets.push(hatchFrom(makeOne(code, true), d, i, codes.length)));
+            if (codes.length && d.f.hatch) { burst(s.parts, d.x, d.y, 18, ["#ffbd20", "#fff3c4", "#9aa1b8"], 200, 3); sfx.missile(); }
           }
         }
         // quái (trừ trùm) bay qua vật phẩm thì nhặt mất
@@ -934,7 +936,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
             if (hp < d.hp) d.flash = 1;
             d.hp = hp; d.maxHp = maxHp;
             d.tx = x; d.ty = y; d.ta = a;
-            d.shOn = !!(flags & 1); d.hidOn = !!(flags & 2); d.chOn = !!(flags & 8); d.inOn = !!(flags & 4);
+            d.shOn = !!(flags & 1); d.hidOn = !!(flags & 2); d.chOn = !!(flags & 8); d.inOn = !!(flags & 4); d.wmOn = !!(flags & 16);
           }
           s.targets = s.targets.filter(d => seenIds.has(d.id) && d.alive);
         }
@@ -1025,7 +1027,14 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         s.tally.rams += 1;
         explode(s.parts, x, y, 0.9);
         sfx.explode();
-        if (shieldedAt(me, at, now)) {
+        if (who === "target" && hasShield()) {
+          // đâm vào quái / mục tiêu (ải, phòng tập): khiên đỡ trọn cú đâm, trừ độ bền, hết thì vỡ.
+          // (trước đây vỡ cả khiên ngay cú đầu nên lao vào đám quái vẫn mất máu)
+          shakeAt(x, y, 5);
+          me.shieldHp -= cfg.collideDmg;
+          burst(s.parts, me.x, me.y, 8, ["#2cc5f6", "#b5ebff"], 140, 2);
+          if (me.shieldHp <= 0) breakShield();
+        } else if (shieldedAt(me, at, now)) {
           shakeAt(x, y, 5);
           if (hasShield()) breakShield();
         } else {
@@ -1069,7 +1078,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           if (vn < 0) { me.vx -= vn * nx; me.vy -= vn * ny; }
           if (!isNew || !offline) continue; // online chỉ đẩy nhau ra, cú đâm do máy chủ xét
           const x = (me.x + d.x) / 2, y = (me.y + d.y) / 2;
-          if (who === "target") hitTarget(d, d.f?.ram ? 9999 : cfg.collideDmg); // drone cảm tử đâm trúng thì nổ
+          if (who === "target") hitTarget(d, d.f?.ram ? 9999 : cfg.collideDmg, true); // drone cảm tử đâm trúng thì nổ
           applyCrash(who, nx, ny, x, y, now);
           if (!me.alive) break;
         }
@@ -1092,7 +1101,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         if (shot.fo) { // ải đánh cùng nhau: đạn / tên lửa của quái
           const life = shot.m ? FOE_MISSILE_LIFE : FOE_BULLET_LIFE;
           if (age >= life) continue;
-          const b = { px: shot.x, py: shot.y, x: shot.x, y: shot.y, a: shot.a, v: shot.v, r: shot.r, life, foe: true, big: !!shot.big, sn: !!shot.sn, id: shot.id, ...(shot.m ? { m: 1, tg: shot.tg } : {}) };
+          const b = { px: shot.x, py: shot.y, x: shot.x, y: shot.y, a: shot.a, v: shot.v, r: shot.r, life, foe: true, big: !!shot.big, sn: !!shot.sn, fl: shot.fl, id: shot.id, ...(shot.m ? { m: 1, tg: shot.tg } : {}), ...(shot.bo != null ? { boom: shot.bo - age } : {}) };
           if (shot.m) { catchUp(b, targetPos(b.tg), age, avoid); sfx.missile(); if (b.tg === myRole && me.alive) sfx.locked(); }
           else { b.x += Math.cos(b.a) * b.v * age; b.y += Math.sin(b.a) * b.v * age; b.life -= age; }
           s.bullets.push(b);
@@ -1176,6 +1185,12 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         b.x += Math.cos(b.a) * b.v * dt;
         b.y += Math.sin(b.a) * b.v * dt;
         b.life -= dt;
+        if (b.boom != null && (b.boom -= dt) <= 0) { // cầu lửa của Hoả Long nổ toé (đánh cùng nhau: máy chủ gửi các mảnh)
+          if (offline) for (const k of boomKids(b)) s.bullets.push({ px: k.x, py: k.y, x: k.x, y: k.y, a: k.a, v: k.v, r: b.r, life: FOE_BULLET_LIFE, foe: true, dmg: k.dmg, fl: 1 });
+          burst(s.parts, b.x, b.y, 16, ["#ffe066", "#fc683b", "#de4b1e"], 180, 3);
+          s.bullets.splice(i, 1);
+          continue;
+        }
         const wall = pathBlocked(map, x0, y0, b.x, b.y);
         const x1 = wall?.x ?? b.x, y1 = wall?.y ?? b.y;
         const hits = p => planeTouches(p, x0, y0, x1, y1, b.m ? MISSILE_R : BULLET_R);

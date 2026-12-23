@@ -82,7 +82,8 @@ export function skinImg(ship, id, t = 0) {
   return cached(`skin:${id}:${ship}:${f}`, () => paintSkin(ship, id, f));
 }
 
-/** Quầng màu người chơi ôm ngoài dáng máy bay: một nét đậm rồi hai bậc nhạt dần. Không đụng vào màu bộ sơn.
+/** Viền màu người chơi / phe ôm ngoài dáng máy bay: một nét 1 điểm ảnh (bản phác thảo: "viền phe 1px").
+    Không đụng vào màu bộ sơn. Chỉ vẽ trong trận đông người (colors.aura, xem lookWear trong SkyWarGame).
     Canvas 40×40 (dáng máy bay ở giữa, chừa 4 điểm mỗi bên) */
 export const AURA_SIZE = 40;
 export function auraImg(ship, color) {
@@ -93,11 +94,7 @@ export function auraImg(ship, color) {
     g.fillStyle = color;
     for (let y = 0; y < AURA_SIZE; y++) for (let x = 0; x < AURA_SIZE; x++) {
       if (solid(x, y)) continue;
-      let d = 9;
-      for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) if (solid(x + a, y + b)) d = Math.min(d, Math.hypot(a, b));
-      if (d >= 4) continue;
-      g.globalAlpha = d < 1.5 ? 1 : d < 2.9 ? 0.5 : 0.22;
-      g.fillRect(x, y, 1, 1);
+      if (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1)) g.fillRect(x, y, 1, 1);
     }
     return c;
   });

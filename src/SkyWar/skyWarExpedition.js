@@ -30,7 +30,7 @@ export const FOES = {
   B: { name: "Tinh anh tiêm kích", kind: 1, elite: true, hp: 120, speed: 190, fireRate: 1, dmg: 7, bulletSpeed: 480, range: 540, turn: 5, aim: 0.1, style: "orbit", fire: "spread" },
   H: { name: "Tinh anh pháo hạm", kind: 0, elite: true, hp: 200, speed: 130, fireRate: 0.75, dmg: 12, bulletSpeed: 420, range: 640, turn: 3.2, aim: 0.07, style: "turret", fire: "volley" },
   A: { name: "Tinh anh ong bắp cày", kind: 2, elite: true, hp: 85, speed: 255, fireRate: 0.7, dmg: 5, bulletSpeed: 560, range: 460, turn: 7, aim: 0.14, style: "dive", fire: "burst" },
-  X: { name: "Thiết Ưng", kind: 0, boss: true, hp: 1400, speed: 95, fireRate: 0.75, dmg: 8, bulletSpeed: 380, range: 900, turn: 2.2, aim: 0.05, style: "boss", fire: "boss", minions: "ab" },
+  X: { name: "Thiết Ưng", kind: 0, boss: true, hp: 1400, speed: 95, fireRate: 0.75, dmg: 8, bulletSpeed: 380, range: 900, turn: 2.2, aim: 0.05, style: "boss", fire: "boss", minions: "ab", minionCap: 3, hatchEvery: 25, hatch: true },
   // chương 2
   s: { name: "Xạ thủ", kind: 1, hp: 38, speed: 150, fireRate: 0.42, dmg: 15, bulletSpeed: 950, range: 900, turn: 3.4, aim: 0.02, style: "turret", fire: "snipe" },
   m: { name: "Pháo tên lửa", kind: 0, hp: 70, speed: 120, fireRate: 0.28, dmg: 12, bulletSpeed: 260, range: 760, turn: 3, aim: 0.1, style: "turret", fire: "missile" },

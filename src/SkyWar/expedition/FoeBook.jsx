@@ -23,8 +23,8 @@ const FOE_NOTES = {
   m: "Đứng xa bắn tên lửa đuổi theo bạn. Vòng gắt hoặc lượn quanh núi để cắt đuôi tên lửa.",
   S: "Ngắm bằng tia đỏ như xạ thủ nhưng bắn 3 viên toả ra cùng lúc: né thật xa khỏi tia.",
   M: "Lượn vòng và bắn 2 tên lửa đuổi toả hai bên. Ưu tiên hạ sớm.",
-  X: "Trùm chương 1. Bắn quạt đạn vào bạn (3 → 5 → 7 viên khi mất máu), thêm vòng đạn toả mọi phía, gần chết thì bắn tên lửa. Liên tục gọi ong bắp cày và tiêm kích.",
-  Y: "Trùm chương 2. Lượn elip quanh giữa màn, xả đạn xoắn ốc, mất máu thì thêm tên lửa đuổi và vòng đạn lớn. Gọi xạ thủ và pháo tên lửa hỗ trợ.",
+  X: "Trùm chương 1. Bắn quạt đạn vào bạn (3 → 5 → 7 viên khi mất máu), thêm vòng đạn toả mọi phía, gần chết thì bắn tên lửa. Còn dưới 60% máu thì nhả ong bắp cày và tiêm kích ra từ thân, tối đa 3 con trên sân, cứ 25 giây gọi bù cho đủ: hạ lính nhanh rồi dồn vào trùm.",
+  Y: "Trùm chương 2. Lượn elip quanh giữa màn, xả xoắn ốc đạn lửa. Chiêu riêng HƠI THỞ LỬA: miệng rực sáng và hiện nón đỏ trước mặt, rồi phun luồng lửa quét ngang, thấy nón là bay vòng ra sau lưng. Mất máu thì thêm cầu lửa nổ toé thành vòng mảnh lửa (né xa quả cầu) và vòng lửa lớn. Gọi xạ thủ và pháo tên lửa hỗ trợ.",
 };
 
 Object.assign(FOE_NOTES, {
