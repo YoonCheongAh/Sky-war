@@ -7,7 +7,7 @@ import { useAuth } from "../../auth/AuthContext";
 import Modal from "../hub/Modal";
 import { FramedAvatar, TierIcon } from "./SocialArt";
 import { useSocial } from "./SocialContext";
-import { FRAMES } from "../skyWarProfile";
+import { FRAMES, frameOpen } from "../skyWarProfile";
 import { RANK_MODES, RANK_NAME } from "../skyWarRank";
 import { KINDS } from "../skyWarTeams";
 import { helperOf } from "../skyWarHelpers";
@@ -30,7 +30,7 @@ export default function ProfileCard({ id }) {
   }, [id, social, user?.frame]);
 
   const wear = async f => {
-    if (!f.ok(p) || busy) return;
+    if (!frameOpen(f, p) || busy) return;
     setBusy(true);
     try { await setFrame(f.id); setP(v => ({ ...v, frame: f.id })); } catch (e) { setNote(e.message); } finally { setBusy(false); }
   };
@@ -109,7 +109,7 @@ export default function ProfileCard({ id }) {
               <h3>Khung chân dung</h3>
               <div role="radiogroup" aria-label="Khung chân dung">
                 {FRAMES.map(f => {
-                  const ok = f.ok(p);
+                  const ok = frameOpen(f, p);
                   return (
                     <button key={f.id} role="radio" aria-checked={p.frame === f.id} disabled={!ok || busy}
                       className={`sw-prof-frame${p.frame === f.id ? " on" : ""}${ok ? "" : " locked"}`} onClick={() => wear(f)} title={ok ? f.name : `Chưa mở: ${f.need}`}>

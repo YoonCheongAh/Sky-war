@@ -109,6 +109,7 @@ export function publicUser(u) {
     quests: questView(questsFor(u.quests, String(u._id), vnDay())), // nhiệm vụ ngày (chưa lưu thì bốc theo mã tài khoản + ngày)
     guild: u.guild ? String(u.guild) : null,
     boost: { exp: u.boost?.exp ?? 0 }, bought: boughtOf(u, vnDay()), // thẻ nhân đôi EXP + vật phẩm giới hạn đã mua hôm nay
+    admin: !!u.admin, // tài khoản admin (server/src/admin.js)
   };
 }
 

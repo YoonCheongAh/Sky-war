@@ -36,7 +36,8 @@
 
    Vé gửi bằng header  Authorization: Bearer <token>
 ───────────────────────────────────────────── */
-import { dbReady, pingDb, matches } from "./db.js";
+import { dbReady, pingDb, matches, users } from "./db.js";
+import { syncAdmin } from "./admin.js";
 import { AuthError, register, login, loginGoogle, setPassword, setPilot, checkPilot, setAvatar, getUser, readToken, signToken, publicUser } from "./auth.js";
 import { ObjectId } from "mongodb";
 import { top, profile, setFrame, friends, addFriend, acceptFriend, dropFriend, history } from "./social.js";
@@ -112,7 +113,8 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
     if (!uid) throw new AuthError(401, "Phiên đăng nhập đã hết, đăng nhập lại nhé.");
     return uid;
   };
-  const session = async user => ({ token: await signToken(user), user: publicUser(user) });
+  // admin (ADMIN_USERS) được nạp lại đồ mỗi lần đăng nhập / tải tài khoản
+  const session = async user => { user = await syncAdmin(users(), user); return { token: await signToken(user), user: publicUser(user) }; };
 
   const ipOf = req => String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() || req.socket.remoteAddress || "?";
 
@@ -150,7 +152,7 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
       if (path === "/me" && method === "GET") {
         const user = await getUser(await needUid(req));
         if (!user) throw new AuthError(dbReady() ? 401 : 503, dbReady() ? "Tài khoản không còn tồn tại." : "Máy chủ tài khoản đang bận.");
-        return send(res, 200, { user: publicUser(user) }), true;
+        return send(res, 200, { user: publicUser(await syncAdmin(users(), user)) }), true;
       }
       if (path === "/me" && method === "PATCH") {
         const uid = await needUid(req);

@@ -14,7 +14,7 @@ import { users, dms } from "./db.js";
 import { AuthError, getUser, pilotKey } from "./auth.js";
 import { isOnline, sendTo, connsOf } from "./presence.js";
 import { RANK_MODES, rankRec, rankAcc, tierOf } from "../../src/SkyWar/skyWarRank.js";
-import { frameOf, wornFrame } from "../../src/SkyWar/skyWarProfile.js";
+import { frameOf, frameOpen, wornFrame } from "../../src/SkyWar/skyWarProfile.js";
 import { gearOf, cleanPlanes } from "../../src/SkyWar/skyWarHangar.js";
 import { guildName } from "./guild.js";
 
@@ -52,7 +52,7 @@ export async function profile(id) {
   return {
     ...card(u), stats: { matches: 0, wins: 0, kills: 0, deaths: 0, ...u.stats }, rank: rankOf(u),
     exped: { cleared: u.exped?.cleared ?? 0 }, planes: cleanPlanes(u.planes), helpers: g.h, createdAt: u.createdAt,
-    guild: await guildName(u.guild).catch(() => null),
+    guild: await guildName(u.guild).catch(() => null), admin: !!u.admin,
   };
 }
 
@@ -60,9 +60,10 @@ export async function profile(id) {
 export async function top(mode, uid) {
   const c = col();
   const ranked = RANK_MODES.includes(mode);
-  const filter = ranked ? { [`rank.${mode}.n`]: { $gt: 0 }, pilot: { $type: "string" } } : { pilot: { $type: "string" } };
+  // admin (đồ nạp sẵn, server/src/admin.js) không lên bảng
+  const filter = { ...(ranked ? { [`rank.${mode}.n`]: { $gt: 0 } } : {}), pilot: { $type: "string" }, admin: { $ne: true } };
   const sort = ranked ? { [`rank.${mode}.rt`]: -1, [`rank.${mode}.w`]: -1, _id: 1 } : { level: -1, exp: -1, _id: 1 };
-  const list = await c.find(filter, { projection: { pilot: 1, name: 1, avatar: 1, level: 1, exp: 1, rank: 1, frame: 1, exped: 1, stats: 1 } })
+  const list = await c.find(filter, { projection: { pilot: 1, name: 1, avatar: 1, level: 1, exp: 1, rank: 1, frame: 1, exped: 1, stats: 1, admin: 1 } })
     .sort(sort).limit(TOP_N).toArray();
   const row = u => ({ ...card(u), ...(ranked ? { rank: rankOf(u)[mode] } : { exp: u.exp ?? 0 }) });
   const out = { mode, rows: list.map(row), me: null };
@@ -85,7 +86,7 @@ export async function setFrame(uid, { id }) {
   if (!u) throw new AuthError(401, "Tài khoản không còn tồn tại.");
   const f = frameOf(id);
   if (f.id !== id) throw new AuthError(400, "Không có khung này.");
-  if (!f.ok({ ...u, rank: u.rank })) throw new AuthError(400, `Chưa mở khung này: ${f.need}.`);
+  if (!frameOpen(f, u)) throw new AuthError(400, `Chưa mở khung này: ${f.need}.`);
   return col().findOneAndUpdate({ _id: u._id }, { $set: { frame: id } }, { returnDocument: "after" });
 }
 
@@ -107,7 +108,7 @@ export async function friends(uid) {
   const u = await getUser(uid);
   if (!u) throw new AuthError(401, "Tài khoản không còn tồn tại.");
   const ids = [...(u.friends ?? []), ...(u.freqIn ?? []), ...(u.freqOut ?? [])];
-  const docs = ids.length ? await col().find({ _id: { $in: ids } }, { projection: { pilot: 1, name: 1, avatar: 1, level: 1, rank: 1, frame: 1, exped: 1, stats: 1 } }).toArray() : [];
+  const docs = ids.length ? await col().find({ _id: { $in: ids } }, { projection: { pilot: 1, name: 1, avatar: 1, level: 1, rank: 1, frame: 1, exped: 1, stats: 1, admin: 1 } }).toArray() : [];
   const by = new Map(docs.map(d => [String(d._id), d]));
   const pick = list => (list ?? []).map(id => by.get(String(id))).filter(Boolean).map(card);
   const list = pick(u.friends).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name, "vi"));

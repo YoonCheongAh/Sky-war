@@ -79,7 +79,7 @@ export async function guildView(uid, now = Date.now()) {
   }
   const me = roleIn(g, u._id);
   const ids = [...(g.members ?? []), ...(canReview(me) ? g.apps ?? [] : [])];
-  const docs = await ucol().find({ _id: { $in: ids } }, { projection: { pilot: 1, name: 1, avatar: 1, level: 1, frame: 1, gpts: 1, rank: 1, exped: 1, stats: 1 } }).toArray();
+  const docs = await ucol().find({ _id: { $in: ids } }, { projection: { pilot: 1, name: 1, avatar: 1, level: 1, frame: 1, gpts: 1, rank: 1, exped: 1, stats: 1, admin: 1 } }).toArray();
   const by = new Map(docs.map(d => [String(d._id), d]));
   const order = { lead: 0, vice: 1, mem: 2 };
   const members = (g.members ?? []).map(id => by.get(String(id))).filter(Boolean).map(d => card(d, roleIn(g, d._id), now))

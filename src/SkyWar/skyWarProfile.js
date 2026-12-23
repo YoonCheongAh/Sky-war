@@ -28,9 +28,11 @@ export const FRAMES = [
   { id: "master", name: "Cao thủ", need: "Đạt Cao thủ ở rank", a: "#3a0d3a", b: "#ff5fc8", c: "#ffe39a", ok: p => bestRating(p) >= tierMin("master") },
 ];
 export const frameOf = id => FRAMES.find(f => f.id === id) ?? FRAMES[0];
+/** Khung đã mở với hồ sơ này (tài khoản admin mở hết, xem server/src/admin.js) */
+export const frameOpen = (f, p) => !!p?.admin || f.ok(p);
 /** Khung đang đeo; khung đã chọn mà không còn đủ điều kiện (không xảy ra, điểm cao nhất không giảm) thì về mặc định */
-export const wornFrame = p => { const f = frameOf(p?.frame); return f.ok(p) ? f : FRAMES[0]; };
-export const unlockedFrames = p => FRAMES.filter(f => f.ok(p));
+export const wornFrame = p => { const f = frameOf(p?.frame); return frameOpen(f, p) ? f : FRAMES[0]; };
+export const unlockedFrames = p => FRAMES.filter(f => frameOpen(f, p));
 
 /** Màu huy hiệu theo bậc rank (dùng cho icon khiên ở sảnh, bảng xếp hạng, hồ sơ) */
 export const TIER_COLORS = {
