@@ -542,4 +542,22 @@ button.sw-slot-box{border-style:solid;border-color:var(--ink);background:var(--w
 .sw-dtest-detail ul{list-style:none;margin:0;padding:0;flex:1;}
 .sw-dtest-detail li{display:flex;justify-content:space-between;gap:8px;font-size:16px;color:var(--dim);}
 .sw-dtest-detail li b{font-weight:400;color:var(--ok);}
+/* ── Cửa hàng: quầy Vật phẩm ── */
+.sw-items{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;}
+.sw-item-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+.sw-item{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 14px;text-align:center;background:var(--panel);border:var(--bw) solid var(--ink);box-shadow:var(--bevel);}
+.sw-item-art{display:grid;place-items:center;width:96px;height:96px;background:var(--well);border:3px solid var(--ink);}
+.sw-item h3{margin:0;font-family:var(--font-ui);font-weight:400;font-size:var(--fs-l);}
+.sw-item p{margin:0;flex:1;color:var(--dim);font-size:var(--fs-xs);}
+.sw-item-give{display:inline-flex;align-items:center;gap:4px;}
+.sw-item-give b{font-weight:400;color:var(--acc);font-size:var(--fs-l);}
+.sw-item .sw-input{width:100%;}
+.sw-item-lim{display:flex;flex-direction:column;gap:2px;color:var(--faint);font-size:var(--fs-xs);}
+.sw-item-lim b{font-weight:400;color:var(--text);}
+.sw-shell .sw-item-buy{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;}
+.sw-item-why{color:var(--bad-lt);font-size:var(--fs-xs);}
+.sw-item-boost{margin:0;padding:8px 14px;background:var(--ink);color:var(--exp);border:3px solid var(--exp);}
+.sw-item-boost b{font-weight:400;color:var(--text);}
+.sw-item-ok{margin:0;color:var(--ok);text-align:center;}
+.sw-item-note{margin:auto 0 0;color:var(--faint);font-size:var(--fs-xs);text-align:center;}
 `;

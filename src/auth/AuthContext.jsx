@@ -166,6 +166,12 @@ export function AuthProvider({ children }) {
     setUser(d.user);
     return d.user;
   }, [token]);
+  /** Vật phẩm: mua một món (thẻ đổi tên cần name) */
+  const buyItem = useCallback(async (id, name) => {
+    const d = await apiCall("POST", "/shop/item", { id, name }, token);
+    setUser(d.user);
+    return d.user;
+  }, [token]);
   const wearCos = useCallback(async cos => {
     const d = await apiCall("POST", "/cos/wear", { cos }, token);
     setUser(d.user);
@@ -237,8 +243,8 @@ export function AuthProvider({ children }) {
     displayName: user?.name ?? "",
     avatar: user?.avatar || DEFAULT_AVATAR,
     register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar, retry,
-    levelHelper, equipHelpers, levelPlane, setPlaneAlloc, startExpedition, finishExpedition, social, setFrame, buyCos, wearCos, quest, guild,
-  }), [quest, guild, social, setFrame, setPlaneAlloc, buyCos, wearCos, user, initializing, config, meError, retry, register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar,
+    levelHelper, equipHelpers, levelPlane, setPlaneAlloc, startExpedition, finishExpedition, social, setFrame, buyCos, wearCos, quest, guild, buyItem,
+  }), [buyItem, quest, guild, social, setFrame, setPlaneAlloc, buyCos, wearCos, user, initializing, config, meError, retry, register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar,
     levelHelper, equipHelpers, levelPlane, startExpedition, finishExpedition]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

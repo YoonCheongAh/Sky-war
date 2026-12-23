@@ -16,6 +16,9 @@ import { useSocial } from "../social/SocialContext";
 import SocialLayer from "../social/SocialLayer";
 import QuestPanel from "../quests/QuestPanel";
 import { questReady } from "../skyWarQuests";
+import { boostLeft } from "../skyWarItems";
+
+const hm = (ms) => { const m = Math.ceil(ms / 60000); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
 import { FramedAvatar, TierIcon } from "../social/SocialArt";
 import { RANK_MODES, rankRec, tierOf } from "../skyWarRank";
 
@@ -117,8 +120,11 @@ export default function HubScreen({ onGo }) {
             </div>
           </div>
         </div>
-        <div className="sw-res sw-panel" title="Vàng" aria-label={`Vàng: ${gold}`}>
-          <CoinIcon /><b>{gold}</b>
+        <div className="sw-hud-res">
+          {boostLeft(user) > 0 && <div className="sw-res sw-panel sw-boost" title="Thẻ nhân đôi EXP đang chạy">x2 EXP <b>{hm(boostLeft(user))}</b></div>}
+          <div className="sw-res sw-panel" title="Vàng" aria-label={`Vàng: ${gold}`}>
+            <CoinIcon /><b>{gold}</b>
+          </div>
         </div>
       </header>
 

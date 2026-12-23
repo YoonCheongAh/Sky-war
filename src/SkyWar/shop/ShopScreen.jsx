@@ -12,6 +12,7 @@ import { KINDS } from "../skyWarTeams";
 import { HelperFace, Wallet } from "./HelperArt";
 import HelperUpgrade, { Coin } from "./HelperUpgrade";
 import CosmeticBay from "./CosmeticBay";
+import ItemBay from "./ItemBay";
 
 const vn = n => n.toLocaleString("vi-VN");
 
@@ -24,7 +25,7 @@ export default function ShopScreen({ onExit, onBay, tab: tab0 = "helper" }) {
   const [pick, setPick] = useState(() => equip[0] ?? HELPERS[0].id);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null); // { text, bad }
-  const [tab, setTab] = useState(tab0); // "helper" | "cos"
+  const [tab, setTab] = useState(tab0); // "helper" | "cos" | "item"
 
   useEffect(() => {
     const k = e => { if (e.key === "Escape") onExit(); };
@@ -62,12 +63,12 @@ export default function ShopScreen({ onExit, onBay, tab: tab0 = "helper" }) {
           <button className={`sw-btn sw-btn-sm${tab === "helper" ? " on" : ""}`} aria-pressed={tab === "helper"} onClick={() => setTab("helper")}>Trợ thủ</button>
           <button className={`sw-btn sw-btn-sm${tab === "cos" ? " on" : ""}`} aria-pressed={tab === "cos"} onClick={() => setTab("cos")}>Trang phục</button>
           <button className="sw-btn sw-btn-sm" disabled title="Sắp có">Máy bay</button>
-          <button className="sw-btn sw-btn-sm" disabled title="Sắp có">Vật phẩm</button>
+          <button className={`sw-btn sw-btn-sm${tab === "item" ? " on" : ""}`} aria-pressed={tab === "item"} onClick={() => setTab("item")}>Vật phẩm</button>
         </nav>
         <Wallet user={user} />
       </header>
 
-      {tab === "cos" ? <CosmeticBay /> : <div className="sw-shop-body">
+      {tab === "item" ? <ItemBay /> : tab === "cos" ? <CosmeticBay /> : <div className="sw-shop-body">
         <section className="sw-shop-grid" aria-label="Danh sách trợ thủ">
           {HELPERS.map(x => {
             const l = owned[x.id] ?? 0;

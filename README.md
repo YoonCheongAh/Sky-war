@@ -29,6 +29,7 @@ Vào game là tới sảnh đảo. Bấm vào từng toà nhà để vào khu t�
   - Quái rơi hai loại mảnh riêng. **Mảnh sắt** phổ thông, quái nào cũng rơi (quái thường 2–3, tinh anh 5–8, trùm 20–30), dùng nâng máy bay. **Mảnh trợ thủ** hiếm (quái thường 3%, tinh anh 8%, trùm chắc chắn 1 mảnh), dùng nâng trợ thủ. Qua ải mới được giữ, thua hay bỏ ải thì mất.
 - **Xưởng máy bay:** nâng từng kiểu máy bay (nặng / cân bằng / cơ động) từ Lv1 lên Lv10 bằng vàng + mảnh sắt. Mỗi lần lên cấp được 3 điểm để tự cộng vào máu, sát thương, tốc bắn, tốc bay hoặc đạn; mỗi chỉ số có giới hạn số lần cộng theo kiểu máy bay (hạng nặng cộng máu được nhiều lần, cơ động thì tốc bắn / tốc bay). Đặt lại điểm miễn phí. Lv1 có ô trợ thủ thứ nhất, Lv5 mở ô thứ hai.
 - **Cửa hàng:** 13 trợ thủ là máy bay nhỏ (drone) bay kèm hai bên cánh, mỗi chiếc một dáng theo vai trò (tấn công, hỗ trợ, tiện ích, kinh tế). Thuê bằng vàng, nâng cấp 1–10 bằng vàng + mảnh trợ thủ. Trợ thủ cộng chỉ số (máu, tốc độ bắn, sát thương...) hoặc làm vật phẩm mạnh hơn (bình máu hồi thêm, khiên đỡ thêm...), có tác dụng ở mọi chế độ. Mang theo tối đa 2 trợ thủ; ô nào bay theo tuỳ cấp của máy bay đang lái.
+- **Quầy Vật phẩm** (Cửa hàng): thẻ nhân đôi EXP 1 giờ (cộng dồn tối đa 3 giờ), thùng 20 mảnh sắt, mảnh trợ thủ, thẻ đổi tên. Mua bằng vàng, mỗi món có giới hạn lượt theo ngày và theo tuần để không mua thay cho cày. Không món nào đổi sức mạnh trong trận.
 - **Nhiệm vụ ngày:** mỗi ngày 3 nhiệm vụ (một cái đấu người, hai cái chơi một mình được), nhận vàng + EXP + mảnh sắt, nhận đủ thì mở rương (30% ra mảnh trợ thủ). Đổi được một nhiệm vụ chưa xong mỗi ngày.
 - **Bang hội:** lập bang (Lv10 + 2.000 vàng, tối đa 20 người), xin vào / duyệt đơn, phó bang, chat bang. Thành viên đánh trận, qua ải, làm nhiệm vụ là bang có điểm tuần; có bảng xếp hạng bang.
 - **Tổng kết trận ghép:** người nổi bật nhất trận, thứ hạng của bạn, nhiệm vụ vừa tăng.
@@ -114,6 +115,7 @@ API của máy chủ (HTTP, JSON; các đường cần vé gửi `Authorization:
 | `GET /me`, `PATCH /me`, `POST /me/pilot`, `GET /pilot/check` | Thông tin tài khoản, đổi ảnh, tạo phi công, kiểm tra tên |
 | `GET /me/matches` | 20 trận gần nhất |
 | `POST /shop/helper`, `POST /me/equip` | Thuê / nâng cấp trợ thủ, chọn trợ thủ mang theo |
+| `POST /shop/item` | Mua vật phẩm (thẻ x2 EXP, sắt, mảnh trợ thủ, đổi tên), có giới hạn ngày / tuần |
 | `POST /cos/buy`, `POST /cos/wear` | Mua trang phục / vệt bay, mặc đồ đã mua |
 | `POST /quest/claim`, `/quest/chest`, `/quest/swap` | Nhận thưởng nhiệm vụ ngày, mở rương, đổi nhiệm vụ |
 | `GET /guild`, `GET /guilds?q=`, `POST /guild/*` | Bang hội: xem, tìm, lập, xin vào, duyệt, rời, đuổi, đổi chức, sửa |
@@ -144,10 +146,11 @@ src/
     expedition/            bản đồ ải (2 chương, vẽ ở exMapArt.js), chọn máy bay, kết quả ải
     arena/                 tổ bay + hàng chờ (thường và rank), danh sách phòng
     social/                bạn bè, nhắn tin, chat, hồ sơ, khung chân dung, bảng xếp hạng
-    shop/                  cửa hàng trợ thủ, xưởng máy bay, tủ trang phục (CosmeticBay)
+    shop/                  cửa hàng trợ thủ, xưởng máy bay, tủ trang phục (CosmeticBay), quầy vật phẩm (ItemBay)
     skyWarPhysics.js       luật dùng chung với máy chủ (va chạm, đạn, vật phẩm)
     skyWarHelpers.js       trợ thủ: hiệu ứng theo cấp, giá, ô mang theo (dùng chung với máy chủ)
     skyWarHangar.js        cấp máy bay, giá nâng, chỉ số trận = kiểu + cấp + trợ thủ (dùng chung với máy chủ)
+    skyWarItems.js         quầy vật phẩm: giá, giới hạn ngày / tuần, thẻ x2 EXP (dùng chung với máy chủ)
     skyWarQuests.js        nhiệm vụ ngày: bốc nhiệm vụ, tiến độ, thưởng, rương (dùng chung với máy chủ)
     skyWarGuild.js         bang hội: tên, chức vụ, quyền, điểm tuần (dùng chung với máy chủ)
     skyWarCosmetics.js     trang phục / vệt bay: danh sách, giá, kiểm đồ đã mua (dùng chung với máy chủ); skyWarCosArt.js vẽ

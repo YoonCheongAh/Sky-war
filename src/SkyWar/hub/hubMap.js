@@ -12,7 +12,7 @@ export const BUILDINGS = [
   { id: "podium", name: "Bảng xếp hạng", hint: "Ai đang đứng đầu", x: 640, y: 462, plaza: 30 },
   { id: "hangar", name: "Phòng tập", hint: "Bay một mình, bắn mục tiêu", x: 382, y: 560, plaza: 38, screen: "practice" },
   { id: "workshop", name: "Xưởng máy bay", hint: "Nâng máy bay, lắp trợ thủ, thay trang phục", x: 880, y: 548, plaza: 38, screen: "hangar" },
-  { id: "shop", name: "Cửa hàng", hint: "Trợ thủ và trang phục", x: 640, y: 232, plaza: 26, screen: "shop" },
+  { id: "shop", name: "Cửa hàng", hint: "Trợ thủ, trang phục, vật phẩm", x: 640, y: 232, plaza: 26, screen: "shop" },
   { id: "guild", name: "Bang hội", hint: "Lập bang, cùng nhau leo bảng điểm tuần", x: 256, y: 392, plaza: 28, screen: "guild" },
   { id: "quests", name: "Nhiệm vụ", hint: "3 nhiệm vụ mỗi ngày + rương thưởng", x: 640, y: 620, plaza: 22 },
   { id: "expedition", name: "Ải viễn chinh", hint: "Vượt ải, đánh trùm, nhặt mảnh nâng cấp", x: 1132, y: 408, plaza: 24, screen: "expedition" },

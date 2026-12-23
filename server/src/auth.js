@@ -21,6 +21,7 @@ import { cleanCosOwn, cosOfUser } from "../../src/SkyWar/skyWarCosmetics.js";
 import { REPLAY_CAP, vnDay } from "../../src/SkyWar/skyWarExpedition.js";
 import { PVP_CAP } from "../../src/SkyWar/skyWarArena.js";
 import { questsFor, questView } from "../../src/SkyWar/skyWarQuests.js";
+import { boughtOf } from "../../src/SkyWar/skyWarItems.js";
 
 const scrypt = promisify(scryptCb);
 const TOKEN_DAYS = 30;
@@ -107,6 +108,7 @@ export function publicUser(u) {
     exped: { cleared: u.exped?.cleared ?? 0, replaysLeft: Math.max(0, REPLAY_CAP - (u.exped?.day === vnDay() ? u.exped?.n ?? 0 : 0)) },
     quests: questView(questsFor(u.quests, String(u._id), vnDay())), // nhiệm vụ ngày (chưa lưu thì bốc theo mã tài khoản + ngày)
     guild: u.guild ? String(u.guild) : null,
+    boost: { exp: u.boost?.exp ?? 0 }, bought: boughtOf(u, vnDay()), // thẻ nhân đôi EXP + vật phẩm giới hạn đã mua hôm nay
   };
 }
 

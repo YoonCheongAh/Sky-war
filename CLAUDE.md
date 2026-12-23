@@ -100,6 +100,12 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 - Vẽ: `skyWarCosArt.js`. Sơn = tô lại bản xám của chính sprite (chỉ số ship + 12) theo mức sáng, dựng một lần vào `cached`; sơn động có vài khung (Hoàng kim 16, Bóng ma 3, Pha lê 4). Máy bay mặc sơn có **viền màu phe** 2px (`drawPlane`). Vệt bay vẽ theo `p.tail` (`pushTrail` → `pushTail`), thay vệt khí trắng mặc định; Rồng lửa / Bóng ma thêm tàn lửa / khói ma. Trong trận lấy qua `lookWear` (SkyWarGame).
 - Giao diện: `shop/CosmeticBay.jsx` (class `sw-wear-*`) ở Cửa hàng quầy "Trang phục" và Xưởng tab "Trang phục" (mua + mặc), bản `quick` (chỉ đồ đã mua) trong hộp thoại ở phòng chờ (`RoomScreen`), phòng ải cùng nhau (`CoopRoom`) và bảng chọn ải (nút cạnh tiêu đề "Máy bay"). `ShipLook` vẽ máy bay mặc sơn trong ghế phòng chờ.
 
+## Quầy Vật phẩm (23/12/2026)
+- Cửa hàng tab "Vật phẩm" (`shop/ItemBay.jsx`, class `sw-item-*`). Luật ở `skyWarItems.js` (thuần, test `tests/items.test.js`). Người dùng muốn thứ ít cần vẽ và **có giới hạn lượt mua theo tuần**.
+  - `exp2` thẻ nhân đôi EXP 500 vàng, 1 giờ, cộng dồn tối đa 3 giờ (`BOOST_MAX`), 10 lượt/tuần. Nhân EXP trong `payout` (ải), `grantPvp`, nhận nhiệm vụ và rương (`expMul`); sảnh hiện chip "x2 EXP h:mm".
+  - `scrap` 20 sắt / 300 vàng (5/ngày, 20/tuần), `shard` 1 mảnh trợ thủ / 1.000 vàng (2/ngày, 6/tuần), `rename` thẻ đổi tên 2.000 vàng (1/tuần, kiểm tên như tạo phi công, trùng tên trả 409, đổi cả `conn.user.name` đang online).
+  - Lệnh `POST /shop/item {id, name?}` (`buyItem` trong progress.js): một `findOneAndUpdate` có điều kiện đủ vàng + bộ đếm `users.shopDay {day, n:{id}}` / `users.shopWeek {wk, n:{id}}` chưa chạm trần (ngày VN, tuần `vnWeek`). Thẻ x2 lưu `users.boost.exp` (mốc hết hạn). `publicUser` trả `boost` và `bought {day, week}`.
+
 ## Nhiệm vụ ngày, bang hội, tổng kết trận ghép (23/12/2026)
 - **Nhiệm vụ ngày** (toà "Nhiệm vụ" ở sảnh, hộp thoại `quests/QuestPanel.jsx`): luật ở `skyWarQuests.js` (thuần, test `tests/quests.test.js`). Người dùng chọn 3 nhiệm vụ/ngày + rương khi nhận đủ (có `CHEST_SHARD_P` = 30% ra 1 mảnh trợ thủ), đổi được 1 nhiệm vụ chưa xong mỗi ngày.
   - Bốc theo mã tài khoản + ngày VN (`rollQuests`), nên chưa lưu vẫn biết nhiệm vụ hôm nay. Mỗi ngày 1 nhiệm vụ PvP + 2 nhiệm vụ chơi một mình được (game ít người online).
@@ -173,5 +179,6 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 
 8. ✅ Trang phục (6 sơn + 5 vệt bay) mua ở Cửa hàng / Xưởng, đổi nhanh ở phòng chờ và ải.
 9. ✅ Nhiệm vụ ngày + rương, bang hội (điểm tuần, bảng xếp hạng bang, chat bang), tổng kết trận ghép.
+10. ✅ Quầy Vật phẩm (x2 EXP, sắt, mảnh trợ thủ, đổi tên) có giới hạn ngày / tuần.
 
-Đang phác: chiến cơ loại mới (người dùng chưa ưng bản 1). Ý tưởng sau: quầy "Máy bay"/"Vật phẩm" trong cửa hàng (đang để nút "Sắp có", người dùng đang bí ý tưởng vì ít art; đã gợi ý hướng ít cần vẽ), thêm map cơ chế riêng, chương 3.
+Đang phác: chiến cơ loại mới (người dùng chưa ưng bản 1). Ý tưởng sau: quầy "Máy bay" trong cửa hàng (đang để "Sắp có", chờ chiến cơ mới); vẽ lại map Hoả Sơn / Mắt Bão (người dùng chê khó nhìn, đang xem asset itch.io), thêm map cơ chế riêng, chương 3.

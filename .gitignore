@@ -29,3 +29,6 @@ graphify-out/
 # Biến môi trường thật (xem .env.example)
 .env
 server/.env
+
+# ảnh tham khảo tải từ itch.io, không đưa vào game
+art-reference/

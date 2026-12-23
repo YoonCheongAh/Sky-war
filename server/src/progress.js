@@ -16,6 +16,8 @@
      rank     { r1, r2: { rt, n, w, best, shots, hits } }  điểm rank từng chế độ, số trận/thắng, điểm cao nhất, đạn bắn/trúng trong trận rank
      quests   { v, day, list, swap, chest }    nhiệm vụ ngày (skyWarQuests.js)
      guild / gpts                              bang đang ở + điểm đã góp tuần này (guild.js)
+     boost    { exp }                          thẻ nhân đôi EXP hết hạn lúc nào (ms), skyWarItems.js
+     shopDay / shopWeek { day|wk, n: { id: số } }  số vật phẩm đã mua hôm nay / tuần này
 
    Vàng và mảnh chỉ trừ/cộng bằng một lệnh cập nhật có điều kiện (đủ vàng, đúng cấp, đúng vé)
    nên bấm hai lần, mở hai tab hay gửi lại yêu cầu cũng không bị trừ hay cộng hai lần.
@@ -33,6 +35,9 @@ import { RANK_MODES, RANK_START, rankRec } from "../../src/SkyWar/skyWarRank.js"
 import { questsFor, questEvent, questDef, swapQuest, stageEvent, allGot, rollChest } from "../../src/SkyWar/skyWarQuests.js";
 import { GUILD_PTS } from "../../src/SkyWar/skyWarGuild.js";
 import { addGuildPts } from "./guild.js";
+import { itemOf, nextBoost, expMul, boughtToday, boughtWeek, vnWeek } from "../../src/SkyWar/skyWarItems.js";
+import { pilotProblem, pilotKey } from "./auth.js";
+import { connsOf } from "./presence.js";
 import { gearOf, equipCap, activeHelpers, cleanPlanes, cleanAlloc, allocOk, planeUpCost, PLANE_MAX_LV } from "../../src/SkyWar/skyWarHangar.js";
 import {
   stageOf, canPlay, stageReward, withBonus, stageMinMs, RUN_MAX_MS, REPLAY_CAP, vnDay, rollLoot, lootTotal,
@@ -217,7 +222,9 @@ function payout(u, n, now, ship, lootSum) {
   const used = u.exped?.day === today ? u.exped?.n ?? 0 : 0;
   const capped = !first && used >= REPLAY_CAP;
   const base = capped ? { gold: 0, exp: 0 } : stageReward(n, first);
-  const reward = withBonus(base, rewardBonus(activeHelpers(gearOf(u), ship)));
+  const bonus = withBonus(base, rewardBonus(activeHelpers(gearOf(u), ship)));
+  const mul = expMul(u, now);
+  const reward = { ...bonus, exp: bonus.exp * mul, ...(mul > 1 && bonus.exp ? { x2: true } : {}) };
   const loot = capped ? { scrap: 0, shards: 0 } : lootSum;
   const lv = addExp(u.level ?? 1, u.exp ?? 0, reward.exp);
   const exped = { cleared: Math.max(cleared, n), day: today, n: used + (first || capped ? 0 : 1) };
@@ -252,7 +259,9 @@ export async function grantPvp(uid, { won, kills, party, hits = 0 }, now = Date.
   // nhiệm vụ ngày vẫn tính cả khi hết lượt thưởng
   const q = await bumpQuests(uid, { play: 1, win: won ? 1 : 0, kill: kills, hit: hits }, now);
   if (used >= PVP_CAP) return { gold: 0, exp: 0, capped: true, left: 0, level: u.level ?? 1, up: 0, q };
-  const reward = pvpReward({ won, kills, party });
+  const base = pvpReward({ won, kills, party });
+  const mul = expMul(u, now);
+  const reward = { ...base, exp: base.exp * mul, ...(mul > 1 ? { x2: true } : {}) };
   const lv = addExp(u.level ?? 1, u.exp ?? 0, reward.exp);
   const res = await c.findOneAndUpdate(
     { _id: u._id, pvp: u.pvp ?? { $exists: false } },
@@ -316,13 +325,14 @@ export async function claimQuest(uid, { i } = {}, now = Date.now()) {
   if (it.n < it.need) throw new AuthError(400, "Nhiệm vụ chưa xong.");
   const rw = questDef(it.id).reward;
   const list = q.list.map((x, k) => (k === Number(i) ? { ...x, got: true } : x));
-  const lv = addExp(u.level ?? 1, u.exp ?? 0, rw.exp);
+  const rwx = { ...rw, exp: rw.exp * expMul(u, now) };
+  const lv = addExp(u.level ?? 1, u.exp ?? 0, rwx.exp);
   const res = await col().findOneAndUpdate({ _id: u._id, ...qCond(u) },
     { $inc: { gold: rw.gold, scrap: rw.scrap }, $set: { level: lv.level, exp: lv.exp, quests: { ...q, v: q.v + 1, list } } },
     { returnDocument: "after" });
   if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi ở nơi khác, thử lại nhé.");
   addGuildPts(uid, GUILD_PTS.quest, now).catch(e => console.error("[guild]", e.message));
-  return { user: res, reward: { ...rw, shards: 0, up: lv.up, level: lv.level } };
+  return { user: res, reward: { ...rwx, shards: 0, up: lv.up, level: lv.level } };
 }
 
 /** Mở rương khi đã nhận đủ thưởng 3 nhiệm vụ hôm nay */
@@ -332,13 +342,14 @@ export async function openQuestChest(uid, now = Date.now()) {
   if (q.chest) throw new AuthError(400, "Hôm nay đã mở rương rồi.");
   if (!allGot(q)) throw new AuthError(400, "Nhận thưởng đủ 3 nhiệm vụ để mở rương.");
   const rw = rollChest();
-  const lv = addExp(u.level ?? 1, u.exp ?? 0, rw.exp);
+  const rwx = { ...rw, exp: rw.exp * expMul(u, now) };
+  const lv = addExp(u.level ?? 1, u.exp ?? 0, rwx.exp);
   const res = await col().findOneAndUpdate({ _id: u._id, ...qCond(u) },
     { $inc: { gold: rw.gold, scrap: rw.scrap, shards: rw.shards }, $set: { level: lv.level, exp: lv.exp, quests: { ...q, v: q.v + 1, chest: true } } },
     { returnDocument: "after" });
   if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi ở nơi khác, thử lại nhé.");
   addGuildPts(uid, GUILD_PTS.chest, now).catch(e => console.error("[guild]", e.message));
-  return { user: res, reward: { ...rw, up: lv.up, level: lv.level } };
+  return { user: res, reward: { ...rwx, up: lv.up, level: lv.level } };
 }
 
 /** Đổi một nhiệm vụ chưa xong (mỗi ngày một lần) */
@@ -348,5 +359,54 @@ export async function swapDaily(uid, { i } = {}, now = Date.now()) {
   if (err) throw new AuthError(400, err);
   const res = await col().findOneAndUpdate({ _id: u._id, ...qCond(u) }, { $set: { quests: q } }, { returnDocument: "after" });
   if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi ở nơi khác, thử lại nhé.");
+  return res;
+}
+
+/* ── Cửa hàng: vật phẩm (skyWarItems.js) ── */
+
+/** Mua một vật phẩm. id = exp2 | scrap | shard | rename (rename cần name) */
+export async function buyItem(uid, { id, name } = {}, now = Date.now()) {
+  const item = itemOf(id);
+  if (!item) throw new AuthError(400, "Không có món này.");
+  const c = col();
+  const u = await mustUser(uid);
+  if ((u.gold ?? 0) < item.gold) throw new AuthError(400, `Chưa đủ vàng: cần ${vn(item.gold)} vàng.`);
+  const cond = { _id: u._id, gold: { $gte: item.gold } };
+  const upd = { $inc: { gold: -item.gold } };
+
+  upd.$set = {};
+  // đếm lượt mua: ngày (shopDay) và tuần (shopWeek), so khớp số cũ để hai lần mua cùng lúc không vượt giới hạn
+  const count = (field, key, val, bought, cap, msg) => {
+    if (!cap) return;
+    if ((bought[id] ?? 0) >= cap) throw new AuthError(400, msg);
+    const k = `${field}.n.${id}`;
+    if (u[field]?.[key] === val) { cond[`${field}.${key}`] = val; cond[k] = bought[id] ?? { $exists: false }; upd.$inc[k] = 1; }
+    else { cond[field] = u[field] ?? { $exists: false }; upd.$set[field] = { [key]: val, n: { [id]: 1 } }; }
+  };
+  const lower = item.name.toLowerCase();
+  count("shopDay", "day", vnDay(now), boughtToday(u, vnDay(now)), item.day, `Hôm nay đã mua đủ ${item.day} ${lower}, mai quay lại nhé.`);
+  count("shopWeek", "wk", vnWeek(now), boughtWeek(u, vnWeek(now)), item.week, `Tuần này đã mua đủ ${item.week} ${lower}, chờ tuần sau (0h thứ Hai) nhé.`);
+
+  if (id === "exp2") {
+    const until = nextBoost(u.boost?.exp, now);
+    if (!until) throw new AuthError(400, "Thẻ nhân đôi EXP đang còn gần 3 giờ, dùng bớt rồi mua tiếp nhé.");
+    cond["boost.exp"] = u.boost?.exp ?? { $exists: false }; // hai lần mua cùng lúc: chỉ một lần được cộng giờ
+    upd.$set["boost.exp"] = until;
+  } else if (item.give) {
+    for (const [f, v] of Object.entries(item.give)) upd.$inc[f] = v;
+  } else if (id === "rename") {
+    const err = pilotProblem(name);
+    if (err) throw new AuthError(400, err);
+    const n = String(name).normalize("NFC").replace(/\s+/g, " ").trim();
+    if (pilotKey(n) === u.pilotKey) throw new AuthError(400, "Tên mới giống tên cũ.");
+    cond.pilot = u.pilot;
+    Object.assign(upd.$set, { pilot: n, pilotKey: pilotKey(n), name: n });
+  }
+  if (!Object.keys(upd.$set).length) delete upd.$set;
+  let res;
+  try { res = await c.findOneAndUpdate(cond, upd, { returnDocument: "after" }); }
+  catch (e) { if (e?.code === 11000) throw new AuthError(409, "Tên này đã có người dùng."); throw e; }
+  if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi ở nơi khác, thử lại nhé.");
+  if (id === "rename") for (const conn of connsOf(uid)) if (conn.user) conn.user.name = res.pilot; // phòng mới vào thấy tên mới
   return res;
 }
