@@ -22,6 +22,7 @@ import {
 import { HelperFace, Scrap, Shard, Wallet } from "../shop/HelperArt";
 import HelperBay from "../shop/HelperBay";
 import Modal from "../hub/Modal";
+import CosmeticBay from "../shop/CosmeticBay";
 import { FoeLibrary, WaveInfo, BookIcon, InfoIcon } from "./FoeBook";
 import { createExpRoom, joinSkyRoom } from "../skyWarService";
 import CoopRoom from "./CoopRoom";
@@ -146,7 +147,7 @@ function CoopBox({ busy, onCreate, onJoin }) {
   );
 }
 
-function StageDetail({ n, cleared, user, ship, onShip, onGo, onBay, onWave, busy, err }) {
+function StageDetail({ n, cleared, user, ship, onShip, onGo, onBay, onCos, onWave, busy, err }) {
   const st = stageOf(n);
   const first = n > cleared;
   const gear = gearOf(user);
@@ -189,7 +190,7 @@ function StageDetail({ n, cleared, user, ship, onShip, onGo, onBay, onWave, busy
           </li>
         </ul>
       )}
-      <h3 className="sw-room-h">Máy bay</h3>
+      <h3 className="sw-room-h sw-exship-h">Máy bay<button type="button" className="sw-btn" onClick={onCos} title="Đổi sơn và vệt bay (chỉ đồ đã mua)">Trang phục</button></h3>
       <ShipPick ship={ship} onShip={onShip} gear={gear} />
       <dl className="sw-exstats">
         <div><dt>Máu</dt><dd className="sw-num">{c.hp}</dd></div>
@@ -259,6 +260,7 @@ export default function ExpeditionApp({ onExit, coopCode = null }) {
   const [coop, setCoop] = useState(null); // { roomId, role }
   const [bay, setBay] = useState(false); // hộp chỉnh drone nhanh (dùng chung giao diện tab Trợ thủ ở Xưởng)
   const [book, setBook] = useState(false); // thư viện kẻ địch
+  const [cos, setCos] = useState(false); // hộp đổi trang phục nhanh
   const [wave, setWave] = useState(null);  // { n, i }: bảng địch của một đợt
   const [ch, setCh] = useState(() => stageOf(Math.min(cleared + 1, STAGES.length))?.chapter ?? 1); // chương đang xem
   const pickChapter = id => {
@@ -369,13 +371,19 @@ export default function ExpeditionApp({ onExit, coopCode = null }) {
             </div>
             <StageMap ch={ch} cleared={cleared} sel={sel} onSel={setSel} ship={ship} />
           </section>
-          <StageDetail n={sel} cleared={cleared} user={user} ship={ship} onShip={onShip} onGo={() => go(sel)} onBay={() => setBay(true)} onWave={i => setWave({ n: sel, i })} busy={busy} err={err} />
+          <StageDetail n={sel} cleared={cleared} user={user} ship={ship} onShip={onShip} onGo={() => go(sel)} onBay={() => setBay(true)} onCos={() => setCos(true)} onWave={i => setWave({ n: sel, i })} busy={busy} err={err} />
         </div>
       </div>
       {bay && (
         <Modal title="Chỉnh drone" wide className="sw-ex-wingmodal" onClose={() => setBay(false)}>
           <h2 className="sw-room-h">Chỉnh drone bay kèm</h2>
           <HelperBay ship={ship} />
+        </Modal>
+      )}
+      {cos && (
+        <Modal title="Trang phục" wide className="sw-wear-modal" onClose={() => setCos(false)}>
+          <h2 className="sw-room-h">Trang phục</h2>
+          <CosmeticBay quick ship={ship} />
         </Modal>
       )}
       {book && (

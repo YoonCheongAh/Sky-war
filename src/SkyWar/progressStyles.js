@@ -262,6 +262,45 @@ button.sw-slot-box{border-style:solid;border-color:var(--ink);background:var(--w
 
 /* Xưởng → tab Trợ thủ: hai ô hai bên máy bay + kho trợ thủ đã thuê */
 .sw-slots-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+/* Tủ trang phục (CosmeticBay): Cửa hàng, Xưởng, hộp nhỏ ở phòng chờ / ải */
+.sw-wear{flex:1;min-height:0;display:grid;grid-template-columns:330px 1fr;gap:16px;}
+.sw-wear.quick{grid-template-columns:300px 1fr;height:520px;}
+.sw-wear.quick .sw-wear-kind{width:84px;}
+.sw-exship-h{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.sw-shell .sw-exship-h .sw-btn{min-height:36px;padding:0 10px;font-size:var(--fs-xs);}
+.sw-wear-stage{display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 14px;min-height:0;}
+.sw-wear-preview{display:block;background:linear-gradient(var(--sky),var(--sky2));border:4px solid var(--ink);image-rendering:pixelated;}
+.sw-wear-kinds{display:flex;gap:8px;}
+.sw-wear-kind{display:flex;flex-direction:column;align-items:center;gap:2px;width:92px;padding:4px 2px;font:inherit;font-size:var(--fs-xs);color:var(--dim);background:var(--well);border:4px solid var(--ink);cursor:pointer;}
+.sw-wear-kind img{image-rendering:pixelated;}
+.sw-wear-kind:hover{background:var(--well2);}
+.sw-wear-kind.on{color:var(--text);border-color:var(--acc);}
+.sw-wear-kind:focus-visible,.sw-wear-card:focus-visible{outline:4px solid var(--acc);outline-offset:1px;}
+.sw-wear-now{margin:0;font-size:var(--fs-s);color:var(--dim);text-align:center;}
+.sw-wear-now b{font-weight:400;color:var(--acc);}
+.sw-wear-hint{margin:0;font-size:var(--fs-xs);color:var(--faint);text-align:center;}
+.sw-wear-pick{display:flex;flex-direction:column;gap:10px;padding:12px 14px;min-height:0;}
+.sw-wear-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.sw-wear-grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));grid-auto-rows:min-content;gap:12px;padding:4px;align-content:start;}
+.sw-wear-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;font:inherit;color:var(--text);background:var(--well);border:4px solid var(--ink);border-bottom-color:var(--r-common);cursor:pointer;}
+.sw-wear-card.r-rare{border-bottom-color:var(--r-rare);}
+.sw-wear-card.r-epic{border-bottom-color:var(--r-epic);}
+.sw-wear-card img{image-rendering:pixelated;}
+.sw-wear-card:hover{background:var(--well2);}
+.sw-wear-card.sel{background:var(--panel-hi);outline:3px solid var(--acc);outline-offset:-3px;}
+.sw-wear-card.not img{opacity:.75;}
+.sw-wear-card b{font-weight:400;font-size:var(--fs-s);}
+.sw-wear-card small{font-size:var(--fs-xs);color:var(--faint);}
+.sw-wear-card small.r-common{color:var(--r-common);}
+.sw-wear-card small.r-rare{color:var(--r-rare);}
+.sw-wear-card small.r-epic{color:var(--r-epic);}
+.sw-wear-price{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-s);color:var(--acc);}
+.sw-wear-empty{grid-column:1/-1;margin:0;color:var(--faint);font-size:var(--fs-s);}
+.sw-wear-act{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:var(--well);border:4px solid var(--ink);min-height:76px;}
+.sw-wear-info{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.sw-wear-info b{font-weight:400;font-size:var(--fs-m);color:var(--acc);}
+.sw-wear-info span{font-size:var(--fs-xs);color:var(--dim);}
+.sw-shell .sw-modal.sw-wear-modal{width:980px;}
 .sw-wing{flex:1;min-height:0;display:grid;grid-template-columns:430px 1fr;gap:16px;}
 .sw-wing-team{display:flex;flex-direction:column;gap:10px;padding:12px 14px;min-height:0;}
 .sw-wing-rig{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:10px 6px;background:linear-gradient(var(--sky),var(--sky2));border:4px solid var(--ink);}

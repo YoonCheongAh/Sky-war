@@ -59,7 +59,7 @@ export default function HelperUpgrade({ id, busy, run, compact = false, headingI
       </ul>
       <div className="sw-hdetail-act">
         {cost !== null
-          ? <button type="button" className="sw-btn sw-btn-primary" disabled={busy || !!short} onClick={buy} title={short || undefined}>
+          ? <button type="button" className="sw-btn sw-btn-primary sw-btn-shine" disabled={busy || !!short} onClick={buy} title={short || undefined}>
             {lv ? `Nâng lên cấp ${lv + 1}` : "Thuê"} · <Coin size={3} /> <span className="sw-num">{vn(cost.gold)}</span>
             {cost.shards > 0 && <span className="sw-cost-shard"> <Shard size={2} /> <span className="sw-num">{cost.shards}</span></span>}
           </button>

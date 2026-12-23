@@ -28,7 +28,7 @@ test("chuẩn hoá cấp máy bay: thiếu hay sai thì là 1", () => {
   assert.deepEqual(cleanPlanes([3, 0, 99]), [3, 1, 1]);
   assert.deepEqual(cleanPlanes([2, 5.5, 10]), [2, 1, 10]);
   const z = [0, 0, 0, 0, 0];
-  assert.deepEqual(cleanGear({ p: [4], h: [{ id: "medic", lv: 2 }, { id: "x", lv: 1 }] }), { p: [4, 1, 1], a: [z, z, z], h: [{ id: "medic", lv: 2 }] });
+  assert.deepEqual(cleanGear({ p: [4], h: [{ id: "medic", lv: 2 }, { id: "x", lv: 1 }] }), { p: [4, 1, 1], a: [z, z, z], h: [{ id: "medic", lv: 2 }], c: { s: [null, null, null], t: null } });
 });
 
 test("điểm chỉ số: mỗi cấp thêm điểm, mỗi chỉ số có giới hạn riêng theo kiểu", () => {
@@ -79,7 +79,7 @@ test("dồn hết điểm vào máu × tốc bắn × sát thương: mạnh thê
 test("trợ thủ bay theo tuỳ cấp máy bay đang lái", () => {
   const user = { planes: [1, 3, 5], alloc: [null, [2, 2, 2, 0, 0], [0, 0, 6, 6, 0]], helpers: { medic: 2, gunner: 4 }, equip: ["gunner", "medic"] };
   const gear = gearOf(user);
-  assert.deepEqual(gear, { p: [1, 3, 5], a: [[0, 0, 0, 0, 0], [2, 2, 2, 0, 0], [0, 0, 6, 6, 0]], h: [{ id: "gunner", lv: 4 }, { id: "medic", lv: 2 }] });
+  assert.deepEqual(gear, { p: [1, 3, 5], a: [[0, 0, 0, 0, 0], [2, 2, 2, 0, 0], [0, 0, 6, 6, 0]], h: [{ id: "gunner", lv: 4 }, { id: "medic", lv: 2 }], c: { s: [null, null, null], t: null } });
   assert.equal(kindIdx(2), 0);
   assert.equal(kindIdx(7), 1);
   assert.equal(kindIdx(11), 2);

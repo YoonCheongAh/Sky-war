@@ -17,6 +17,7 @@
    điểm còn lại phải đổ vào tốc bay / đạn.
 ───────────────────────────────────────────── */
 import { shipCfg } from "./skyWarTeams.js";
+import { cosOfUser, cleanCos } from "./skyWarCosmetics.js";
 import { applyHelpers, cleanLoadout, loadoutOf, slotCount, SLOT_LEVELS } from "./skyWarHelpers.js";
 
 export const PLANE_MAX_LV = 10;
@@ -111,10 +112,10 @@ export function applyAlloc(cfg, arr) {
 }
 
 /** Đồ mang vào trận của một tài khoản */
-export const gearOf = user => ({ p: cleanPlanes(user?.planes), a: cleanAlloc(user?.alloc, user?.planes), h: loadoutOf(user) });
+export const gearOf = user => ({ p: cleanPlanes(user?.planes), a: cleanAlloc(user?.alloc, user?.planes), h: loadoutOf(user), c: cosOfUser(user) });
 
 /** Chuẩn hoá gear nhận qua mạng */
-export const cleanGear = g => ({ p: cleanPlanes(g?.p), a: cleanAlloc(g?.a, g?.p), h: cleanLoadout(g?.h) });
+export const cleanGear = g => ({ p: cleanPlanes(g?.p), a: cleanAlloc(g?.a, g?.p), h: cleanLoadout(g?.h), c: cleanCos(g?.c) });
 
 /** Cấp của máy bay đang lái */
 export const planeLvOf = (gear, ship) => cleanPlanes(gear?.p)[kindIdx(ship)];
@@ -139,5 +140,5 @@ export function planeCfg(cfg, ship, gear) {
 export function testGear(base, picks) {
   const g = cleanGear(base);
   const min = SLOT_LEVELS[SLOT_LEVELS.length - 1];
-  return { p: g.p.map(lv => Math.max(lv, min)), a: g.a, h: picks.filter(x => x?.id).map(x => ({ id: x.id, lv: x.lv })) };
+  return { p: g.p.map(lv => Math.max(lv, min)), a: g.a, c: g.c, h: picks.filter(x => x?.id).map(x => ({ id: x.id, lv: x.lv })) };
 }

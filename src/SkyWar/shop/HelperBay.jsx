@@ -182,7 +182,7 @@ export default function HelperBay({ ship: shipProp }) {
                 </span>
                 {at >= 0 && <i className="sw-wing-tag">Ô {at + 1}</i>}
               </button>
-              {l > 0 && helperCost(x.id, l) && <button type="button" className="sw-btn sw-btn-sm sw-wing-up" disabled={busy}
+              {l > 0 && helperCost(x.id, l) && <button type="button" className="sw-btn sw-btn-sm sw-btn-shine sw-wing-up" disabled={busy}
                 onClick={() => levelUp(x.id, l)} aria-label={`Nâng ${x.name} lên cấp ${l + 1}`} title={upTitle(x.id, l)}>Nâng</button>}
               </div>
             );

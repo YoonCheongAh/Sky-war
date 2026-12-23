@@ -11,6 +11,8 @@ import Stage from "../hub/Stage";
 import { SEA } from "../hub/hubMap";
 import SkyWarGame from "../SkyWarGame";
 import PixelSprite from "../PixelSprite";
+import Modal from "../hub/Modal";
+import CosmeticBay, { ShipLook } from "../shop/CosmeticBay";
 import UserAvatar from "../../components/UserAvatar";
 import { TrophyIcon } from "../SkyWarArt";
 import { MATCH_SAFE } from "../matchSafe";
@@ -57,7 +59,7 @@ function Seat({ p, ship, me, host, roomId }) {
         </div>
       </div>
       <div className="sw-coop-plane">
-        <PixelSprite sheet="ship" i={ship} scale={2} />
+        <ShipLook ship={ship} gear={p.gear} scale={2} />
         <span>{KINDS[Math.floor(ship / 4)]?.name} <b className="sw-num">Lv{lv}</b></span>
       </div>
       <div className="sw-coop-helpers" aria-label="Trợ thủ bay theo">
@@ -121,6 +123,7 @@ export default function CoopRoom({ roomId, myRole, onExit }) {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [cos, setCos] = useState(false); // hộp đổi trang phục nhanh
 
   useEffect(() => listenSkyMeta(roomId, setMeta), [roomId]);
   useEffect(() => { holdSkyRoom(); return () => leaveSkyRoom(roomId); }, [roomId]);
@@ -247,6 +250,7 @@ export default function CoopRoom({ roomId, myRole, onExit }) {
                 );
               }))}
             </div>
+            <button type="button" className="sw-btn sw-btn-sm" onClick={() => setCos(true)} title="Đổi sơn và vệt bay (chỉ đồ đã mua)">Trang phục</button>
             <p className="sw-coop-note">Mỗi người một màu. Cấp máy bay và trợ thủ lấy theo tài khoản (nâng ở Xưởng / Cửa hàng).</p>
             {err && <p className="sw-load-err" role="alert">{err}</p>}
             {isHost
@@ -257,6 +261,12 @@ export default function CoopRoom({ roomId, myRole, onExit }) {
           </section>
         </div>
       </div>
+      {cos && (
+        <Modal title="Trang phục" wide className="sw-wear-modal" onClose={() => setCos(false)}>
+          <h2 className="sw-room-h">Trang phục</h2>
+          <CosmeticBay quick ship={myShip} />
+        </Modal>
+      )}
       <SocialLayer invite="coop" />
     </Stage>
   );

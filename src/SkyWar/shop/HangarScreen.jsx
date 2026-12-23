@@ -17,6 +17,7 @@ import {
 import { SLOT_LEVELS } from "../skyWarHelpers";
 import { Scrap, Wallet } from "./HelperArt";
 import HelperBay from "./HelperBay";
+import CosmeticBay from "./CosmeticBay";
 
 // đồng vàng viền đậm: nằm trên nút vàng vẫn nhìn ra
 const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
@@ -104,10 +105,10 @@ function PlaneCard({ kind, lv, saved, draft, color, gold, scrap, busy, onDraft, 
         {dirty
           ? <>
             <button type="button" className="sw-btn sw-btn-sm" disabled={busy} onClick={() => onDraft(saved)}>Huỷ</button>
-            <button type="button" className="sw-btn sw-btn-primary sw-hg-save" disabled={busy} onClick={onSave}>Lưu điểm</button>
+            <button type="button" className="sw-btn sw-btn-primary sw-btn-pulse sw-hg-save" disabled={busy} onClick={onSave}>Lưu điểm</button>
           </>
           : cost
-            ? <button type="button" className="sw-btn sw-btn-primary sw-hg-up" disabled={busy || !!short} onClick={onUp} title={short || undefined}>
+            ? <button type="button" className="sw-btn sw-btn-primary sw-btn-shine sw-hg-up" disabled={busy || !!short} onClick={onUp} title={short || undefined}>
               Lên Lv{lv + 1} · <Coin /> <span className="sw-num">{vn(cost.gold)}</span> <Scrap size={2} /> <span className="sw-num">{vn(cost.scrap)}</span>
             </button>
             : <span className="sw-maxed">Đã đạt cấp tối đa</span>}
@@ -125,7 +126,7 @@ export default function HangarScreen({ onExit, tab: tab0 = "plane" }) {
   const [drafts, setDrafts] = useState([null, null, null]); // null = giống bản đã lưu
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
-  const [tab, setTab] = useState(tab0); // "plane" | "helper"
+  const [tab, setTab] = useState(tab0); // "plane" | "helper" | "cos"
   const draftOf = i => drafts[i] ?? saved[i];
   const setDraft = (i, arr) => setDrafts(d => d.map((x, j) => (j === i ? arr : x)));
   // cộng / bớt tính trên bản nháp mới nhất: bấm nhanh liên tiếp không mất lượt, không vượt điểm hay giới hạn
@@ -186,10 +187,11 @@ export default function HangarScreen({ onExit, tab: tab0 = "plane" }) {
         <nav className="sw-shop-tabs" aria-label="Khu trong xưởng">
           <button className={`sw-btn sw-btn-sm${tab === "plane" ? " on" : ""}`} aria-pressed={tab === "plane"} onClick={() => setTab("plane")}>Máy bay</button>
           <button className={`sw-btn sw-btn-sm${tab === "helper" ? " on" : ""}`} aria-pressed={tab === "helper"} onClick={() => setTab("helper")}>Trợ thủ</button>
+          <button className={`sw-btn sw-btn-sm${tab === "cos" ? " on" : ""}`} aria-pressed={tab === "cos"} onClick={() => setTab("cos")}>Trang phục</button>
         </nav>
         <Wallet user={user} />
       </header>
-      {tab === "helper" ? <HelperBay /> : <>
+      {tab === "helper" ? <HelperBay /> : tab === "cos" ? <CosmeticBay /> : <>
       <p className={`sw-hangar-msg${msg?.bad ? " bad" : ""}`} role="status">
         {msg?.text ?? `Mỗi lần lên cấp được ${POINTS_PER_LV} điểm, tự cộng vào chỉ số bạn thích. Đặt lại miễn phí. Bốn màu cùng kiểu dùng chung cấp và điểm.`}
       </p>

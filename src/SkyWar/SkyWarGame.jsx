@@ -14,6 +14,20 @@ import {
   SLOTS, TEAM_IDS, onlineRoles, teamInfo, lookIn, shipIn, sideOf, sameTeam, isAlly, spawnOf, randomSpawns, startProblem,
 } from "./skyWarTeams";
 import { planeCfg, activeHelpers, testGear } from "./skyWarHangar";
+import { lookCos } from "./skyWarCosmetics.js";
+import { drawCosTrail } from "./skyWarCosArt";
+
+/** Màu phe + trang phục đang mặc (gear.c) của một người; dùng lại một object cho mỗi bộ để khỏi tạo mỗi khung */
+const COS_LOOK = new Map();
+function lookWear(sky, players, role) {
+  const look = lookIn(sky, players, role);
+  const c = lookCos(players?.[role]?.gear, look.ship);
+  if (!c.skin && !c.trail) return look;
+  const k = `${look.ship}|${c.skin}|${c.trail}`;
+  let v = COS_LOOK.get(k);
+  if (!v) COS_LOOK.set(k, v = { ...look, ...c });
+  return v;
+}
 import { helperOf } from "./skyWarHelpers";
 import { stepDrones, drawDrones, drawDroneShadows } from "./skyWarDroneArt";
 import { drawLootPops, SCRAP_ROWS, SCRAP_COLORS, SHARD_ROWS, SHARD_COLORS } from "./skyWarLootArt";
@@ -1193,13 +1207,13 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       /* ── Vẽ ── */
       const planes = [
         ...s.targets.filter(d => d.alive && !d.f).map(d => [d, d.colors]),
-        ...Object.entries(s.disp).filter(([, d]) => d.alive).map(([role, d]) => [d, lookIn(sky, players, role)]),
+        ...Object.entries(s.disp).filter(([, d]) => d.alive).map(([role, d]) => [d, lookWear(sky, players, role)]),
       ];
       const meDraw = { ...me, maxHp: cfg.hp, sh: shieldFrac, mate: true };
       // độ rõ: địch tàng hình mờ dần tới mất hẳn; mình và đồng đội thì vẫn thấy mờ mờ
       const seen = p => { const f = p.fade ?? 1; return p.mate ? 0.4 + 0.6 * f : f; };
       for (const [role, d] of Object.entries(s.disp)) d.mate = sameTeam(sky, myRole, role);
-      if (me.alive) planes.push([meDraw, lookIn(sky, players, myRole)]);
+      if (me.alive) planes.push([meDraw, lookWear(sky, players, myRole)]);
       // trợ thủ bay kèm: chỉ những ô máy bay đang lái đã mở
       const owners = [];
       const addOwner = (role, p) => {
@@ -1214,7 +1228,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         if (!coop) record(s.replay, t, {
           now, zone, parts: s.parts, items: activeItems(sky, now),
           planes: [...Object.entries(s.disp).filter(([, d]) => d.alive), ...(me.alive ? [[myRole, meDraw]] : [])]
-            .map(([role, p]) => ({ key: role, p, col: lookIn(sky, players, role), name: nameOf(role), isMe: role === myRole, team: !!sky.teams, enemy: role !== myRole && !p.mate, alpha: seen(p) })),
+            .map(([role, p]) => ({ key: role, p, col: lookWear(sky, players, role), name: nameOf(role), isMe: role === myRole, team: !!sky.teams, enemy: role !== myRole && !p.mate, alpha: seen(p) })),
           bullets: s.bullets.map(b => ({ b, col: lookIn(sky, players, b.r) })),
         });
         if (sky.phase !== "fight" && !s.ended) { s.ended = true; if (!coop) startReplay(s.replay, t); }
@@ -1232,7 +1246,10 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         for (const d of s.targets) if (d.f && d.alive && d.vis > 0) drawFoeShadow(g, d);
         drawDroneShadows(g, s.drones, droneAlpha);
         for (const it of activeItems(sky, now)) drawItem(g, it, t, now);
-        for (const [p] of planes) drawTrail(g, p, th.trail);
+        for (const [p, col] of planes) { // vệt bay của trang phục thay vệt khí mặc định; Rồng lửa / Bóng ma còn tàn lửa, khói ma
+          if (col.trail || col.skin === "dragon" || col.skin === "ghost") drawCosTrail(g, p, col, t, seen(p));
+          if (!col.trail) drawTrail(g, p, th.trail);
+        }
         for (const d of s.targets) if (d.f && d.alive && !d.hidOn && d.vis >= 1) drawTrail(g, d, th.trail);
         for (const b of s.bullets) if (b.m) drawMissile(g, b); else if (b.foe) drawFoeBullet(g, b); else drawBullet(g, b, lookIn(sky, players, b.r));
         for (const d of s.targets) if (d.f && d.alive) drawFoe(g, d, t, map);

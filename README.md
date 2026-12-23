@@ -27,8 +27,9 @@ Vào game là tới sảnh đảo. Bấm vào từng toà nhà để vào khu t�
 - **Ải viễn chinh:** 2 chương, mỗi chương 10 ải, mỗi ải vài đợt quái bay vào bắn mình. Có quái tinh anh (to hơn, trâu hơn, bắn kiểu riêng) và trùm ở ải cuối mỗi chương (Thiết Ưng, Hoả Long).
   - Chương 2 (mở sau khi hạ Thiết Ưng) đánh trên hai bản đồ mới, thêm **xạ thủ** (ngắm tia đỏ 1,2 giây rồi bắn một viên rất nhanh; 0,4 giây cuối khoá hướng nên thấy tia là né được) và **pháo tên lửa** (bắn tên lửa đuổi). Trùm Hoả Long lượn vòng quanh màn, bắn đạn xoắn ốc, gọi xạ thủ và pháo tên lửa ra giúp. Bị hạ là thua. Esc mở menu và tạm dừng ải. Quái thường và tinh anh nhặt được vật phẩm như người chơi (trùm thì không). Qua ải nhận vàng + EXP: lần đầu đủ thưởng, chơi lại được 40% vàng và 50% EXP, tối đa 20 lượt thưởng mỗi ngày.
   - Quái rơi hai loại mảnh riêng. **Mảnh sắt** phổ thông, quái nào cũng rơi (quái thường 2–3, tinh anh 5–8, trùm 20–30), dùng nâng máy bay. **Mảnh trợ thủ** hiếm (quái thường 3%, tinh anh 8%, trùm chắc chắn 1 mảnh), dùng nâng trợ thủ. Qua ải mới được giữ, thua hay bỏ ải thì mất.
-- **Xưởng máy bay:** nâng từng kiểu máy bay (nặng / cân bằng / cơ động) từ Lv1 lên Lv10 bằng vàng + mảnh sắt. Mỗi lần lên cấp được 3 điểm để tự cộng vào máu, sát thương, tốc bắn, tốc bay hoặc đạn; mỗi chỉ số có giới hạn số lần cộng theo kiểu máy bay (hạng nặng cộng máu được nhiều lần, cơ động thì tốc bắn / tốc bay). Đặt lại điểm miễn phí. Lv3 mở ô trợ thủ thứ nhất, Lv5 mở ô thứ hai.
+- **Xưởng máy bay:** nâng từng kiểu máy bay (nặng / cân bằng / cơ động) từ Lv1 lên Lv10 bằng vàng + mảnh sắt. Mỗi lần lên cấp được 3 điểm để tự cộng vào máu, sát thương, tốc bắn, tốc bay hoặc đạn; mỗi chỉ số có giới hạn số lần cộng theo kiểu máy bay (hạng nặng cộng máu được nhiều lần, cơ động thì tốc bắn / tốc bay). Đặt lại điểm miễn phí. Lv1 có ô trợ thủ thứ nhất, Lv5 mở ô thứ hai.
 - **Cửa hàng:** 13 trợ thủ là máy bay nhỏ (drone) bay kèm hai bên cánh, mỗi chiếc một dáng theo vai trò (tấn công, hỗ trợ, tiện ích, kinh tế). Thuê bằng vàng, nâng cấp 1–10 bằng vàng + mảnh trợ thủ. Trợ thủ cộng chỉ số (máu, tốc độ bắn, sát thương...) hoặc làm vật phẩm mạnh hơn (bình máu hồi thêm, khiên đỡ thêm...), có tác dụng ở mọi chế độ. Mang theo tối đa 2 trợ thủ; ô nào bay theo tuỳ cấp của máy bay đang lái.
+- **Trang phục:** 6 bộ sơn (Sa mạc, Băng tuyết, Hoàng kim, Rồng lửa, Bóng ma, Pha lê) và 5 vệt bay kèm lửa động cơ (Khói trắng, Vệt lửa, Tia điện, Cầu vồng, Bụi sao). Chỉ đổi hình, không đổi chỉ số. Mua bằng vàng (400–4.000) ở Cửa hàng hoặc Xưởng, mua một lần dùng cho cả 3 kiểu máy bay; mỗi kiểu nhớ bộ sơn riêng, vệt bay dùng chung. Đổi nhanh trong phòng chờ, phòng ải và bảng chọn ải. Máy bay mặc đồ có viền màu phe để vẫn biết ai phe nào.
 - **Phòng tập:** bay một mình, bắn mục tiêu, thả vật phẩm để thử, chỉnh chỉ số tuỳ ý. Menu Esc có "Thử trợ thủ (drone)": lắp bất kỳ drone nào ở cấp bất kỳ để xem tác dụng, không tốn gì.
 
 **Bản đồ** (6): Quần Đảo Xanh, Hẻm Núi Sa Mạc, Đảo Băng Đêm, Thành Phố Neon và hai bản đồ có cơ chế riêng:
@@ -73,7 +74,7 @@ Máy chủ cần MongoDB để có tài khoản. Không đặt `MONGODB_URI` th�
 | `npm run build` | Build ra thư mục `dist` |
 | `npm run preview` | Xem thử bản đã build |
 | `npm run lint` | Kiểm tra code |
-| `npm test` | Chạy test (luật chung, trợ thủ, xưởng máy bay, ải viễn chinh, bảng rơi, AI quái, ghép trận) |
+| `npm test` | Chạy test (luật chung, trợ thủ, xưởng máy bay, trang phục, ải viễn chinh, bảng rơi, AI quái, ghép trận) |
 
 ## Máy chủ game
 
@@ -110,6 +111,7 @@ API của máy chủ (HTTP, JSON; các đường cần vé gửi `Authorization:
 | `GET /me`, `PATCH /me`, `POST /me/pilot`, `GET /pilot/check` | Thông tin tài khoản, đổi ảnh, tạo phi công, kiểm tra tên |
 | `GET /me/matches` | 20 trận gần nhất |
 | `POST /shop/helper`, `POST /me/equip` | Thuê / nâng cấp trợ thủ, chọn trợ thủ mang theo |
+| `POST /cos/buy`, `POST /cos/wear` | Mua trang phục / vệt bay, mặc đồ đã mua |
 | `POST /hangar/plane` | Nâng cấp một kiểu máy bay |
 | `POST /hangar/alloc` | Cộng / đặt lại điểm chỉ số của một kiểu máy bay |
 | `POST /exped/start`, `POST /exped/finish` | Vào ải (nhận vé + bảng rơi), báo qua ải (nhận vàng, EXP, mảnh) |
@@ -137,10 +139,11 @@ src/
     expedition/            bản đồ ải (2 chương, vẽ ở exMapArt.js), chọn máy bay, kết quả ải
     arena/                 tổ bay + hàng chờ (thường và rank), danh sách phòng
     social/                bạn bè, nhắn tin, chat, hồ sơ, khung chân dung, bảng xếp hạng
-    shop/                  cửa hàng trợ thủ, xưởng máy bay
+    shop/                  cửa hàng trợ thủ, xưởng máy bay, tủ trang phục (CosmeticBay)
     skyWarPhysics.js       luật dùng chung với máy chủ (va chạm, đạn, vật phẩm)
     skyWarHelpers.js       trợ thủ: hiệu ứng theo cấp, giá, ô mang theo (dùng chung với máy chủ)
     skyWarHangar.js        cấp máy bay, giá nâng, chỉ số trận = kiểu + cấp + trợ thủ (dùng chung với máy chủ)
+    skyWarCosmetics.js     trang phục / vệt bay: danh sách, giá, kiểm đồ đã mua (dùng chung với máy chủ); skyWarCosArt.js vẽ
     skyWarDroneShapes.js   dáng + màu drone trợ thủ; skyWarDroneArt.js vẽ và cho bay kèm trong trận
     skyWarExpedition.js    các ải, quái, thưởng, bảng rơi mảnh, thời gian tối thiểu (dùng chung với máy chủ)
     skyWarBots.js          AI quái: bay, ngắm, bắn, né núi và miệng núi lửa; xạ thủ, tên lửa; trùm 3 giai đoạn

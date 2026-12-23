@@ -8,6 +8,8 @@
      scrap    số mảnh sắt                       nâng cấp máy bay
     alloc    [[5 số] × 3 kiểu]                 điểm chỉ số đã cộng của từng kiểu máy bay (xem skyWarHangar.js)
      shards   số mảnh trợ thủ                   nâng cấp trợ thủ
+     cosOwn   [id]                             trang phục / vệt bay đã mua (skyWarCosmetics.js)
+     cos      { s: [3 id|null], t: id|null }   đang mặc: sơn của từng kiểu máy bay, vệt bay dùng chung
      exped    { cleared, day, n }              số ải đã qua; ngày (giờ VN) và số lượt thưởng lặp lại đã nhận hôm đó
      expRun   { id, stage, at, ship, loot }    vé của lượt vào ải đang chơi (mỗi tài khoản một vé), kèm bảng rơi đã gieo
      pvp      { day, n }                       số trận ghép đã nhận thưởng hôm đó (giờ VN)
@@ -23,6 +25,7 @@ import { AuthError, getUser } from "./auth.js";
 import { addExp } from "../../src/SkyWar/skyWarProgress.js";
 import { helperOf, helperCost, cleanOwned, cleanEquip, rewardBonus, HELPER_MAX_LV, SLOT_LEVELS } from "../../src/SkyWar/skyWarHelpers.js";
 import { KINDS } from "../../src/SkyWar/skyWarTeams.js";
+import { cosOf, cleanCos, cleanCosOwn } from "../../src/SkyWar/skyWarCosmetics.js";
 import { pvpReward, PVP_CAP } from "../../src/SkyWar/skyWarArena.js";
 import { RANK_MODES, RANK_START, rankRec } from "../../src/SkyWar/skyWarRank.js";
 import { gearOf, equipCap, activeHelpers, cleanPlanes, cleanAlloc, allocOk, planeUpCost, PLANE_MAX_LV } from "../../src/SkyWar/skyWarHangar.js";
@@ -124,6 +127,34 @@ export async function levelPlane(uid, { kind } = {}) {
   );
   if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi ở nơi khác, thử lại nhé.");
   return res;
+}
+
+/* ── Trang phục ── */
+
+/** Mua một trang phục / vệt bay (chỉ vàng, mua một lần) */
+export async function buyCos(uid, { id } = {}) {
+  const item = cosOf(id);
+  if (!item) throw new AuthError(400, "Không có món này.");
+  const u = await mustUser(uid);
+  if (cleanCosOwn(u.cosOwn).includes(id)) throw new AuthError(400, `Bạn đã có ${item.name}.`);
+  if ((u.gold ?? 0) < item.gold) throw new AuthError(400, `Chưa đủ vàng: cần ${vn(item.gold)} vàng.`);
+  const res = await col().findOneAndUpdate(
+    { _id: u._id, gold: { $gte: item.gold }, cosOwn: { $ne: id } },
+    { $inc: { gold: -item.gold }, $addToSet: { cosOwn: id } },
+    { returnDocument: "after" },
+  );
+  if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi ở nơi khác, thử lại nhé.");
+  return res;
+}
+
+/** Mặc trang phục: { s: [3 id|null], t } , chỉ nhận đồ đã mua */
+export async function setCos(uid, { cos } = {}) {
+  const u = await mustUser(uid);
+  const own = cleanCosOwn(u.cosOwn);
+  const next = cleanCos(cos, own);
+  const want = cleanCos(cos);
+  if (JSON.stringify(next) !== JSON.stringify(want)) throw new AuthError(400, "Chưa mua món này: mua ở Cửa hàng hoặc Xưởng trước nhé.");
+  return (await col().findOneAndUpdate({ _id: u._id }, { $set: { cos: next } }, { returnDocument: "after" })) ?? u;
 }
 
 /* ── Ải viễn chinh ── */

@@ -34,6 +34,18 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
 .sw-shell .sw-btn-primary{background:var(--acc);color:var(--ink);box-shadow:inset 0 4px 0 var(--acc-lt),inset 0 -4px 0 var(--acc-dk);}
 .sw-shell .sw-btn-primary:hover:not(:disabled){background:var(--acc-hi);}
 .sw-shell .sw-btn-ghost{background:transparent;box-shadow:none;}
+/* Nút hiệu ứng (duyệt từ phác thảo): B nổi khối · C ánh kim lướt · E nhịp nạp · F nút biểu tượng */
+.sw-shell .sw-btn-primary{box-shadow:inset 0 4px 0 var(--acc-lt),inset 0 -4px 0 var(--acc-dk),0 6px 0 var(--ink);transform:translateY(-2px);transition:transform 60ms steps(2);}
+.sw-shell .sw-btn-primary:hover:not(:disabled){transform:translateY(-4px);box-shadow:inset 0 4px 0 var(--acc-lt),inset 0 -4px 0 var(--acc-dk),0 8px 0 var(--ink);}
+.sw-shell .sw-btn-primary:active:not(:disabled){transform:translateY(4px);box-shadow:inset 0 4px 0 var(--acc-dk);}
+.sw-shell .sw-btn-primary:disabled{transform:none;box-shadow:inset 0 4px 0 var(--acc-lt),inset 0 -4px 0 var(--acc-dk);}
+.sw-shell .sw-btn-shine{position:relative;overflow:hidden;}
+.sw-shell .sw-btn-shine::before{content:"";position:absolute;top:0;bottom:0;left:-60px;width:24px;background:var(--text);opacity:.5;box-shadow:14px 0 0 color-mix(in srgb,var(--text) 50%,transparent);transform:skewX(-24deg);pointer-events:none;}
+.sw-shell .sw-btn-shine:hover:not(:disabled)::before{animation:swSweep .55s steps(8) infinite;}
+.sw-shell .sw-btn-pulse:not(:disabled){animation:swPulse 1.2s steps(4) infinite;}
+.sw-shell .sw-icon-btn svg{transition:transform 80ms steps(2);}
+.sw-shell .sw-icon-btn:hover svg{transform:rotate(-12deg) scale(1.15);}
+@media (prefers-reduced-motion:reduce){.sw-shell .sw-btn-shine:hover::before,.sw-shell .sw-btn-pulse{animation:none;}.sw-shell .sw-icon-btn:hover svg{transform:none;}.sw-shell .sw-btn-primary{transition:none;}}
 .sw-shell .sw-btn-block{width:100%;}
 .sw-shell .sw-btn-sm{min-height:44px;padding:4px 14px;font-size:17px;}
 .sw-shell .sw-btn-xs{min-height:32px;padding:0 10px;font-size:16px;border-width:3px;}
@@ -233,6 +245,8 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
   background:linear-gradient(var(--sky),var(--sky2));}
 /* đổi: bỏ vòng tròn trắng sau máy bay, thay bằng bóng đổ xuống "mặt đất" như trong trận */
 .sw-room-jet .px-sprite,.sw-bay-plane .px-sprite{filter:drop-shadow(6px 10px 0 rgba(26,30,46,.28));}
+.sw-room-jet-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.sw-shell .sw-room-jet-btns .sw-btn{padding:8px 6px;}
 .sw-room-jet-name{font-weight:400;font-size:21px;color:var(--pc,#fff);}
 .sw-room-jet-note{margin:0;font-size:16px;color:var(--dim);line-height:1.15;}
 .sw-room-plane .sw-colors{display:flex;gap:6px;margin:0;}

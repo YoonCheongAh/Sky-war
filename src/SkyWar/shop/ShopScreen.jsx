@@ -11,10 +11,11 @@ import { BanIcon } from "./HelperBay";
 import { KINDS } from "../skyWarTeams";
 import { HelperFace, Wallet } from "./HelperArt";
 import HelperUpgrade, { Coin } from "./HelperUpgrade";
+import CosmeticBay from "./CosmeticBay";
 
 const vn = n => n.toLocaleString("vi-VN");
 
-export default function ShopScreen({ onExit, onBay }) {
+export default function ShopScreen({ onExit, onBay, tab: tab0 = "helper" }) {
   const { user, equipHelpers } = useAuth();
   const owned = useMemo(() => user?.helpers ?? {}, [user?.helpers]);
   const equip = user?.equip ?? [];
@@ -23,6 +24,7 @@ export default function ShopScreen({ onExit, onBay }) {
   const [pick, setPick] = useState(() => equip[0] ?? HELPERS[0].id);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null); // { text, bad }
+  const [tab, setTab] = useState(tab0); // "helper" | "cos"
 
   useEffect(() => {
     const k = e => { if (e.key === "Escape") onExit(); };
@@ -57,14 +59,15 @@ export default function ShopScreen({ onExit, onBay }) {
         <button className="sw-btn sw-btn-sm" onClick={onExit}>← Về sảnh</button>
         <h1 className="sw-title">Cửa hàng</h1>
         <nav className="sw-shop-tabs" aria-label="Quầy hàng">
-          <button className="sw-btn sw-btn-sm on" aria-pressed="true">Trợ thủ</button>
+          <button className={`sw-btn sw-btn-sm${tab === "helper" ? " on" : ""}`} aria-pressed={tab === "helper"} onClick={() => setTab("helper")}>Trợ thủ</button>
+          <button className={`sw-btn sw-btn-sm${tab === "cos" ? " on" : ""}`} aria-pressed={tab === "cos"} onClick={() => setTab("cos")}>Trang phục</button>
           <button className="sw-btn sw-btn-sm" disabled title="Sắp có">Máy bay</button>
           <button className="sw-btn sw-btn-sm" disabled title="Sắp có">Vật phẩm</button>
         </nav>
         <Wallet user={user} />
       </header>
 
-      <div className="sw-shop-body">
+      {tab === "cos" ? <CosmeticBay /> : <div className="sw-shop-body">
         <section className="sw-shop-grid" aria-label="Danh sách trợ thủ">
           {HELPERS.map(x => {
             const l = owned[x.id] ?? 0;
@@ -113,7 +116,7 @@ export default function ShopScreen({ onExit, onBay }) {
           </HelperUpgrade>
           <p className={`sw-shop-msg${msg?.bad ? " bad" : ""}`} role="status">{msg?.text ?? ""}</p>
         </aside>
-      </div>
+      </div>}
     </div>
   );
 }

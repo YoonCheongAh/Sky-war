@@ -39,6 +39,7 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 - Token màu, chữ, khoảng cách ở `src/SkyWar/skyWarTheme.js` (`--ink --bg --panel --acc --ok --bad --zone --font-ui --font-title --fs-* --sp-*`…). Không viết mã màu hex trực tiếp vào style mới.
 - CSS gom ở `skyWarStyles.js`, `hub/hubStyles.js`, `accountStyles.js`.
   - Chú ý độ ưu tiên: `.sw-shell .sw-btn` của hub sẽ đè nút trong game, nên phải viết `.sw-shell .sw-btn.sw-btn-danger`.
+  - Hiệu ứng nút (người dùng duyệt từ phác thảo B, C, E, F; viết ở cả `skyWarStyles.js` và `hubStyles.js`): `.sw-btn-primary` nổi khối (bậc đế mực 6px, rê nhô lên, bấm sập xuống); `.sw-btn-shine` vệt sáng lướt khi rê (nút mua / thuê / nâng); `.sw-btn-pulse` quầng vàng nhịp, mỗi màn chỉ một nút việc cần làm ngay (đang dùng cho "Lưu điểm"); `.sw-icon-btn` hình nghiêng + phóng khi rê. Đều tắt khi giảm chuyển động. Đã loại D (viền đinh tán) và G (sọc cảnh báo).
 - **Font:** 3 font tự host trong `public/fonts` (đều OFL, có file giấy phép), khai báo `@font-face` trong `index.html`, phân vai tập trung ở `src/SkyWar/fontRoles.js` (ghép CSS sau cùng). Không tải font từ Google nữa.
   - `--font-ui` **Pixelify Sans VN** (bản Việt hoá, đủ dấu): mọi chữ giao diện. Bản web đã chỉnh số đo dòng (ascent 950 / descent −300, USE_TYPO_METRICS) cho chữ nằm giữa nút; gốc ở `D:\Word - Chain\font\pixelify-sans\pixelify-sans-vn`.
   - `--font-title` **Handjet 800** (`SW Title`, có tiếng Việt): tiêu đề, nhãn in hoa, h2/h3 hộp thoại.
@@ -91,6 +92,13 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
   - Tên class dễ trùng: `.sw-plane`, `.sw-pcard`, `.sw-bay`, `.sw-crew-*` đã có ở `skyWarStyles.js` / `hubStyles.js`; đặt class mới phải grep trước.
   - Giới hạn cân bằng có test: 2 trợ thủ cấp tối đa < 30%; máy bay Lv10 + 2 trợ thủ tối đa < 60% (máu × tốc độ bắn × sát thương).
 - Tài khoản thêm `helpers`, `equip`, `planes`, `alloc`, `scrap`, `shards`, `exped`, `expRun`, `rank` (mô tả đầu `server/src/progress.js`), `friends`, `freqIn`, `freqOut`, `frame` (`server/src/social.js`).
+
+## Trang phục (sơn + vệt bay)
+- Người dùng duyệt từ phác thảo (23/12/2026): sơn **Sa mạc, Băng tuyết, Hoàng kim, Rồng lửa, Bóng ma, Pha lê** và 5 vệt bay **Khói trắng, Vệt lửa, Tia điện, Cầu vồng, Bụi sao**. Đã loại: màu bạc / Thép xước (trùng tông máy bay xám của quái), Rằn ri rừng, Chiến hổ, Đêm neon, Kẹo dẻo, Cá mập, Máy bay giấy, Cướp biển. 4 chiến cơ mới phác lần 1 (Ưng Tỉa, Chuồn Chuồn, Dơi Đêm, Song Đuôi) bị chê: phải sáng tạo, tạo hình đẹp hơn.
+- Luật / giá: `skyWarCosmetics.js` (thuần, có test `tests/cosmetics.test.js`). Chỉ đổi hình, không đổi chỉ số. Giá vàng: thường 400–600, hiếm 1000–1500, sử thi 2500–4000. Mua một lần dùng cả 3 kiểu; mỗi kiểu nhớ bộ sơn riêng (`cos.s[kind]`), vệt bay chung (`cos.t`).
+- Tài khoản `cosOwn`, `cos`; lệnh `POST /cos/buy` (`buyCos`, có điều kiện đủ vàng + chưa có), `POST /cos/wear` (`setCos`, chỉ đồ đã mua). Gear thêm `c` (`gearOf` → `cosOfUser`); AuthContext gửi lại vé khi đổi `cos`.
+- Vẽ: `skyWarCosArt.js`. Sơn = tô lại bản xám của chính sprite (chỉ số ship + 12) theo mức sáng, dựng một lần vào `cached`; sơn động có vài khung (Hoàng kim 16, Bóng ma 3, Pha lê 4). Máy bay mặc sơn có **viền màu phe** 2px (`drawPlane`). Vệt bay vẽ theo `p.tail` (`pushTrail` → `pushTail`), thay vệt khí trắng mặc định; Rồng lửa / Bóng ma thêm tàn lửa / khói ma. Trong trận lấy qua `lookWear` (SkyWarGame).
+- Giao diện: `shop/CosmeticBay.jsx` (class `sw-wear-*`) ở Cửa hàng quầy "Trang phục" và Xưởng tab "Trang phục" (mua + mặc), bản `quick` (chỉ đồ đã mua) trong hộp thoại ở phòng chờ (`RoomScreen`), phòng ải cùng nhau (`CoopRoom`) và bảng chọn ải (nút cạnh tiêu đề "Máy bay"). `ShipLook` vẽ máy bay mặc sơn trong ghế phòng chờ.
 
 ## Bản đồ có cơ chế riêng
 - 6 map: `hills canyon frost neon` (chỉ khác hình) + `volcano` (Hoả Sơn) + `storm` (Mắt Bão), người dùng muốn map khác nhau về lối chơi chứ không chỉ đồ hoạ.
@@ -151,4 +159,6 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 6. ✅ Bạn bè + nhắn riêng + chat tổ/phòng + mời vào tổ / phòng ải.
 7. ✅ Hai map có cơ chế riêng (Hoả Sơn, Mắt Bão) + chương 2.
 
-Ý tưởng sau: quầy "Máy bay"/"Vật phẩm" trong cửa hàng (đang để nút "Sắp có", người dùng đang bí ý tưởng vì ít art; đã gợi ý hướng ít cần vẽ), thêm map cơ chế riêng, chương 3.
+8. ✅ Trang phục (6 sơn + 5 vệt bay) mua ở Cửa hàng / Xưởng, đổi nhanh ở phòng chờ và ải.
+
+Đang phác: chiến cơ loại mới (người dùng chưa ưng bản 1). Ý tưởng sau: quầy "Máy bay"/"Vật phẩm" trong cửa hàng (đang để nút "Sắp có", người dùng đang bí ý tưởng vì ít art; đã gợi ý hướng ít cần vẽ), thêm map cơ chế riêng, chương 3.

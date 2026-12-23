@@ -54,7 +54,7 @@ export function AuthProvider({ children }) {
   // đổi trợ thủ mang theo hoặc lên cấp cũng gửi lại: máy chủ đọc trợ thủ từ tài khoản lúc nhận vé
   const pilot = user?.pilot ?? null, pic = user?.avatar ?? "";
   // đồ mang vào trận (cấp máy bay + trợ thủ) đổi thì gửi lại vé để máy chủ đọc lại từ tài khoản
-  const gear = `${(user?.planes ?? []).join(".")}|${(user?.alloc ?? []).flat().join(".")}|${(user?.equip ?? []).map(id => `${id}${user?.helpers?.[id] ?? 0}`).join(",")}`;
+  const gear = `${(user?.planes ?? []).join(".")}|${(user?.alloc ?? []).flat().join(".")}|${(user?.equip ?? []).map(id => `${id}${user?.helpers?.[id] ?? 0}`).join(",")}|${JSON.stringify(user?.cos ?? null)}`;
   useEffect(() => { setNetToken(pilot ? token : null, true); }, [token, pilot, pic, gear]);
 
   // Máy chủ có bật tài khoản / Google không
@@ -160,6 +160,18 @@ export function AuthProvider({ children }) {
     return d.user;
   }, [token]);
 
+  /** Trang phục: mua (vàng) và mặc đồ đã mua { s: [3 sơn], t: vệt bay } */
+  const buyCos = useCallback(async id => {
+    const d = await apiCall("POST", "/cos/buy", { id }, token);
+    setUser(d.user);
+    return d.user;
+  }, [token]);
+  const wearCos = useCallback(async cos => {
+    const d = await apiCall("POST", "/cos/wear", { cos }, token);
+    setUser(d.user);
+    return d.user;
+  }, [token]);
+
   /** Ải viễn chinh: xin vé lúc vào ải, báo thắng để nhận thưởng */
   const startExpedition = useCallback(async (stage, ship) => (await apiCall("POST", "/exped/start", { stage, ship }, token)).run, [token]);
   const finishExpedition = useCallback(async (run, stage) => {
@@ -198,8 +210,8 @@ export function AuthProvider({ children }) {
     displayName: user?.name ?? "",
     avatar: user?.avatar || DEFAULT_AVATAR,
     register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar, retry,
-    levelHelper, equipHelpers, levelPlane, setPlaneAlloc, startExpedition, finishExpedition, social, setFrame,
-  }), [social, setFrame, setPlaneAlloc, user, initializing, config, meError, retry, register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar,
+    levelHelper, equipHelpers, levelPlane, setPlaneAlloc, startExpedition, finishExpedition, social, setFrame, buyCos, wearCos,
+  }), [social, setFrame, setPlaneAlloc, buyCos, wearCos, user, initializing, config, meError, retry, register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar,
     levelHelper, equipHelpers, levelPlane, startExpedition, finishExpedition]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

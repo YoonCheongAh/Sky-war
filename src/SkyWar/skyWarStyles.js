@@ -43,6 +43,20 @@ export const GAME_STYLES = `
 .sw-btn-primary{background:var(--acc);color:var(--ink);box-shadow:inset 0 4px 0 var(--acc-lt),inset 0 -4px 0 var(--acc-dk);}
 .sw-btn-primary:hover:not(:disabled){background:var(--acc-hi);}
 .sw-btn-ghost{background:transparent;box-shadow:none;}
+/* Nút hiệu ứng (duyệt từ phác thảo): B nổi khối · C ánh kim lướt · E nhịp nạp · F nút biểu tượng */
+.sw-btn-primary{box-shadow:inset 0 4px 0 var(--acc-lt),inset 0 -4px 0 var(--acc-dk),0 6px 0 var(--ink);transform:translateY(-2px);transition:transform 60ms steps(2);}
+.sw-btn-primary:hover:not(:disabled){transform:translateY(-4px);box-shadow:inset 0 4px 0 var(--acc-lt),inset 0 -4px 0 var(--acc-dk),0 8px 0 var(--ink);}
+.sw-btn-primary:active:not(:disabled){transform:translateY(4px);box-shadow:inset 0 4px 0 var(--acc-dk);}
+.sw-btn-primary:disabled{transform:none;box-shadow:inset 0 4px 0 var(--acc-lt),inset 0 -4px 0 var(--acc-dk);}
+.sw-btn-shine{position:relative;overflow:hidden;}
+.sw-btn-shine::before{content:"";position:absolute;top:0;bottom:0;left:-60px;width:24px;background:var(--text);opacity:.5;box-shadow:14px 0 0 color-mix(in srgb,var(--text) 50%,transparent);transform:skewX(-24deg);pointer-events:none;}
+.sw-btn-shine:hover:not(:disabled)::before{animation:swSweep .55s steps(8) infinite;}
+.sw-btn-pulse:not(:disabled){animation:swPulse 1.2s steps(4) infinite;}
+.sw-icon-btn svg{transition:transform 80ms steps(2);}
+.sw-icon-btn:hover svg{transform:rotate(-12deg) scale(1.15);}
+@media (prefers-reduced-motion:reduce){.sw-btn-shine:hover::before,.sw-btn-pulse{animation:none;}.sw-icon-btn:hover svg{transform:none;}.sw-btn-primary{transition:none;}}
+@keyframes swSweep{to{left:calc(100% + 40px);}}
+@keyframes swPulse{50%{box-shadow:inset 0 4px 0 var(--acc-lt),inset 0 -4px 0 var(--acc-dk),0 6px 0 var(--ink),0 0 0 6px color-mix(in srgb,var(--acc) 45%,transparent);}}
 .sw-btn-block{width:100%;}
 .sw-btn-sm{min-height:44px;padding:4px 12px;font-size:17px;}
 .sw-error,.sw-note{margin:16px auto 0;max-width:900px;padding:10px 14px;border:4px solid var(--ink);font-size:17px;}

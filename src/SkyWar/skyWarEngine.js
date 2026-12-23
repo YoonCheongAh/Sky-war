@@ -11,6 +11,7 @@ import { EMOTE_COLORS, emoteOf } from "./skyWarEmotes";
 import { paintCity } from "./skyWarCity";
 import { drawScene } from "./skyWarAmbient";
 import { W, H, MAX_HP, SHIELD_R, ITEM_TYPES } from "./skyWarPhysics.js";
+import { skinImg, skinAlpha, pushTail } from "./skyWarCosArt";
 
 // luật vật lý nằm ở skyWarPhysics.js (máy chủ dùng chung); xuất lại để chỗ cũ vẫn import từ đây
 export * from "./skyWarPhysics.js";
@@ -190,6 +191,7 @@ export function pushTrail(p, dt) {
   const c = Math.cos(p.a), s = Math.sin(p.a);
   p.trail.push([p.x - c * 10 - s * 26, p.y - s * 10 + c * 26, p.x - c * 10 + s * 26, p.y - s * 10 - c * 26]);
   if (p.trail.length > 14) p.trail.shift();
+  pushTail(p, p.x - c * 26, p.y - s * 26); // đuôi máy bay: vệt bay của trang phục
 }
 
 export function drawTrail(g, p, rgb) {
@@ -222,7 +224,16 @@ export function drawShadow(g, p, colors, alpha = 1) {
 
 /** alpha = độ rõ khi tàng hình (0 = mất hẳn, chỉ lộ ra lúc nháy trắng vì trúng đòn) */
 export function drawPlane(g, p, colors, t, alpha = 1) {
-  if (alpha > 0) {
+  const skin = colors.skin && skinImg(colors.ship, colors.skin, t);
+  if (alpha > 0 && skin) {
+    // mặc trang phục: viền màu phe quanh thân để vẫn biết ai phe nào
+    const a = alpha * skinAlpha(colors.skin, t);
+    g.globalAlpha = a;
+    const rim = silhouette("ship", colors.ship, colors.body);
+    for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) blitShip(g, rim, p.x + dx, p.y + dy, p.a, colors.ship);
+    blitShip(g, skin, p.x, p.y, p.a, colors.ship);
+    g.globalAlpha = 1;
+  } else if (alpha > 0) {
     g.globalAlpha = alpha;
     blitShip(g, sprite("ship", colors.ship), p.x, p.y, p.a, colors.ship);
     g.globalAlpha = 1;

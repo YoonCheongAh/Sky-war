@@ -17,6 +17,7 @@ import { rankRec } from "../../src/SkyWar/skyWarRank.js";
 import { users } from "./db.js";
 import { cleanOwned, cleanEquip } from "../../src/SkyWar/skyWarHelpers.js";
 import { cleanPlanes, cleanAlloc } from "../../src/SkyWar/skyWarHangar.js";
+import { cleanCosOwn, cosOfUser } from "../../src/SkyWar/skyWarCosmetics.js";
 import { REPLAY_CAP, vnDay } from "../../src/SkyWar/skyWarExpedition.js";
 import { PVP_CAP } from "../../src/SkyWar/skyWarArena.js";
 
@@ -99,6 +100,7 @@ export function publicUser(u) {
     // ải viễn chinh đã qua + lượt thưởng lặp lại còn lại hôm nay
     helpers: cleanOwned(u.helpers), equip: cleanEquip(u.equip, u.helpers),
     planes: cleanPlanes(u.planes), alloc: cleanAlloc(u.alloc, u.planes), scrap: u.scrap ?? 0, shards: u.shards ?? 0,
+    cosOwn: cleanCosOwn(u.cosOwn), cos: cosOfUser(u), // trang phục đã mua / đang mặc
     pvpLeft: Math.max(0, PVP_CAP - (u.pvp?.day === vnDay() ? u.pvp?.n ?? 0 : 0)),
     rank: { r1: rankRec(u.rank?.r1), r2: rankRec(u.rank?.r2) }, frame: u.frame ?? null,
     exped: { cleared: u.exped?.cleared ?? 0, replaysLeft: Math.max(0, REPLAY_CAP - (u.exped?.day === vnDay() ? u.exped?.n ?? 0 : 0)) },

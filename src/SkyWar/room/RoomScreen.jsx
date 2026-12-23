@@ -12,13 +12,13 @@ import { MAPS } from "../skyWarMaps";
 import { startMatch, setCfgField, setCfgAll, pickShip, setTeam, setTeamColor, randomTeams, setRoomOpen, MAX_PLAYERS } from "../skyWarService";
 import SkyWarSettings from "../SkyWarSettings";
 import PlanePicker from "../PlanePicker";
-import PixelSprite from "../PixelSprite";
 import MusicButton from "../MusicButton";
 import { MapArt, CrownIcon } from "../SkyWarArt";
 import UserAvatar from "../../components/UserAvatar";
 import { ControlsHelp } from "./ControlsHelp";
 import ChatBox from "../social/ChatBox";
 import Modal from "../hub/Modal";
+import CosmeticBay, { ShipLook } from "../shop/CosmeticBay";
 
 /** Luật có khác mặc định không (phòng đổi luật thì sau này không tính EXP / vàng) */
 const customRules = cfg => Object.keys(DEFAULT_CFG).some(k => !["map", "mode", "colorL", "colorR"].includes(k) && cfg[k] !== DEFAULT_CFG[k]);
@@ -45,7 +45,7 @@ function Slot({ p, me, host, ship, compact }) {
         {host && <span className="sw-bay-host" title="Chủ phòng"><CrownIcon /></span>}
       </div>
       <div className="sw-bay-plane">
-        <PixelSprite sheet="ship" i={ship} scale={compact ? 1.5 : 2.5} />
+        <ShipLook ship={ship} gear={p.gear} scale={compact ? 1.5 : 2.5} />
         <span className="sw-bay-kind">{p.online === false ? "Mất kết nối" : kindOf(ship).name}</span>
       </div>
       <span className="sw-sr">{shipName(ship)}{me ? ", là bạn" : ""}{host ? ", chủ phòng" : ""}</span>
@@ -55,7 +55,7 @@ function Slot({ p, me, host, ship, compact }) {
 
 export default function RoomScreen({ roomId, myRole, meta, onLeave }) {
   const [chat, setChat] = useState(false);
-  const [modal, setModal] = useState(null); // null | "rules" | "plane" | "help"
+  const [modal, setModal] = useState(null); // null | "rules" | "plane" | "help" | "cos"
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const players = meta.players || {};
@@ -162,7 +162,7 @@ export default function RoomScreen({ roomId, myRole, meta, onLeave }) {
       <section className="sw-room-plane sw-panel" aria-label="Máy bay của bạn">
         <h2 className="sw-room-h">MÁY BAY</h2>
         <div className="sw-room-jet" style={{ "--pc": lookOfShip(mine).body }}>
-          <PixelSprite sheet="ship" i={mine} scale={4} />
+          <ShipLook ship={mine} gear={players[myRole]?.gear} scale={4} />
         </div>
         <b className="sw-room-jet-name">{shipName(mine)}</b>
         <p className="sw-room-jet-note">{cfg.classes ? kindOf(mine).note : "Trận này mọi máy bay như nhau."}</p>
@@ -180,7 +180,10 @@ export default function RoomScreen({ roomId, myRole, meta, onLeave }) {
             })}
           </div>
         )}
-        <button className="sw-btn sw-btn-block" onClick={() => setModal("plane")}>Đổi máy bay</button>
+        <div className="sw-room-jet-btns">
+          <button className="sw-btn" onClick={() => setModal("plane")}>Đổi máy bay</button>
+          <button className="sw-btn" onClick={() => setModal("cos")} title="Đổi sơn và vệt bay (chỉ đồ đã mua)">Trang phục</button>
+        </div>
       </section>
 
       {/* ── Dưới ── */}
@@ -207,6 +210,12 @@ export default function RoomScreen({ roomId, myRole, meta, onLeave }) {
       {modal === "plane" && (
         <Modal title="Chọn máy bay" wide onClose={() => setModal(null)}>
           <PlanePicker players={players} role={myRole} cfg={cfg} onPick={s => { saveShipLocal(s); pickShip(roomId, myRole, s, cfg); }} />
+        </Modal>
+      )}
+      {modal === "cos" && (
+        <Modal title="Trang phục" wide className="sw-wear-modal" onClose={() => setModal(null)}>
+          <h2 className="sw-room-h">Trang phục</h2>
+          <CosmeticBay quick ship={mine} />
         </Modal>
       )}
       {modal === "help" && (
