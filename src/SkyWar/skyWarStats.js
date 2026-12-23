@@ -58,3 +58,10 @@ export function summarize(stats, mid, roles, round = null) {
   }
   return rows;
 }
+
+/** Điểm "nổi bật" để chọn người chơi hay nhất trận: mạng hạ nặng ký nhất, rồi hỗ trợ, sát thương, trừ nhẹ khi chết */
+export const mvpScore = r => r.kills * 3 + r.assists * 1.5 + r.dmg / 50 - r.deaths * 0.5;
+/** Xếp hạng cả trận theo mvpScore (hoà thì ai hạ nhiều hơn, rồi sát thương) → mảng role, người đầu là MVP */
+export function mvpOrder(rows) {
+  return rows.slice().sort((a, b) => mvpScore(b) - mvpScore(a) || b.kills - a.kills || b.dmg - a.dmg).map(r => r.role);
+}

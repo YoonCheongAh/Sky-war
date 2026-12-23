@@ -27,7 +27,7 @@ function hits(b, x, y) {
   return false;
 }
 
-export default function HubIsland({ onPick, interactive = true, focusId = null, hintId = null }) {
+export default function HubIsland({ onPick, interactive = true, focusId = null, hintId = null, badges = null }) {
   const canvas = useRef(null);
   const hoverRef = useRef(null);
   const [hover, setHover] = useState(null);
@@ -76,6 +76,7 @@ export default function HubIsland({ onPick, interactive = true, focusId = null, 
                 onMouseEnter={() => setHover(b.id)} onFocus={() => setHover(b.id)} onBlur={() => setHover(null)}
                 onClick={() => onPick?.(b)} aria-label={b.locked ? `${b.name}, chưa mở` : hintId === b.id ? `${b.name}, gợi ý cho người mới` : b.name}>
                 {b.locked && <LockIcon />}{b.name}
+                {badges?.[b.id] && <em className="sw-badge sw-plaque-badge" aria-label="có thưởng chờ nhận">!</em>}
                 {/* mới: chỉ đường cho người mới vào lần đầu */}
                 {hintId === b.id && <span className="sw-plaque-hint" aria-hidden="true">Mới chơi? Tập ở đây trước!</span>}
               </button>

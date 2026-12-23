@@ -70,6 +70,7 @@ export const onChat = fn => on("chat", fn);
 export const onDm = fn => on("dm", fn);
 export const onInvite = fn => on("invite", fn);
 export const onSocial = fn => on("social", fn);
+export const onGuild = fn => on("guild", fn);
 
 /** Nghe trạng thái phòng (phòng chờ + ván đấu) */
 export function listenSkyMeta(roomId, cb) {

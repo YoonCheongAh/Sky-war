@@ -23,6 +23,7 @@ import * as match from "./match.js";
 import { recordMatch } from "./history.js";
 import { goOnline, goOffline, connsOf, sendTo } from "./presence.js";
 import { cleanText, saveDm } from "./social.js";
+import { guildSay } from "./guild.js";
 import { coopCfg, coopProblem, COOP_MAX } from "./coop.js";
 import { stageOf, canPlay } from "../../src/SkyWar/skyWarExpedition.js";
 
@@ -451,6 +452,14 @@ function socialCmd(conn, m, reply, fail, now) {
   if (m.t === "chat") {
     const text = cleanText(m.text);
     if (!text) return reply({ ok: true }), true;
+    if (m.ch === "guild") {
+      // chat bang: lưu vào bang rồi gửi tới mọi thành viên đang online
+      conn.chatAt = now;
+      guildSay(from, text)
+        .then(({ msg, to }) => { for (const id of to) sendTo(id, { t: "chat", ch: "guild", ...msg }); reply({ ok: true }); })
+        .catch(e => fail(e?.message || "Chưa gửi được."));
+      return true;
+    }
     let targets = null, ch = null;
     if (m.ch === "party" && conn.party) { targets = conn.party.members; ch = "party"; }
     else if (m.ch === "room" && conn.room) { targets = [...conn.room.conns.values()]; ch = "room"; }
@@ -552,7 +561,8 @@ function payPvp(room) {
     if (!p?.uid || !p.online) continue; // tự thoát giữa chừng thì không nhận
     const won = sideOf(role) === sky.matchWinner;
     const party = !!p.party && roles.some(r => r !== role && room.players[r]?.party === p.party);
-    grantPvp(p.uid, { won, kills: kills[role] ?? 0, party })
+    const hits = roles.reduce((n, r) => n + (r === role || room.stats?.[r]?.mid !== mid ? 0 : room.stats[r].hits?.[role] ?? 0), 0);
+    grantPvp(p.uid, { won, kills: kills[role] ?? 0, party, hits })
       .then(reward => { if (room.sky?.mid === mid) { room.sky.pvp = { rewards: { ...room.sky.pvp?.rewards, [role]: reward } }; room.metaDirty = true; } })
       .catch(e => { if (room.sky?.mid === mid) { room.sky.pvp = { rewards: { ...room.sky.pvp?.rewards, [role]: { error: e?.message || "Không cộng được thưởng." } } }; room.metaDirty = true; } });
   }

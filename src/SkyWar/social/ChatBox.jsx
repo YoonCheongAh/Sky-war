@@ -1,15 +1,19 @@
-/* Khung chat trong tổ bay (ch="party") hoặc phòng chờ / phòng ải (ch="room"). Tin không lưu lại: chỉ người đang ở đó thấy */
+/* Khung chat trong tổ bay (ch="party"), phòng chờ / phòng ải (ch="room") hoặc bang (ch="guild").
+   Tổ / phòng không lưu tin: chỉ người đang ở đó thấy. Bang lưu 50 tin gần nhất, truyền vào seed */
 import { useEffect, useRef, useState } from "react";
 import { onChat, sendChat } from "../skyWarService";
 import { useSocial } from "./SocialContext";
 
-export default function ChatBox({ ch, className = "" }) {
+const EMPTY = { party: "Chat với tổ bay ở đây.", room: "Chat với mọi người trong phòng.", guild: "Chưa có tin nào. Chào cả bang đi!" };
+const LABEL = { party: "Chat tổ bay", room: "Chat phòng", guild: "Chat bang" };
+
+export default function ChatBox({ ch, seed = null, className = "" }) {
   const s = useSocial();
-  const [list, setList] = useState([]);
+  const [list, setList] = useState(() => seed ?? []);
   const [text, setText] = useState("");
   const [err, setErr] = useState("");
   const box = useRef(null);
-  useEffect(() => onChat(m => { if (m.ch === ch) setList(l => [...l, m].slice(-40)); }), [ch]);
+  useEffect(() => onChat(m => { if (m.ch === ch) setList(l => [...l, m].slice(-50)); }), [ch]);
   useEffect(() => { box.current?.scrollTo(0, box.current.scrollHeight); }, [list.length]);
   const send = async e => {
     e.preventDefault();
@@ -20,8 +24,8 @@ export default function ChatBox({ ch, className = "" }) {
   };
   return (
     <div className={`sw-chat ${className}`}>
-      <div className="sw-chat-list" ref={box} aria-live="polite" aria-label={ch === "party" ? "Chat tổ bay" : "Chat phòng"}>
-        {!list.length && <p className="sw-chat-empty">{ch === "party" ? "Chat với tổ bay ở đây." : "Chat với mọi người trong phòng."}</p>}
+      <div className="sw-chat-list" ref={box} aria-live="polite" aria-label={LABEL[ch]}>
+        {!list.length && <p className="sw-chat-empty">{EMPTY[ch]}</p>}
         {list.map((m, i) => (
           <p key={`${m.at}-${i}`} className={m.from.id === s?.uid ? "me" : ""}><b>{m.from.name}:</b> {m.text}</p>
         ))}

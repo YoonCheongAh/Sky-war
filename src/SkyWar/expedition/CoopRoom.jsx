@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { useSocial } from "../social/SocialContext";
 import SocialLayer from "../social/SocialLayer";
+import { QuestGain } from "../MatchMvp";
 import ChatBox from "../social/ChatBox";
 import { useAuth } from "../../auth/AuthContext";
 import Stage from "../hub/Stage";
@@ -99,6 +100,7 @@ function CoopResult({ sky, players, myRole, isHost, onLeave, roomId }) {
                   {mine.up > 0 && <strong>Lên cấp {mine.level}!</strong>}
                 </>
               )}
+            <QuestGain q={mine?.q} />
           </div>
         )}
         <p className="sw-card-sub" role="status">

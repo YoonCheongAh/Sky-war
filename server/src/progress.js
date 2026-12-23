@@ -14,6 +14,8 @@
      expRun   { id, stage, at, ship, loot }    vé của lượt vào ải đang chơi (mỗi tài khoản một vé), kèm bảng rơi đã gieo
      pvp      { day, n }                       số trận ghép đã nhận thưởng hôm đó (giờ VN)
      rank     { r1, r2: { rt, n, w, best, shots, hits } }  điểm rank từng chế độ, số trận/thắng, điểm cao nhất, đạn bắn/trúng trong trận rank
+     quests   { v, day, list, swap, chest }    nhiệm vụ ngày (skyWarQuests.js)
+     guild / gpts                              bang đang ở + điểm đã góp tuần này (guild.js)
 
    Vàng và mảnh chỉ trừ/cộng bằng một lệnh cập nhật có điều kiện (đủ vàng, đúng cấp, đúng vé)
    nên bấm hai lần, mở hai tab hay gửi lại yêu cầu cũng không bị trừ hay cộng hai lần.
@@ -28,6 +30,9 @@ import { KINDS } from "../../src/SkyWar/skyWarTeams.js";
 import { cosOf, cleanCos, cleanCosOwn } from "../../src/SkyWar/skyWarCosmetics.js";
 import { pvpReward, PVP_CAP } from "../../src/SkyWar/skyWarArena.js";
 import { RANK_MODES, RANK_START, rankRec } from "../../src/SkyWar/skyWarRank.js";
+import { questsFor, questEvent, questDef, swapQuest, stageEvent, allGot, rollChest } from "../../src/SkyWar/skyWarQuests.js";
+import { GUILD_PTS } from "../../src/SkyWar/skyWarGuild.js";
+import { addGuildPts } from "./guild.js";
 import { gearOf, equipCap, activeHelpers, cleanPlanes, cleanAlloc, allocOk, planeUpCost, PLANE_MAX_LV } from "../../src/SkyWar/skyWarHangar.js";
 import {
   stageOf, canPlay, stageReward, withBonus, stageMinMs, RUN_MAX_MS, REPLAY_CAP, vnDay, rollLoot, lootTotal,
@@ -66,6 +71,7 @@ export async function levelHelper(uid, { id } = {}) {
     { returnDocument: "after" },
   );
   if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi ở nơi khác, thử lại nhé.");
+  if (lv > 0) return withQuests(uid, res, { up: 1 });
   // thuê trợ thủ mà còn ô trống thì mang theo luôn
   if (lv === 0) {
     const equip = cleanEquip(res.equip, res.helpers);
@@ -126,7 +132,7 @@ export async function levelPlane(uid, { kind } = {}) {
     { returnDocument: "after" },
   );
   if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi ở nơi khác, thử lại nhé.");
-  return res;
+  return withQuests(uid, res, { up: 1 });
 }
 
 /* ── Trang phục ── */
@@ -198,7 +204,9 @@ export async function finishRun(uid, { run, stage } = {}, now = Date.now()) {
     { returnDocument: "after" },
   );
   if (!res) throw new AuthError(409, "Lượt chơi này đã nhận thưởng rồi.");
-  return { user: res, reward: pay.reward };
+  if (!pay.reward.capped) addGuildPts(uid, GUILD_PTS.stage, now).catch(e => console.error("[guild]", e.message));
+  const q = await bumpQuests(uid, stageEvent(n), now);
+  return { user: q.length ? (await getUser(uid)) ?? res : res, reward: { ...pay.reward, q } };
 }
 
 /** Thưởng qua ải n của một tài khoản: lần đầu đủ, chơi lại giảm, hết lượt trong ngày thì không có gì */
@@ -230,16 +238,20 @@ export async function grantCoop(uid, { stage, loot, ship }, now = Date.now()) {
   // so khớp exped cũ: hai lần cộng đồng thời (hiếm) không đè lên nhau
   const res = await c.findOneAndUpdate({ _id: u._id, exped: u.exped ?? { $exists: false } }, pay.update, { returnDocument: "after" });
   if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi, thưởng chưa được cộng.");
-  return { reward: pay.reward, cleared: pay.cleared };
+  if (!pay.reward.capped) addGuildPts(uid, GUILD_PTS.stage + GUILD_PTS.coop, now).catch(e => console.error("[guild]", e.message));
+  const q = await bumpQuests(uid, stageEvent(n, true), now);
+  return { reward: { ...pay.reward, q }, cleared: pay.cleared };
 }
 
 /* ── Đấu thường: thưởng trận ghép (máy chủ gọi khi trận ghép kết thúc, mỗi người một lần) ── */
-export async function grantPvp(uid, { won, kills, party }, now = Date.now()) {
+export async function grantPvp(uid, { won, kills, party, hits = 0 }, now = Date.now()) {
   const c = col();
   const u = await mustUser(uid);
   const today = vnDay(now);
   const used = u.pvp?.day === today ? u.pvp?.n ?? 0 : 0;
-  if (used >= PVP_CAP) return { gold: 0, exp: 0, capped: true, left: 0, level: u.level ?? 1, up: 0 };
+  // nhiệm vụ ngày vẫn tính cả khi hết lượt thưởng
+  const q = await bumpQuests(uid, { play: 1, win: won ? 1 : 0, kill: kills, hit: hits }, now);
+  if (used >= PVP_CAP) return { gold: 0, exp: 0, capped: true, left: 0, level: u.level ?? 1, up: 0, q };
   const reward = pvpReward({ won, kills, party });
   const lv = addExp(u.level ?? 1, u.exp ?? 0, reward.exp);
   const res = await c.findOneAndUpdate(
@@ -248,7 +260,8 @@ export async function grantPvp(uid, { won, kills, party }, now = Date.now()) {
     { returnDocument: "after" },
   );
   if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi, thưởng chưa được cộng.");
-  return { ...reward, capped: false, left: PVP_CAP - used - 1, level: lv.level, up: lv.up };
+  addGuildPts(uid, GUILD_PTS.play + (won ? GUILD_PTS.win : 0), now).catch(e => console.error("[guild]", e.message));
+  return { ...reward, capped: false, left: PVP_CAP - used - 1, level: lv.level, up: lv.up, q };
 }
 
 /** Hết trận rank: cộng/trừ điểm (delta do rooms.js tính theo Elo) + số trận, thắng, đạn bắn/trúng. Một lệnh cập nhật nguyên tử */
@@ -266,4 +279,74 @@ export async function grantRank(uid, mode, { delta, won, shots, hits }) {
   }], { returnDocument: "after" });
   if (!res) throw new AuthError(401, "Tài khoản không còn tồn tại.");
   return rankRec(res.rank?.[mode]);
+}
+
+/* ── Nhiệm vụ ngày ── */
+
+/** Điều kiện so khớp bản nhiệm vụ đã lưu (v), để hai lần ghi cùng lúc không đè nhau */
+const qCond = u => (u.quests ? { "quests.v": u.quests.v ?? 0 } : { quests: { $exists: false } });
+
+/** Cộng tiến độ nhiệm vụ theo sự kiện. Trả về các nhiệm vụ vừa tăng [{ text, n, need, done }]. Lỗi thì bỏ qua (không chặn thưởng chính) */
+export async function bumpQuests(uid, ev, now = Date.now()) {
+  try {
+    for (let k = 0; k < 4; k++) {
+      const u = await getUser(String(uid));
+      if (!u) return [];
+      const { q, changed } = questEvent(questsFor(u.quests, String(u._id), vnDay(now)), ev);
+      if (!changed.length) return [];
+      const r = await col().updateOne({ _id: u._id, ...qCond(u) }, { $set: { quests: q } });
+      if (r.matchedCount) return changed.map(({ text, n, need, done }) => ({ text, n, need, done }));
+    }
+  } catch (e) { console.error("[quests]", e.message); }
+  return [];
+}
+/** Sau một thao tác có tính nhiệm vụ: cộng rồi trả bản tài khoản mới nhất */
+async function withQuests(uid, doc, ev) {
+  const q = await bumpQuests(uid, ev);
+  return q.length ? (await getUser(String(uid))) ?? doc : doc;
+}
+
+/** Nhận thưởng nhiệm vụ thứ i (đã đủ tiến độ, chưa nhận) */
+export async function claimQuest(uid, { i } = {}, now = Date.now()) {
+  const u = await mustUser(uid);
+  const q = questsFor(u.quests, String(u._id), vnDay(now));
+  const it = q.list[Number(i)];
+  if (!it) throw new AuthError(400, "Không có nhiệm vụ này.");
+  if (it.got) throw new AuthError(400, "Đã nhận thưởng nhiệm vụ này rồi.");
+  if (it.n < it.need) throw new AuthError(400, "Nhiệm vụ chưa xong.");
+  const rw = questDef(it.id).reward;
+  const list = q.list.map((x, k) => (k === Number(i) ? { ...x, got: true } : x));
+  const lv = addExp(u.level ?? 1, u.exp ?? 0, rw.exp);
+  const res = await col().findOneAndUpdate({ _id: u._id, ...qCond(u) },
+    { $inc: { gold: rw.gold, scrap: rw.scrap }, $set: { level: lv.level, exp: lv.exp, quests: { ...q, v: q.v + 1, list } } },
+    { returnDocument: "after" });
+  if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi ở nơi khác, thử lại nhé.");
+  addGuildPts(uid, GUILD_PTS.quest, now).catch(e => console.error("[guild]", e.message));
+  return { user: res, reward: { ...rw, shards: 0, up: lv.up, level: lv.level } };
+}
+
+/** Mở rương khi đã nhận đủ thưởng 3 nhiệm vụ hôm nay */
+export async function openQuestChest(uid, now = Date.now()) {
+  const u = await mustUser(uid);
+  const q = questsFor(u.quests, String(u._id), vnDay(now));
+  if (q.chest) throw new AuthError(400, "Hôm nay đã mở rương rồi.");
+  if (!allGot(q)) throw new AuthError(400, "Nhận thưởng đủ 3 nhiệm vụ để mở rương.");
+  const rw = rollChest();
+  const lv = addExp(u.level ?? 1, u.exp ?? 0, rw.exp);
+  const res = await col().findOneAndUpdate({ _id: u._id, ...qCond(u) },
+    { $inc: { gold: rw.gold, scrap: rw.scrap, shards: rw.shards }, $set: { level: lv.level, exp: lv.exp, quests: { ...q, v: q.v + 1, chest: true } } },
+    { returnDocument: "after" });
+  if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi ở nơi khác, thử lại nhé.");
+  addGuildPts(uid, GUILD_PTS.chest, now).catch(e => console.error("[guild]", e.message));
+  return { user: res, reward: { ...rw, up: lv.up, level: lv.level } };
+}
+
+/** Đổi một nhiệm vụ chưa xong (mỗi ngày một lần) */
+export async function swapDaily(uid, { i } = {}, now = Date.now()) {
+  const u = await mustUser(uid);
+  const { q, err } = swapQuest(questsFor(u.quests, String(u._id), vnDay(now)), Number(i));
+  if (err) throw new AuthError(400, err);
+  const res = await col().findOneAndUpdate({ _id: u._id, ...qCond(u) }, { $set: { quests: q } }, { returnDocument: "after" });
+  if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi ở nơi khác, thử lại nhé.");
+  return res;
 }

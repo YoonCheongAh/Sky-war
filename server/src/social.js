@@ -16,6 +16,7 @@ import { isOnline, sendTo, connsOf } from "./presence.js";
 import { RANK_MODES, rankRec, rankAcc, tierOf } from "../../src/SkyWar/skyWarRank.js";
 import { frameOf, wornFrame } from "../../src/SkyWar/skyWarProfile.js";
 import { gearOf, cleanPlanes } from "../../src/SkyWar/skyWarHangar.js";
+import { guildName } from "./guild.js";
 
 export const FRIEND_MAX = 100;
 const REQ_MAX = 50;
@@ -51,6 +52,7 @@ export async function profile(id) {
   return {
     ...card(u), stats: { matches: 0, wins: 0, kills: 0, deaths: 0, ...u.stats }, rank: rankOf(u),
     exped: { cleared: u.exped?.cleared ?? 0 }, planes: cleanPlanes(u.planes), helpers: g.h, createdAt: u.createdAt,
+    guild: await guildName(u.guild).catch(() => null),
   };
 }
 

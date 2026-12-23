@@ -27,6 +27,7 @@ import { FoeLibrary, WaveInfo, BookIcon, InfoIcon } from "./FoeBook";
 import { createExpRoom, joinSkyRoom } from "../skyWarService";
 import CoopRoom from "./CoopRoom";
 import SocialLayer from "../social/SocialLayer";
+import { QuestGain } from "../MatchMvp";
 import { StageDot, StageFlag } from "./MapMarks";
 import { nodesOf, regionsOf, ART_W, ART_H, ART_OX, ART_OY, mapArtUrl, cloudArtUrl } from "./exMapArt";
 
@@ -236,6 +237,7 @@ function ResultCard({ n, result, onNext, onRetry, onMap }) {
                   {reward.up > 0 && <strong>Lên cấp {reward.level}!</strong>}
                 </>
               ))}
+            <QuestGain q={reward?.q} />
           </div>
         )}
         <div className="sw-card-actions">

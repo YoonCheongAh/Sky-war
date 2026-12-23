@@ -180,6 +180,33 @@ export function AuthProvider({ children }) {
     return d.reward;
   }, [token]);
 
+  /** Nhiệm vụ ngày: nhận thưởng nhiệm vụ i / mở rương / đổi nhiệm vụ i → { user, reward } */
+  const quest = useMemo(() => {
+    const post = async (path, body) => { const d = await apiCall("POST", path, body, token); setUser(d.user); return d; };
+    return {
+      claim: i => post("/quest/claim", { i }),
+      chest: () => post("/quest/chest", {}),
+      swap: i => post("/quest/swap", { i }),
+    };
+  }, [token]);
+
+  /** Bang hội: mọi lệnh trả về { guild, applied?, user } (máy chủ gửi kèm bang mới nhất) */
+  const guild = useMemo(() => {
+    const post = async (op, body = {}) => { const d = await apiCall("POST", `/guild/${op}`, body, token); if (d.user) setUser(d.user); return d; };
+    return {
+      view: () => apiCall("GET", "/guild", undefined, token),
+      list: q => apiCall("GET", `/guilds?q=${encodeURIComponent(q ?? "")}`, undefined, token),
+      create: body => post("create", body),
+      apply: id => post("apply", { id }),
+      unapply: id => post("unapply", { id }),
+      review: (id, ok) => post("review", { id, ok }),
+      leave: () => post("leave"),
+      kick: id => post("kick", { id }),
+      role: (id, role) => post("role", { id, role }),
+      edit: body => post("edit", body),
+    };
+  }, [token]);
+
   /* Xã hội: bảng xếp hạng, hồ sơ, bạn bè, tin nhắn riêng, khung chân dung */
   const social = useMemo(() => ({
     top: mode => apiCall("GET", `/top?mode=${mode}`, undefined, token),
@@ -210,8 +237,8 @@ export function AuthProvider({ children }) {
     displayName: user?.name ?? "",
     avatar: user?.avatar || DEFAULT_AVATAR,
     register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar, retry,
-    levelHelper, equipHelpers, levelPlane, setPlaneAlloc, startExpedition, finishExpedition, social, setFrame, buyCos, wearCos,
-  }), [social, setFrame, setPlaneAlloc, buyCos, wearCos, user, initializing, config, meError, retry, register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar,
+    levelHelper, equipHelpers, levelPlane, setPlaneAlloc, startExpedition, finishExpedition, social, setFrame, buyCos, wearCos, quest, guild,
+  }), [quest, guild, social, setFrame, setPlaneAlloc, buyCos, wearCos, user, initializing, config, meError, retry, register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar,
     levelHelper, equipHelpers, levelPlane, startExpedition, finishExpedition]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

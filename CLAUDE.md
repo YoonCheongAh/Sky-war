@@ -91,7 +91,7 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
   - Xưởng có 2 tab: "Máy bay" (cộng điểm, class `sw-hg-*`) và "Trợ thủ" (`shop/HelperBay.jsx`, class `sw-wing-*`, người dùng muốn trang trang bị riêng ở Xưởng): 2 ô hai bên máy bay, bấm ô rồi bấm trợ thủ để lắp / đổi chỗ, lưu ngay qua `equipHelpers`. Khung dưới danh sách thuê / nâng cấp trợ thủ đang xem (`shop/HelperUpgrade.jsx`, dùng chung với Cửa hàng; người dùng muốn nâng được ngay ở Xưởng): bấm thẻ đã thuê = lắp + xem, nút "Nâng" trên thẻ = nâng ngay một cấp (người dùng báo nút chỉ để xem thì như không có tác dụng), thẻ chưa thuê = xem để thuê. Cửa hàng có nút "Sắp xếp đội" mở thẳng tab này (`place.tab`).
   - Tên class dễ trùng: `.sw-plane`, `.sw-pcard`, `.sw-bay`, `.sw-crew-*` đã có ở `skyWarStyles.js` / `hubStyles.js`; đặt class mới phải grep trước.
   - Giới hạn cân bằng có test: 2 trợ thủ cấp tối đa < 30%; máy bay Lv10 + 2 trợ thủ tối đa < 60% (máu × tốc độ bắn × sát thương).
-- Tài khoản thêm `helpers`, `equip`, `planes`, `alloc`, `scrap`, `shards`, `exped`, `expRun`, `rank` (mô tả đầu `server/src/progress.js`), `friends`, `freqIn`, `freqOut`, `frame` (`server/src/social.js`).
+- Tài khoản thêm `helpers`, `equip`, `planes`, `alloc`, `scrap`, `shards`, `exped`, `expRun`, `rank`, `quests` (mô tả đầu `server/src/progress.js`), `friends`, `freqIn`, `freqOut`, `frame` (`server/src/social.js`), `guild`, `gpts` (`server/src/guild.js`).
 
 ## Trang phục (sơn + vệt bay)
 - Người dùng duyệt từ phác thảo (23/12/2026): sơn **Sa mạc, Băng tuyết, Hoàng kim, Rồng lửa, Bóng ma, Pha lê** và 5 vệt bay **Khói trắng, Vệt lửa, Tia điện, Cầu vồng, Bụi sao**. Đã loại: màu bạc / Thép xước (trùng tông máy bay xám của quái), Rằn ri rừng, Chiến hổ, Đêm neon, Kẹo dẻo, Cá mập, Máy bay giấy, Cướp biển. 4 chiến cơ mới phác lần 1 (Ưng Tỉa, Chuồn Chuồn, Dơi Đêm, Song Đuôi) bị chê: phải sáng tạo, tạo hình đẹp hơn.
@@ -99,6 +99,18 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 - Tài khoản `cosOwn`, `cos`; lệnh `POST /cos/buy` (`buyCos`, có điều kiện đủ vàng + chưa có), `POST /cos/wear` (`setCos`, chỉ đồ đã mua). Gear thêm `c` (`gearOf` → `cosOfUser`); AuthContext gửi lại vé khi đổi `cos`.
 - Vẽ: `skyWarCosArt.js`. Sơn = tô lại bản xám của chính sprite (chỉ số ship + 12) theo mức sáng, dựng một lần vào `cached`; sơn động có vài khung (Hoàng kim 16, Bóng ma 3, Pha lê 4). Máy bay mặc sơn có **viền màu phe** 2px (`drawPlane`). Vệt bay vẽ theo `p.tail` (`pushTrail` → `pushTail`), thay vệt khí trắng mặc định; Rồng lửa / Bóng ma thêm tàn lửa / khói ma. Trong trận lấy qua `lookWear` (SkyWarGame).
 - Giao diện: `shop/CosmeticBay.jsx` (class `sw-wear-*`) ở Cửa hàng quầy "Trang phục" và Xưởng tab "Trang phục" (mua + mặc), bản `quick` (chỉ đồ đã mua) trong hộp thoại ở phòng chờ (`RoomScreen`), phòng ải cùng nhau (`CoopRoom`) và bảng chọn ải (nút cạnh tiêu đề "Máy bay"). `ShipLook` vẽ máy bay mặc sơn trong ghế phòng chờ.
+
+## Nhiệm vụ ngày, bang hội, tổng kết trận ghép (23/12/2026)
+- **Nhiệm vụ ngày** (toà "Nhiệm vụ" ở sảnh, hộp thoại `quests/QuestPanel.jsx`): luật ở `skyWarQuests.js` (thuần, test `tests/quests.test.js`). Người dùng chọn 3 nhiệm vụ/ngày + rương khi nhận đủ (có `CHEST_SHARD_P` = 30% ra 1 mảnh trợ thủ), đổi được 1 nhiệm vụ chưa xong mỗi ngày.
+  - Bốc theo mã tài khoản + ngày VN (`rollQuests`), nên chưa lưu vẫn biết nhiệm vụ hôm nay. Mỗi ngày 1 nhiệm vụ PvP + 2 nhiệm vụ chơi một mình được (game ít người online).
+  - `users.quests = { v, day, list, swap, chest }`. Máy chủ ghi có điều kiện `quests.v` (`bumpQuests` thử lại tối đa 4 lần). Sự kiện: `grantPvp` (play/win/kill/hit, vẫn tính khi hết lượt thưởng), `finishRun` / `grantCoop` (`stageEvent`: số quái theo ải gốc), nâng máy bay / trợ thủ (`up`).
+  - Lệnh `POST /quest/claim|chest|swap`. `publicUser` trả `quests` (đã có chữ + thưởng). Phần thưởng trận ghép / ải gửi kèm `q` (nhiệm vụ vừa tăng), hiện bằng `QuestGain` (`MatchMvp.jsx`). Sảnh hiện chấm "!" trên biển toà khi có thưởng chờ (`questReady`, prop `badges` của HubIsland).
+- **Bang hội** (toà "Bang hội" → màn `guild/GuildScreen.jsx`, class `sw-gd-*`): luật `skyWarGuild.js`, máy chủ `server/src/guild.js`, collection `guilds`. Người dùng chọn: lập bang cần Lv10 + 2.000 vàng, tối đa 20 người; có điểm bang + bảng xếp hạng bang (không làm cấp bang / quỹ / huy hiệu tự chọn).
+  - Chức vụ chủ / phó (tối đa 3) / thành viên. Phó duyệt đơn và đuổi thành viên; chủ đổi chức, nhường chủ, sửa giới thiệu, bật "ai cũng vào được". Chủ rời thì phó (hoặc người vào sớm nhất) lên, bang trống thì giải tán.
+  - Điểm tuần (`vnWeek`, tuần bắt đầu 0h thứ Hai VN) `GUILD_PTS`: trận ghép +2 (thắng +3), qua ải +3 (cùng nhau +2), nhận nhiệm vụ +5, mở rương +10. Chỉ cộng khi phần thưởng chính không bị hết lượt. `users.gpts {wk, n, g}` = phần góp.
+  - Chat bang qua WS `chat` với `ch: "guild"` (`guildSay` lưu 50 tin trong bang). Máy chủ gửi `{ t: "guild" }` khi bang đổi → màn tải lại (`onGuild`).
+  - Bảng xếp hạng thêm tab "Bang hội" (`GET /top?mode=guild`); hồ sơ hiện tên bang.
+- **Tổng kết trận ghép**: cuối trận ghép / rank có dải "Nổi bật nhất trận" (`MatchMvp.jsx`, xếp theo `mvpScore` trong `skyWarStats.js`) + thứ hạng của mình trong trận.
 
 ## Bản đồ có cơ chế riêng
 - 6 map: `hills canyon frost neon` (chỉ khác hình) + `volcano` (Hoả Sơn) + `storm` (Mắt Bão), người dùng muốn map khác nhau về lối chơi chứ không chỉ đồ hoạ.
@@ -115,7 +127,7 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 - **Hồ sơ + khung chân dung** (`skyWarProfile.js`, `social/ProfileCard.jsx`): bấm tên/ảnh mở hồ sơ (hạng, chính xác, trận, mạng hạ, ải, máy bay, trợ thủ). Khung mở theo cấp 10, qua chương 1 / 2, 200 mạng, chính xác ≥ 35% sau 500 phát rank, từng bậc rank; `POST /me/frame` kiểm `ok(p)`.
 - **Bạn bè + chat** (người dùng chọn: kết bạn + mời vào tổ, nhắn riêng, chat tổ/phòng; **không** có kênh thế giới): server `social.js` (bạn bè `friends/freqIn/freqOut`, tin riêng collection `dms`, 100 tin gần nhất), `presence.js` (ai online), lệnh WS `chat` / `dm` / `invite` trong `socialCmd` (`rooms.js`). Client `social/` (`SocialProvider` bọc ở SkyWarShell, mỗi màn tự đặt `<SocialLayer/>` để hộp thoại nằm trong Stage).
   - `SocialProvider` gọi `connect()` ngay khi có phi công: WebSocket vốn chỉ mở khi có lệnh đầu tiên, người ngồi ở sảnh sẽ bị tính offline, bạn bè không mời được.
-- Bảng xếp hạng `GET /top?mode=r1|r2|lv` (top 50 + thứ hạng của mình), toà "Bảng xếp hạng" ở sảnh.
+- Bảng xếp hạng `GET /top?mode=r1|r2|lv|guild` (top 50 + thứ hạng của mình), toà "Bảng xếp hạng" ở sảnh.
 
 ## Đấu thường (ghép tự do, danh sách phòng)
 - Luật dùng chung ở `src/SkyWar/skyWarArena.js` (`MM_FULL`=4, `PARTY_MAX`=4, `MM_WAIT_MS`=45s, `MM_WINS`=5, `PVP_CAP`=10, `PARTY_BONUS`=0.15, `pvpReward`, `modeLock`, `teamMatch`, `soloMatch`), có test `tests/arena.test.js`. Mọi chế độ mặc định thắng 5 ván (người dùng yêu cầu).
@@ -124,7 +136,7 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 - Thưởng (người dùng hạ vàng): thắng 60 vàng/60 EXP, thua 20/30, +4/+4 mỗi mạng (tối đa 5), +15% khi có người cùng tổ trong trận. Chỉ trận ghép (`payPvp` → `progress.grantPvp`, đếm `users.pvp {day, n}`), khi có người thắng đủ ván; người đã thoát không nhận, người ở lại vẫn nhận (người dùng bỏ luật "trận bỏ dở không thưởng"). Phòng tuỳ chọn không thưởng (chống cày bằng tài khoản phụ). Tài khoản trả thêm `pvpLeft`.
 - Client: `arena/QueueScreen.jsx` (màn tổ bay: ghế, nhập mã tổ, chọn chế độ, bảng thưởng, radar; nhận tin `party` / `queue` / `matched` rồi mở `SkyWarApp` với mã phòng), `arena/RoomList.jsx` (hộp thoại từ "Đấu thường" ở sảnh). Thưởng hiện trong bảng hết trận (`PvpReward` trong SkyWarGame).
 - Phòng tập: menu Esc → "Thử trợ thủ (drone)" (`shop/DroneTester.jsx`), lắp drone bất kỳ cấp bất kỳ qua `testGear` (`skyWarHangar.js`, ép máy bay ≥ Lv5 để đủ 2 ô); "Về đồ của tôi" trả lại đồ thật.
-- Mời bạn vào tổ / phòng ải: nút trong màn tổ bay và phòng ải (danh sách bạn online). Chưa làm: bảng tổng kết riêng cho trận ghép.
+- Mời bạn vào tổ / phòng ải: nút trong màn tổ bay và phòng ải (danh sách bạn online).
 
 ## Hiệu năng (đã tối ưu)
 - Canvas trận vẽ cố định 1280×720 (`dpr = 1`), trình duyệt phóng lên bằng `image-rendering:pixelated`. Trước đó nhân theo devicePixelRatio, màn dpr 2 phải tô 2560×1440 và máy không GPU tụt còn ~44 fps.
@@ -160,5 +172,6 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 7. ✅ Hai map có cơ chế riêng (Hoả Sơn, Mắt Bão) + chương 2.
 
 8. ✅ Trang phục (6 sơn + 5 vệt bay) mua ở Cửa hàng / Xưởng, đổi nhanh ở phòng chờ và ải.
+9. ✅ Nhiệm vụ ngày + rương, bang hội (điểm tuần, bảng xếp hạng bang, chat bang), tổng kết trận ghép.
 
 Đang phác: chiến cơ loại mới (người dùng chưa ưng bản 1). Ý tưởng sau: quầy "Máy bay"/"Vật phẩm" trong cửa hàng (đang để nút "Sắp có", người dùng đang bí ý tưởng vì ít art; đã gợi ý hướng ít cần vẽ), thêm map cơ chế riêng, chương 3.

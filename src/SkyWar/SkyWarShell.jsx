@@ -30,6 +30,7 @@ import ShopScreen from "./shop/ShopScreen";
 import HangarScreen from "./shop/HangarScreen";
 import SkyWarApp from "./SkyWarApp";
 import QueueScreen from "./arena/QueueScreen";
+import GuildScreen from "./guild/GuildScreen";
 import { SocialProvider } from "./social/SocialContext";
 
 /** Nạp đủ 3 font (chữ, tiêu đề, số) trong màn tải: vào sảnh không bị nháy đổi font */
@@ -141,6 +142,7 @@ function screen(place, setPlace) {
   const toHub = () => setPlace({ screen: "hub" });
   if (place.screen === "expedition") return <ExpeditionApp key={place.n ?? 0} coopCode={place.coopCode} onExit={toHub} />;
   if (place.screen === "shop") return <Stage bg="#262c42" label="Cửa hàng"><ShopScreen onExit={toHub} onBay={() => setPlace({ screen: "hangar", tab: "helper" })} /></Stage>;
+  if (place.screen === "guild") return <Stage bg="#262c42" label="Bang hội"><GuildScreen onExit={toHub} /></Stage>;
   if (place.screen === "hangar") return <Stage bg="#262c42" label="Xưởng máy bay"><HangarScreen key={place.tab ?? "plane"} tab={place.tab} onExit={toHub} /></Stage>;
   if (place.screen === "queue" || place.screen === "rank") {
     return (

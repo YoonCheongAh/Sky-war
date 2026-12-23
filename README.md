@@ -29,6 +29,9 @@ Vào game là tới sảnh đảo. Bấm vào từng toà nhà để vào khu t�
   - Quái rơi hai loại mảnh riêng. **Mảnh sắt** phổ thông, quái nào cũng rơi (quái thường 2–3, tinh anh 5–8, trùm 20–30), dùng nâng máy bay. **Mảnh trợ thủ** hiếm (quái thường 3%, tinh anh 8%, trùm chắc chắn 1 mảnh), dùng nâng trợ thủ. Qua ải mới được giữ, thua hay bỏ ải thì mất.
 - **Xưởng máy bay:** nâng từng kiểu máy bay (nặng / cân bằng / cơ động) từ Lv1 lên Lv10 bằng vàng + mảnh sắt. Mỗi lần lên cấp được 3 điểm để tự cộng vào máu, sát thương, tốc bắn, tốc bay hoặc đạn; mỗi chỉ số có giới hạn số lần cộng theo kiểu máy bay (hạng nặng cộng máu được nhiều lần, cơ động thì tốc bắn / tốc bay). Đặt lại điểm miễn phí. Lv1 có ô trợ thủ thứ nhất, Lv5 mở ô thứ hai.
 - **Cửa hàng:** 13 trợ thủ là máy bay nhỏ (drone) bay kèm hai bên cánh, mỗi chiếc một dáng theo vai trò (tấn công, hỗ trợ, tiện ích, kinh tế). Thuê bằng vàng, nâng cấp 1–10 bằng vàng + mảnh trợ thủ. Trợ thủ cộng chỉ số (máu, tốc độ bắn, sát thương...) hoặc làm vật phẩm mạnh hơn (bình máu hồi thêm, khiên đỡ thêm...), có tác dụng ở mọi chế độ. Mang theo tối đa 2 trợ thủ; ô nào bay theo tuỳ cấp của máy bay đang lái.
+- **Nhiệm vụ ngày:** mỗi ngày 3 nhiệm vụ (một cái đấu người, hai cái chơi một mình được), nhận vàng + EXP + mảnh sắt, nhận đủ thì mở rương (30% ra mảnh trợ thủ). Đổi được một nhiệm vụ chưa xong mỗi ngày.
+- **Bang hội:** lập bang (Lv10 + 2.000 vàng, tối đa 20 người), xin vào / duyệt đơn, phó bang, chat bang. Thành viên đánh trận, qua ải, làm nhiệm vụ là bang có điểm tuần; có bảng xếp hạng bang.
+- **Tổng kết trận ghép:** người nổi bật nhất trận, thứ hạng của bạn, nhiệm vụ vừa tăng.
 - **Trang phục:** 6 bộ sơn (Sa mạc, Băng tuyết, Hoàng kim, Rồng lửa, Bóng ma, Pha lê) và 5 vệt bay kèm lửa động cơ (Khói trắng, Vệt lửa, Tia điện, Cầu vồng, Bụi sao). Chỉ đổi hình, không đổi chỉ số. Mua bằng vàng (400–4.000) ở Cửa hàng hoặc Xưởng, mua một lần dùng cho cả 3 kiểu máy bay; mỗi kiểu nhớ bộ sơn riêng, vệt bay dùng chung. Đổi nhanh trong phòng chờ, phòng ải và bảng chọn ải. Máy bay mặc đồ có viền màu phe để vẫn biết ai phe nào.
 - **Phòng tập:** bay một mình, bắn mục tiêu, thả vật phẩm để thử, chỉnh chỉ số tuỳ ý. Menu Esc có "Thử trợ thủ (drone)": lắp bất kỳ drone nào ở cấp bất kỳ để xem tác dụng, không tốn gì.
 
@@ -74,7 +77,7 @@ Máy chủ cần MongoDB để có tài khoản. Không đặt `MONGODB_URI` th�
 | `npm run build` | Build ra thư mục `dist` |
 | `npm run preview` | Xem thử bản đã build |
 | `npm run lint` | Kiểm tra code |
-| `npm test` | Chạy test (luật chung, trợ thủ, xưởng máy bay, trang phục, ải viễn chinh, bảng rơi, AI quái, ghép trận) |
+| `npm test` | Chạy test (luật chung, trợ thủ, xưởng máy bay, trang phục, nhiệm vụ ngày, bang hội, ải viễn chinh, bảng rơi, AI quái, ghép trận) |
 
 ## Máy chủ game
 
@@ -112,6 +115,8 @@ API của máy chủ (HTTP, JSON; các đường cần vé gửi `Authorization:
 | `GET /me/matches` | 20 trận gần nhất |
 | `POST /shop/helper`, `POST /me/equip` | Thuê / nâng cấp trợ thủ, chọn trợ thủ mang theo |
 | `POST /cos/buy`, `POST /cos/wear` | Mua trang phục / vệt bay, mặc đồ đã mua |
+| `POST /quest/claim`, `/quest/chest`, `/quest/swap` | Nhận thưởng nhiệm vụ ngày, mở rương, đổi nhiệm vụ |
+| `GET /guild`, `GET /guilds?q=`, `POST /guild/*` | Bang hội: xem, tìm, lập, xin vào, duyệt, rời, đuổi, đổi chức, sửa |
 | `POST /hangar/plane` | Nâng cấp một kiểu máy bay |
 | `POST /hangar/alloc` | Cộng / đặt lại điểm chỉ số của một kiểu máy bay |
 | `POST /exped/start`, `POST /exped/finish` | Vào ải (nhận vé + bảng rơi), báo qua ải (nhận vàng, EXP, mảnh) |
@@ -143,6 +148,8 @@ src/
     skyWarPhysics.js       luật dùng chung với máy chủ (va chạm, đạn, vật phẩm)
     skyWarHelpers.js       trợ thủ: hiệu ứng theo cấp, giá, ô mang theo (dùng chung với máy chủ)
     skyWarHangar.js        cấp máy bay, giá nâng, chỉ số trận = kiểu + cấp + trợ thủ (dùng chung với máy chủ)
+    skyWarQuests.js        nhiệm vụ ngày: bốc nhiệm vụ, tiến độ, thưởng, rương (dùng chung với máy chủ)
+    skyWarGuild.js         bang hội: tên, chức vụ, quyền, điểm tuần (dùng chung với máy chủ)
     skyWarCosmetics.js     trang phục / vệt bay: danh sách, giá, kiểm đồ đã mua (dùng chung với máy chủ); skyWarCosArt.js vẽ
     skyWarDroneShapes.js   dáng + màu drone trợ thủ; skyWarDroneArt.js vẽ và cho bay kèm trong trận
     skyWarExpedition.js    các ải, quái, thưởng, bảng rơi mảnh, thời gian tối thiểu (dùng chung với máy chủ)

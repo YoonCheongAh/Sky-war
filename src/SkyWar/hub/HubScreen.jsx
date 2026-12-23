@@ -14,6 +14,8 @@ import { Edges } from "./Stage";
 import RoomList from "../arena/RoomList";
 import { useSocial } from "../social/SocialContext";
 import SocialLayer from "../social/SocialLayer";
+import QuestPanel from "../quests/QuestPanel";
+import { questReady } from "../skyWarQuests";
 import { FramedAvatar, TierIcon } from "../social/SocialArt";
 import { RANK_MODES, rankRec, tierOf } from "../skyWarRank";
 
@@ -58,6 +60,7 @@ export default function HubScreen({ onGo }) {
   const [acc, setAcc] = useState(false);
   const [arena, setArena] = useState(false);
   const [list, setList] = useState(false);
+  const [quests, setQuests] = useState(false);
   const toastTimer = useRef(0);
 
   const say = useCallback(text => {
@@ -75,6 +78,7 @@ export default function HubScreen({ onGo }) {
     if (b.locked) { say(`${b.name}: sắp ra mắt!`); return; }
     if (b.id === "arena") setArena(true);
     else if (b.id === "podium") social.openTop();
+    else if (b.id === "quests") setQuests(true);
     else if (b.screen) onGo({ screen: b.screen });
   };
   const join = () => {
@@ -91,7 +95,7 @@ export default function HubScreen({ onGo }) {
   const rankName = tier.label;
   return (
     <div className="sw-hubscreen">
-      <HubIsland onPick={pick} hintId={newbie ? "hangar" : null} />
+      <HubIsland onPick={pick} hintId={newbie ? "hangar" : null} badges={{ quests: questReady(user?.quests) }} />
 
       {/* đổi: thanh trên/dưới, thông báo và hộp thoại bám mép cửa sổ thay vì mép khung 16:9 */}
       <Edges>
@@ -141,6 +145,7 @@ export default function HubScreen({ onGo }) {
       {arena && <ArenaMenu onClose={() => setArena(false)} onCustom={() => { setArena(false); onGo({ screen: "custom" }); }}
         onQueue={() => { setArena(false); onGo({ screen: "queue" }); }} onList={() => { setArena(false); setList(true); }} />}
       {list && <RoomList onClose={() => setList(false)} onJoin={id => { setList(false); onGo({ screen: "custom", joinCode: id }); }} />}
+      {quests && <QuestPanel onClose={() => setQuests(false)} />}
       {acc && <AccountModal mode="account" onMode={() => {}} onClose={() => setAcc(false)} />}
       </Edges>
       <SocialLayer />

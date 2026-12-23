@@ -6,6 +6,7 @@
              username: chữ thường, duy nhất (tài khoản đăng nhập bằng mật khẩu)
              googleSub: mã tài khoản Google, duy nhất (đăng nhập bằng Gmail)
              Một tài khoản có thể có cả hai: đăng nhập cách nào cũng vào cùng một chỗ.
+   guilds  — bang hội (xem guild.js)
    matches — mỗi trận đã xong { mid, room, at, mode, rounds, winner, players: [{ uid?, name, side, won, kills, deaths, assists }] }
 
    Không có MONGODB_URI (lúc phát triển) hoặc mất kết nối: máy chủ vẫn chạy nhưng không đăng nhập được,
@@ -22,6 +23,7 @@ export const dbReady = () => !!db;
 export const users = () => db?.collection("users") ?? null;
 export const matches = () => db?.collection("matches") ?? null;
 export const dms = () => db?.collection("dms") ?? null;
+export const guilds = () => db?.collection("guilds") ?? null;
 
 async function ensureIndexes() {
   const u = db.collection("users");
@@ -36,6 +38,10 @@ async function ensureIndexes() {
   await u.createIndex({ "rank.r2.rt": -1 });
   await u.createIndex({ level: -1, exp: -1 });
   await db.collection("dms").createIndex({ pair: 1, at: -1 });
+  const g = db.collection("guilds");
+  await g.createIndex({ key: 1 }, { unique: true });
+  await g.createIndex({ "pts.wk": 1, "pts.n": -1 });
+  await g.createIndex({ apps: 1 });
 }
 
 /** Kết nối (thử lại sau 30 giây nếu lỗi). Không chặn máy chủ game khởi động */

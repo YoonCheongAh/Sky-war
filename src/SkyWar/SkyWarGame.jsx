@@ -47,6 +47,7 @@ import { loadSprites, spritesReady } from "./skyWarSprites";
 import PixelSprite from "./PixelSprite";
 import ItemIcon from "./ItemIcon";
 import MatchStats, { WinPips, RestartWipe } from "./MatchStats";
+import MatchMvp, { QuestGain } from "./MatchMvp";
 import { TrophyIcon, SpeakerIcon, PilotIcon, YouIcon, BitIcon } from "./SkyWarArt";
 import { DEFAULT_CFG, normCfg, resetCfg, ammoCap, loadSavedCfg, saveCfgLocal, saveShipLocal } from "./skyWarConfig";
 import SkyWarSettings from "./SkyWarSettings";
@@ -168,6 +169,7 @@ function PvpReward({ r }) {
             {r.up > 0 && <strong>Lên cấp {r.level}!</strong>}
           </>
         )}
+      <QuestGain q={r?.q} />
     </div>
   );
 }
@@ -1642,6 +1644,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
               {sky.matchWinner === mySide ? `${teams ? "Phe bạn" : "Bạn"} vô địch!` : sky.matchWinner ? `${sideName(sky.matchWinner)} vô địch!` : "Trận đấu kết thúc"}
             </h2>
             {board}
+            {meta?.mm && <MatchMvp stats={stats} mid={sky.mid ?? null} roles={Object.keys(sky.alive ?? {})} nameOf={nameOf} colorOf={r => lookIn(sky, players, r).body} myRole={myRole} />}
             {meta?.mm && <PvpReward r={sky.pvp?.rewards?.[myRole]} />}
             {meta?.ranked && <RankResult r={sky.rank?.res?.[myRole]} mode={meta.ranked} />}
             {cantRematch && <p className="sw-card-sub">Chưa chơi lại được: {cantRematch.toLowerCase()}</p>}

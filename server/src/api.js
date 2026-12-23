@@ -26,6 +26,12 @@
      GET   /friends                                            bạn bè + lời mời nhận / đã gửi (cần vé)
      POST  /friends/add     { name } · /friends/accept { id } · /friends/drop { id }   (cần vé)
      GET   /dm?with=id                                         100 tin nhắn gần nhất với một người bạn (cần vé)
+     POST  /quest/claim { i } · /quest/swap { i } · /quest/chest   nhận thưởng / đổi nhiệm vụ ngày / mở rương (cần vé)
+     GET   /guild                                              bang của mình (thành viên, đơn, chat) hoặc các đơn đã gửi (cần vé)
+     GET   /guilds?q=…                                         tìm bang / bang mạnh tuần này
+     POST  /guild/create { name, note, open } · /guild/apply { id } · /guild/unapply { id } · /guild/review { id, ok }
+           /guild/leave · /guild/kick { id } · /guild/role { id, role } · /guild/edit { note?, open? }   (cần vé)
+     GET   /top?mode=guild                                     bảng xếp hạng bang theo điểm tuần
 
    Vé gửi bằng header  Authorization: Bearer <token>
 ───────────────────────────────────────────── */
@@ -33,7 +39,8 @@ import { dbReady, pingDb, matches } from "./db.js";
 import { AuthError, register, login, loginGoogle, setPassword, setPilot, checkPilot, setAvatar, getUser, readToken, signToken, publicUser } from "./auth.js";
 import { ObjectId } from "mongodb";
 import { top, profile, setFrame, friends, addFriend, acceptFriend, dropFriend, history } from "./social.js";
-import { levelHelper, setEquip, levelPlane, setAlloc, startRun, finishRun, buyCos, setCos } from "./progress.js";
+import { levelHelper, setEquip, levelPlane, setAlloc, startRun, finishRun, buyCos, setCos, claimQuest, openQuestChest, swapDaily } from "./progress.js";
+import { guildView, listGuilds, topGuilds, createGuild, applyGuild, unapplyGuild, reviewApp, leaveGuild, kickMember, setGuildRole, editGuild } from "./guild.js";
 
 const BODY_MAX = 8 * 1024;
 const AUTH_PER_MIN = 20; // mỗi IP được thử đăng nhập / đăng ký chừng này lần mỗi phút
@@ -170,9 +177,32 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
         const done = await finishRun(uid, body);
         return send(res, 200, { user: publicUser(done.user), reward: done.reward }), true;
       }
+      if (method === "POST" && path.startsWith("/quest/")) {
+        const uid = await needUid(req);
+        if (busy(uid)) throw new AuthError(429, "Bấm chậm lại một chút nhé.");
+        const body = await readBody(req);
+        if (path === "/quest/swap") return send(res, 200, { user: publicUser(await swapDaily(uid, body)) }), true;
+        const done = path === "/quest/claim" ? await claimQuest(uid, body) : path === "/quest/chest" ? await openQuestChest(uid) : null;
+        if (done) return send(res, 200, { user: publicUser(done.user), reward: done.reward }), true;
+      }
+      if (path === "/guild" && method === "GET") return send(res, 200, await guildView(await needUid(req))), true;
+      if (path === "/guilds" && method === "GET") return send(res, 200, await listGuilds(url.searchParams.get("q") ?? "")), true;
+      if (method === "POST" && path.startsWith("/guild/")) {
+        const uid = await needUid(req);
+        if (busy(uid)) throw new AuthError(429, "Bấm chậm lại một chút nhé.");
+        const body = await readBody(req);
+        const ops = { create: createGuild, apply: applyGuild, unapply: unapplyGuild, review: reviewApp, leave: leaveGuild, kick: kickMember, role: setGuildRole, edit: editGuild };
+        const op = ops[path.slice(7)];
+        if (op) {
+          const out = await op(uid, body);
+          const user = await getUser(uid);
+          return send(res, 200, { ...(out && !out._id ? out : {}), user: user && publicUser(user), ...(await guildView(uid)) }), true;
+        }
+      }
       if (path === "/top" && method === "GET") {
         let uid = null;
         try { uid = bearer(req) ? await needUid(req) : null; } catch { /* vé hỏng: vẫn xem được bảng */ }
+        if (url.searchParams.get("mode") === "guild") return send(res, 200, await topGuilds(uid)), true;
         const mode = ["r1", "r2", "lv"].includes(url.searchParams.get("mode")) ? url.searchParams.get("mode") : "r1";
         return send(res, 200, await top(mode, uid)), true;
       }

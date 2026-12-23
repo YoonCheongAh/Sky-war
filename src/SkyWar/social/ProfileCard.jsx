@@ -50,6 +50,7 @@ export default function ProfileCard({ id }) {
             <div>
               <h2>{p.name}</h2>
               <p><span className="sw-num">Lv {p.level}</span>{mine ? " · Hồ sơ của bạn" : p.online ? <> · <b className="sw-on">Đang online</b></> : " · Offline"}</p>
+              {p.guild && <p className="sw-prof-guild">Bang <b>{p.guild}</b></p>}
               {!mine && user && (
                 <div className="sw-prof-act">
                   {s.isFriend(p.id) ? <button className="sw-btn sw-btn-sm" onClick={() => s.openFriends(p.id)}>Nhắn tin</button>
