@@ -10,7 +10,7 @@ const FILL_MS = 1800;
 
 /** Ô ván thắng. fresh: ván vừa thắng → "hold" còn để trống (đang phát lại), "fill" thì đổ màu.
  *  was: vừa chơi lại → số ô của trận trước, tắt dần từ phải sang */
-export function WinPips({ wins, need, fresh = null, was = 0 }) {
+export function WinPips({ wins, need, fresh = null, was = 0, num = false }) {
   const lit = fresh ? wins - 1 : wins;
   return (
     <span className="sw-pips" aria-hidden="true">
@@ -18,6 +18,7 @@ export function WinPips({ wins, need, fresh = null, was = 0 }) {
         <span key={i} className={i < lit ? "on" : fresh === "fill" && i === lit ? "new" : i < was ? "drain" : ""}
           style={i < was ? { animationDelay: `${0.3 + (was - 1 - i) * 0.1}s` } : undefined} />
       ))}
+      {num && <b>{lit}/{need}</b>}
     </span>
   );
 }

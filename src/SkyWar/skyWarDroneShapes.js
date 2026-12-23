@@ -62,23 +62,25 @@ export const DRONE_DROP = 12;   // thấp hơn tâm máy bay
 export const DRONE_TRAIL = 10;  // lùi ngược hướng bay
 export const DRONE_GAP = 48;    // khoảng cách tối thiểu tới tâm máy bay
 export const DRONE_BAND = [-4, 30]; // khoảng dọc cho phép so với tâm (nhãn ở trên từ −40, ở dưới từ +40)
-export const DRONE_EDGE = 14;   // drone không ra khỏi màn hình quá mức này
-export const DRONE_STACK = 38;  // sát mép: drone bên đó sang phía trong, xếp ngoài drone kia
+export const DRONE_EDGE = 38;   // tâm drone cách mép khung ít nhất chừng này (màn trận có thể bị cắt tới 24px mỗi bên)
+export const DRONE_STACK = 38;  // sát mép: hai drone cùng một phía, chiếc ngoài cách chiếc trong chừng này
+export const DRONE_HYST = 26;   // phải rời mép thêm chừng này drone mới về chỗ cũ (khỏi đảo bên liên tục)
 
-/** Drone thứ i đứng phía nào (−1 trái, 1 phải): sát mép màn hình thì chuyển vào trong. px = x máy bay, w = bề rộng màn */
-export function droneSide(i, px, w) {
-  const side = i === 0 ? -1 : 1;
-  if (px == null || !w) return side;
-  const x = px + side * (DRONE_SIDE + DRONE_TRAIL);
-  return x < DRONE_EDGE || x > w - DRONE_EDGE ? -side : side;
+/** Máy bay đang sát mép nào: −1 trái, 1 phải, 0 không. px = x máy bay, w = bề rộng màn, was = kết quả khung trước */
+export function droneEdge(px, w, was = 0) {
+  const need = DRONE_SIDE + DRONE_TRAIL + DRONE_EDGE;
+  if (px < need + (was === -1 ? DRONE_HYST : 0)) return -1;
+  if (px > w - need - (was === 1 ? DRONE_HYST : 0)) return 1;
+  return 0;
 }
 
-/** Khoảng lệch đích của drone thứ i so với tâm máy bay (x = px) hướng a (radian), lúc t (giây): { x, y, side } */
-export function droneOffset(i, a, t, px, w) {
-  const home = i === 0 ? -1 : 1;
-  const side = droneSide(i, px, w);
+/** Khoảng lệch đích của drone thứ i (trong n chiếc) so với tâm máy bay hướng a (radian), lúc t (giây): { x, y, side }.
+    edge: kết quả droneEdge. Sát mép thì drone phía đó vòng vào trong, đứng sát máy bay; chiếc vốn ở trong dạt ra ngoài
+    nhường chỗ, nên hai chiếc không bay cắt qua nhau. */
+export function droneOffset(i, a, t, edge = 0, n = 2) {
+  const home = i === 0 ? -1 : 1, side = edge ? -edge : home;
   const bob = Math.sin(t * 3.2 + i * 2.1) * 3;
-  const x = side * (DRONE_SIDE + (side !== home ? DRONE_STACK : 0)) - Math.cos(a) * DRONE_TRAIL;
+  const x = side * (DRONE_SIDE + (edge && n > 1 && side === home ? DRONE_STACK : 0)) - Math.cos(a) * DRONE_TRAIL;
   const y = DRONE_DROP - Math.sin(a) * DRONE_TRAIL * 0.6 + bob;
   return { ...keepOffset({ x, y }, side), side };
 }

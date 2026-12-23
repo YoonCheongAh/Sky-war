@@ -11,7 +11,7 @@ import { EMOTE_COLORS, emoteOf } from "./skyWarEmotes";
 import { paintCity } from "./skyWarCity";
 import { drawScene } from "./skyWarAmbient";
 import { W, H, MAX_HP, SHIELD_R, ITEM_TYPES } from "./skyWarPhysics.js";
-import { skinImg, skinAlpha, pushTail } from "./skyWarCosArt";
+import { skinImg, skinAlpha, auraImg, AURA_SIZE, pushTail, drawCosBullet } from "./skyWarCosArt";
 
 // luật vật lý nằm ở skyWarPhysics.js (máy chủ dùng chung); xuất lại để chỗ cũ vẫn import từ đây
 export * from "./skyWarPhysics.js";
@@ -103,12 +103,6 @@ export function drawWeather(g, map, t, calm) {
       y = c * H - t * (30 + a * 50);
       sw = sh = a > 0.75 ? 4 : 2;
       alpha = 0.45 + 0.45 * Math.abs(Math.sin(t * 4 + i * 1.7));
-    } else if (w.kind === "gale") { // sợi mây xé theo gió
-      x = b * W + t * (160 + a * 140);
-      y = c * H + t * 24 + Math.sin(t * 0.8 + i) * 8;
-      sw = 10 + Math.floor(a * 5) * 4;
-      sh = 2;
-      alpha = 0.18 + b * 0.22;
     } else if (w.kind === "rain") {
       x = b * W - t * 60;
       y = c * H + t * (420 + a * 160);
@@ -206,8 +200,9 @@ export function drawTrail(g, p, rgb) {
   });
 }
 
-function blitShip(g, img, x, y, a, ship) {
-  const k = 32 * SHIP_FIT[ship % 12];
+/** grow: ảnh to hơn khung 32×32 bao nhiêu lần (quầng màu) */
+function blitShip(g, img, x, y, a, ship, grow = 1) {
+  const k = 32 * SHIP_FIT[ship % 12] * grow;
   g.save();
   g.translate(x, y);
   g.rotate(a + Math.PI / 2); // sprite gốc hướng lên
@@ -226,11 +221,10 @@ export function drawShadow(g, p, colors, alpha = 1) {
 export function drawPlane(g, p, colors, t, alpha = 1) {
   const skin = colors.skin && skinImg(colors.ship, colors.skin, t);
   if (alpha > 0 && skin) {
-    // mặc trang phục: viền màu phe quanh thân để vẫn biết ai phe nào
-    const a = alpha * skinAlpha(colors.skin, t);
-    g.globalAlpha = a;
-    const rim = silhouette("ship", colors.ship, colors.body);
-    for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) blitShip(g, rim, p.x + dx, p.y + dy, p.a, colors.ship);
+    // mặc trang phục: quầng màu người chơi / phe ở ngoài thân, bộ sơn giữ nguyên màu
+    g.globalAlpha = alpha;
+    blitShip(g, auraImg(colors.ship, colors.body), p.x, p.y, p.a, colors.ship, AURA_SIZE / 32);
+    g.globalAlpha = alpha * skinAlpha(colors.skin, t);
     blitShip(g, skin, p.x, p.y, p.a, colors.ship);
     g.globalAlpha = 1;
   } else if (alpha > 0) {
@@ -334,7 +328,8 @@ const BULLET_ROWS = [
   ".oooo.",
 ];
 export function drawBullet(g, b, colors) {
-  const { body, dark } = colors;
+  const { body, dark, skin } = colors;
+  if (skin && drawCosBullet(g, b, skin, body)) return;
   const img = fromRows(`bullet${body}`, BULLET_ROWS, { o: INK, w: "#ffffff", c: body, d: dark });
   g.save();
   g.translate(b.x, b.y);

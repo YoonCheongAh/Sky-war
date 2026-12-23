@@ -46,33 +46,41 @@ export const BIOMES = {
     pine: pal(["#2f5a6b", "#417383", "#eef6ff"]),
     trunk: rgb("#5b4a55"), ink: rgb("#263a5c"),
   },
-  // "nước" là sông dung nham: càng xa bờ càng nóng sáng; bờ là vỏ đá nguội
+  // đất bazan giữa biển dung nham. "nước" = dung nham (mép sáng → giữa sẫm); `scoria` = vùng đất đỏ xen kẽ
   volcano: {
-    water: pal(["#6a2626", "#c2402a", "#e8642e", "#ff8f3a", "#ffb84d"]),
-    ground: pal(["#3f3740", "#473e48", "#504650", "#5a4f59"]),
-    tuft: pal(["#332b34", "#ff7a3a"]),
-    shore: pal(["#241c24", "#2e252e", "#383039"]),
-    bank: pal(["#1e1620", "#2a1e24", "#3a2228"]),
-    path: pal(["#5e5258", "#6e6066"]),
-    scree: pal(["#352d36", "#40363f"]),
-    flowers: pal(["#ff9a3c", "#ffc85a", "#d9542f"]),
-    tree: [pal(["#2a2329", "#3a3138", "#4b4049"]), pal(["#2a2329", "#3a3138", "#4b4049"])],
-    pine: pal(["#2a2329", "#3a3138", "#4b4049"]),
-    trunk: rgb("#2a2329"), ink: rgb("#1e1620"),
+    water: pal(["#f2913c", "#c44a2a", "#a83a25", "#963222", "#882c20"]),
+    crust: pal(["#4a2229", "#6e3230", "#5c2a2c"]),
+    ground: pal(["#6d5466", "#745a6c", "#7b6072", "#836879"]),
+    tuft: pal(["#604859", "#937a88"]),
+    shore: pal(["#8a3428", "#3f2636", "#4a3042"]), glow: rgb("#ff7a35"),
+    path: pal(["#8a6a72", "#a5858a"]),
+    scree: pal(["#442d3f", "#503649"]),
+    flowers: pal(["#ff8a3d", "#ffc04a", "#c8452a"]),
+    tree: [pal(["#442d3f", "#553a4d", "#6e5062"]), pal(["#442d3f", "#553a4d", "#6e5062"])],
+    pine: pal(["#442d3f", "#553a4d", "#6e5062"]),
+    trunk: rgb("#33202e"), ink: rgb("#22141f"),
   },
-  // "nước" là biển mây nhìn từ trên cao; đất là các đảo bay, vách đá lộ ra phía nam
+  scoria: {
+    ground: pal(["#7d5660", "#845c65", "#8b636a", "#936b70"]),
+    tuft: pal(["#6d4852", "#a57f80"]),
+    shore: pal(["#8a3428", "#4c2834", "#5e323c"]), rim: rgb("#5e323c"),
+  },
+  // mắt bão nhìn từ trên: xoáy mây tím than quanh khoảng trời sáng; đất là phế tích bay
   sky: {
-    water: pal(["#eef6ff", "#cfe4f7", "#a9cdee", "#8dbbe6", "#79acdd"]),
-    ground: pal(["#7fae41", "#8db840", "#9cc545", "#abd04a"]),
-    tuft: pal(["#6f9e3a", "#c9e66e"]),
-    shore: pal(["#bfe070", "#a8d05a", "#93c04c"]),
-    bank: pal(["#806b55", "#5e4c3e", "#463a33"]),
-    path: pal(["#c9ab6b", "#e2c98a"]),
-    scree: pal(["#93a05a", "#a3ab72"]),
-    flowers: pal(["#ffffff", "#ffd84f", "#ff9eb0"]),
-    tree: [pal(["#4d7f36", "#669b3b", "#86b845"]), pal(["#3f7440", "#558d46", "#74a951"])],
-    pine: pal(["#346b45", "#4a8550", "#69a35a"]),
-    trunk: rgb("#7a5338"), ink: rgb("#35513f"),
+    swirl: pal(["#272a58", "#30356a", "#3b427c", "#4a5290", "#6069a8"]),
+    eye: pal(["#d9fff2", "#a5f0e4", "#74d6d8", "#4eb3cb", "#3f8fb8"]),
+    water: pal(["#30356a", "#30356a", "#30356a", "#30356a", "#30356a"]),
+    cliff: pal(["#8a86b8", "#6b679a", "#504c7c", "#38355e"]),
+    shadow: rgb("#171a3c"),
+    ground: pal(["#4c8479", "#579386", "#66a493", "#7bb8a2"]),
+    tuft: pal(["#44776f", "#a6dcc0"]),
+    shore: pal(["#bfeed2", "#93cfb4", "#7bb8a2"]),
+    path: pal(["#8f8db4", "#b1b0d2"]),
+    scree: pal(["#6b7a98", "#7c8baa"]),
+    flowers: pal(["#e6b8ff", "#8ff5ff", "#ffffff"]),
+    tree: [pal(["#6d4a9e", "#9166c4", "#bd94e6"]), pal(["#8a4a94", "#b565b4", "#e096d6"])],
+    pine: pal(["#2f5c7c", "#3f7894", "#62a0b2"]),
+    trunk: rgb("#4b3a5c"), ink: rgb("#22244c"),
   },
 };
 BIOMES.desert.flowers = BIOMES.desert.shore.concat(rgb("#f7d08a"));
@@ -80,6 +88,10 @@ BIOMES.desert.flowers = BIOMES.desert.shore.concat(rgb("#f7d08a"));
 export const RAIL = pal(["#6d4a42", "#8a5f4c", "#b9bfcc"]);
 export const PLANK = pal(["#8a5a3c", "#b9814e", "#d7a468", "#5b3b34"]);
 export const SLAB = pal(["#e8c191", "#d5a674", "#b78457", "#8f5f49", "#ffe6bd"]);
+/* bản đá sẫm (Hoả Sơn) và đá xanh tím (Mắt Bão) của cầu, phế tích */
+export const PLANK_ASH = pal(["#553a4d", "#8a6a72", "#a5858a", "#22141f"]);
+export const PLANK_SKY = pal(["#6b679a", "#a19fc8", "#c6c6e4", "#38355e"]);
+export const SLAB_SKY = pal(["#c6c6e4", "#a19fc8", "#8a86b8", "#504c7c", "#f0f2ff"]);
 export const FIELD = {
   wheat: pal(["#e7c052", "#d2a540", "#f4d672"]),
   green: pal(["#7fae41", "#69983a", "#96c24f"]),
@@ -91,6 +103,8 @@ const DAY = { wall: rgb("#fff0cf"), wall2: rgb("#dcc49a"), win: rgb("#6d8fb0"), 
 export const ROOFS = {
   red: { top: pal(["#e2694f", "#b94a41", "#f39a78"]), ...DAY },
   blue: { top: pal(["#5f8fc4", "#466ea3", "#8fb8df"]), ...DAY },
+  ash: { top: pal(["#8a4a55", "#653548", "#b8757a"]), wall: rgb("#c4a59c"), wall2: rgb("#957478"), win: rgb("#ffd25a"), door: rgb("#ffb04a") },
+  slate: { top: pal(["#6a7bd0", "#4c5aa8", "#a0b2f5"]), wall: rgb("#e2e6f7"), wall2: rgb("#abb1d6"), win: rgb("#ffe08a"), door: rgb("#504c7c") },
   snow: { top: pal(["#f6fbff", "#c5d8ec", "#ffffff"]), wall: rgb("#8a5f4c"), wall2: rgb("#6d4a42"), win: rgb("#ffd976"), door: rgb("#ffd976") },
 };
 
@@ -104,6 +118,9 @@ export const SHAPES = {
   barrel: { c: { a: "#b9814e", b: "#8f5c3b" }, r: ["aab", "bbb", "aab", "aab"] },
   lighthouse: { c: { r: "#e5533f", R: "#b83c36", w: "#ffffff", W: "#d5dbe6", y: "#ffe27a", k: "#4b5166" }, r: ["...r...", "..rrR..", ".yyyyy.", ".yyyyy.", "kkkkkkk", ".wwwWW.", ".wwwWW.", ".rrrRR.", ".rrrRR.", ".wwwWW.", ".wwwWW.", "rrrrRRR", "rrrrRRR", "wwwwWWW", "wwwwWWW"] },
   mill: { c: { a: "#c8694b", A: "#9d4d3f", w: "#fff4da", W: "#dcc9a3", k: "#7a5338" }, r: ["...aaA...", "..aaaAA..", ".aaaaaAA.", "..wwwWW..", "..wwwWW..", "..wwwWW..", ".wwwwWWW.", ".wwkkWWW.", ".wwkkWWW."] },
+  charred: { c: { a: "#33202e", b: "#6e5062" }, r: ["b...b..", ".b..b.b", ".ab.bb.", "..aab..", "...ab..", "...a...", "...a..."] },
+  obsidian: { c: { a: "#2a1a38", b: "#5c4080", c: "#b795e8" }, r: ["...c...", "..cb...", "..cba.c", ".ccbacb", ".cbbabb", "ccbbaba"] },
+  spark: { c: { a: "#2c7fae", b: "#5fd8f0", c: "#e4ffff" }, r: ["...c...", "..cb...", "..cba.c", ".ccbacb", ".cbbabb", "ccbbaba"] },
   fire: { c: { y: "#ffe27a", o: "#ff9c3e", r: "#d9542f", k: "#6b4536" }, r: ["..o..", ".oyo.", ".yyo.", "krork"] },
 };
 for (const s of Object.values(SHAPES)) s.c = Object.fromEntries(Object.entries(s.c).map(([k, v]) => [k, rgb(v)]));

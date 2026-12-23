@@ -101,7 +101,7 @@ test("hai trợ thủ cấp tối đa: thấy rõ khác biệt nhưng không qu�
 });
 
 test("drone bay kèm: hai bên máy bay, không chạm thân, không lên vùng tên + thanh máu", async () => {
-  const { droneOffset, keepOffset, DRONE_GAP, DRONE_BAND } = await import("../src/SkyWar/skyWarDroneShapes.js");
+  const { droneOffset, droneEdge, keepOffset, DRONE_GAP, DRONE_BAND } = await import("../src/SkyWar/skyWarDroneShapes.js");
   for (let deg = 0; deg < 360; deg += 5) {
     const a = (deg * Math.PI) / 180;
     for (const t of [0, 0.3, 0.9, 1.7]) {
@@ -116,15 +116,21 @@ test("drone bay kèm: hai bên máy bay, không chạm thân, không lên vùng 
   // đang chuyển đội hình (khoảng lệch trung gian) cũng bị đẩy ra khỏi thân và vùng nhãn
   const o = keepOffset({ x: 5, y: -60 }, 1);
   assert.ok(o.x > 0 && o.y >= DRONE_BAND[0] && Math.hypot(o.x, o.y) >= DRONE_GAP - 1e-9);
-  // sát mép phải: drone bên phải chuyển vào trong, xếp ngoài drone kia, cả hai vẫn trong màn hình
-  const W = 1280, px = W - 34;
-  for (let deg = 0; deg < 360; deg += 15) {
-    const a = (deg * Math.PI) / 180;
-    const l = droneOffset(0, a, 0, px, W), r = droneOffset(1, a, 0, px, W);
-    assert.ok(r.x < l.x && l.x < 0, `${deg}°: drone phải xếp ngoài drone trái`);
-    for (const d of [l, r]) assert.ok(px + d.x > 0 && px + d.x < W);
-    assert.ok(Math.abs(r.x - l.x) >= 26, "hai drone không chồng nhau");
+  // sát mép: drone phía đó vòng vào trong, chiếc kia dạt ra ngoài; không chồng nhau, vẫn trong màn hình
+  const W = 1280;
+  for (const [px, edge] of [[W - 34, 1], [34, -1]]) {
+    assert.equal(droneEdge(px, W), edge);
+    for (let deg = 0; deg < 360; deg += 15) {
+      const a = (deg * Math.PI) / 180;
+      const l = droneOffset(0, a, 0, edge), r = droneOffset(1, a, 0, edge);
+      for (const d of [l, r]) assert.ok(d.x * edge < 0 && px + d.x > 24 && px + d.x < W - 24, `${deg}°: ngoài màn hình`);
+      assert.ok(Math.abs(r.x - l.x) >= 26, "hai drone không chồng nhau");
+      // chỉ một drone thì luôn bay sát máy bay, không chừa chỗ cho chiếc thứ hai
+      assert.ok(Math.abs(droneOffset(0, a, 0, edge, 1).x) <= 70);
+    }
   }
-  const ml = droneOffset(0, 0, 0, 30, W);
-  assert.ok(ml.x > 0, "sát mép trái: drone trái chuyển sang phải");
+  // rung quanh ngưỡng mép không làm drone đảo bên liên tục
+  let was = 0, flips = 0;
+  for (let i = 0; i < 200; i++) { const e = droneEdge(W - 106 + Math.sin(i) * 8, W, was); if (e !== was) flips++; was = e; }
+  assert.ok(flips <= 1);
 });

@@ -18,7 +18,7 @@ function foamFrames(map, { land, dist }) {
   return cached(`foam-${map.id}`, () => {
     const n = parseInt(map.theme.foam.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255];
     return Array.from({ length: FOAM_FRAMES }, (_, f) => paintMask((x, y, i) => {
-      if (land[i] || dist[i] > 10) return null;
+      if (map.theme.biome === "sky" || land[i] || dist[i] > 10) return null; // trời thì không có sóng
       if (dist[i] < 1) return [...c, 235];
       const k = fract(f / FOAM_FRAMES + noise(x / 26, y / 26) * 2);
       if (Math.abs(dist[i] - 8 + k * 7) > 0.6 || noise(x / 7, y / 7 + 20) < 0.42) return null;
@@ -31,6 +31,7 @@ function foamFrames(map, { land, dist }) {
 function glintSpots(map, { land, dist }) {
   return cached(`glint-${map.id}`, () => {
     const list = [];
+    if (map.theme.biome === "sky") return list;
     for (let i = 0; i < 1500 && list.length < 110; i++) {
       const x = Math.floor(hash(i, 51) * (LW - 8)) + 2, y = Math.floor(hash(i, 52) * (LH - 6)) + 2;
       if (!land[y * LW + x] && dist[y * LW + x] > 9) list.push([x * PX, y * PX, hash(i, 53)]);

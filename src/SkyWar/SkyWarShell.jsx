@@ -17,6 +17,7 @@ import { SOCIAL_STYLES } from "./social/socialStyles";
 import { prepareHub } from "./hub/hubArt";
 import { MAP_IDS, getMap } from "./skyWarMaps";
 import { drawMap } from "./skyWarEngine";
+import { warmVents } from "./skyWarHazardArt";
 import { makeCanvas } from "./skyWarSprites";
 import { W, H } from "./skyWarPhysics";
 import { SEA } from "./hub/hubMap";
@@ -66,7 +67,7 @@ function useAssets() {
       // (mỗi bản đồ một nhịp để hoạt cảnh màn tải không khựng) → vào trận không bị giật khung đầu
       step("Đang dựng bản đồ…", async () => {
         const [, g] = makeCanvas(W, H);
-        for (const id of MAP_IDS) await new Promise(r => setTimeout(() => { drawMap(g, getMap(id), 0, false); r(); }, 16));
+        for (const id of MAP_IDS) await new Promise(r => setTimeout(() => { drawMap(g, getMap(id), 0, false); warmVents(getMap(id)); r(); }, 16));
       }),
     ];
     (async () => {

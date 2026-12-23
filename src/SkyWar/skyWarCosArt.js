@@ -6,6 +6,7 @@
    Bóng ma, Pha lê) có vài khung dựng sẵn. Vệt bay vẽ theo lịch sử đuôi p.tail (pushTrail ghi).
 ───────────────────────────────────────────── */
 import { sprite, cached, makeCanvas } from "./skyWarSprites";
+import { colorOf } from "./skyWarTeams";
 
 const INK = "#1a1e2e";
 const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -81,6 +82,27 @@ export function skinImg(ship, id, t = 0) {
   return cached(`skin:${id}:${ship}:${f}`, () => paintSkin(ship, id, f));
 }
 
+/** Quầng màu người chơi ôm ngoài dáng máy bay: một nét đậm rồi hai bậc nhạt dần. Không đụng vào màu bộ sơn.
+    Canvas 40×40 (dáng máy bay ở giữa, chừa 4 điểm mỗi bên) */
+export const AURA_SIZE = 40;
+export function auraImg(ship, color) {
+  return cached(`aura:${ship}:${color}`, () => {
+    const src = sprite("ship", ship).getContext("2d").getImageData(0, 0, 32, 32).data;
+    const solid = (x, y) => x >= 4 && y >= 4 && x < 36 && y < 36 && src[((y - 4) * 32 + x - 4) * 4 + 3] > 0;
+    const [c, g] = makeCanvas(AURA_SIZE, AURA_SIZE);
+    g.fillStyle = color;
+    for (let y = 0; y < AURA_SIZE; y++) for (let x = 0; x < AURA_SIZE; x++) {
+      if (solid(x, y)) continue;
+      let d = 9;
+      for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) if (solid(x + a, y + b)) d = Math.min(d, Math.hypot(a, b));
+      if (d >= 4) continue;
+      g.globalAlpha = d < 1.5 ? 1 : d < 2.9 ? 0.5 : 0.22;
+      g.fillRect(x, y, 1, 1);
+    }
+    return c;
+  });
+}
+
 /** Độ rõ thêm của bộ sơn (Bóng ma chập chờn) */
 export const skinAlpha = (id, t) => (id === "ghost" ? 0.66 + Math.sin(t * 5) * 0.16 : 1);
 
@@ -148,6 +170,49 @@ export function drawCosTrail(g, p, look, t, alpha = 1) {
   g.globalAlpha = 1;
 }
 
+/* ── Đạn của sơn sử thi ──
+   Lưới điểm (1 ký tự = 2px), đầu đạn ở trên, đuôi ở dưới. "o" = viền màu phe để vẫn biết đạn của ai.
+   Phần đầu cỡ bằng viên đạn thường: vùng trúng không đổi, chỉ thêm đuôi. Mỗi kiểu vài khung, đổi theo b.life. */
+const SHOTS = {
+  gold: { c: { a: "#fff7d0", b: "#ffd84f", c: "#f0a010", d: "#9a5c00", s: "#ffffff" }, frames: [
+    ["...oo...", "..oabo..", ".oaabbo.", ".oabbco.", ".odddco.", ".oabbco.", ".oabbco.", ".odddco.", ".oabbco.", "..obco..", "...bc...", "s..b....", "...c....", "......s.", "...b...."],
+    ["...oo...", "..oaso..", ".oasabo.", ".osabco.", ".odddco.", ".oaabco.", ".oabbco.", ".odddco.", ".oabbco.", "..obco..", "...cb...", "....b.s.", "...b....", ".s......", "....c..."],
+  ] },
+  dragon: { c: { w: "#fff6c0", y: "#ffd23f", r: "#ff7a1f", R: "#d8321a", k: "#7a1512" }, frames: [
+    ["...oo...", "..oyyo..", ".oywwyo.", "oywwwwyo", "oywwwwyo", "orywwyro", "orryyrro", ".orrrro.", "R.rryr.R", ".RryrrR.", ".RrrrR..", "..RrR.R.", "...RR...", "..k.R...", "....k..."],
+    ["...oo...", "..oyyo..", ".oywwyo.", "oywwwwyo", "oywwwwyo", "orywwyro", "orryyrro", ".orrrro.", ".Rryrr..", "R.rryrR.", "..RrrrR.", ".R.RrR..", "...RR...", "...R.k..", "...k...."],
+    ["...oo...", "..oyyo..", ".oywwyo.", "oywwwwyo", "oywwwwyo", "orywwyro", "orryyrro", ".orrrro.", "..rryrR.", ".RryrR.R", "R.RrrR..", "..RrR...", "..R.R...", "..k.....", "...k.R.."],
+  ] },
+  ghost: { c: { w: "#f4fffb", g: "#a8f0dc", G: "#5cc7b2", D: "#2f8f86", p: "#ff5fc8" }, frames: [
+    ["...oo...", "..owwo..", ".owwwwo.", "owwwwwwo", "owpwwpwo", "ogpwwpgo", "oggggggo", ".oggggo.", ".GgggG..", "..GggG..", "...GgG..", "...GG...", "..DG....", "..D.....", "...D...."],
+    ["...oo...", "..owwo..", ".owwwwo.", "owwwwwwo", "owpwwpwo", "ogpwwpgo", "oggggggo", ".oggggo.", "..GgggG.", "..GggG..", "..GgG...", "...GG...", "....GD..", ".....D..", "....D..."],
+  ] },
+  crystal: { c: { w: "#ffffff", a: "#d6f6ff", b: "#8fdcff", c: "#3fa4e8", d: "#2366b0" }, frames: [
+    ["...oo...", "...oo...", "..owao..", "..owbo..", ".owabco.", ".owabco.", "owaabcco", ".oabcdo.", ".oabcdo.", "..obdo..", "..obdo..", "...oo...", "...a....", ".w......", "....b..."],
+    ["...oo...", "...oo...", "..oawo..", "..oawo..", ".oaawbo.", ".oaabco.", "oaaawcco", ".oabcdo.", ".obbcdo.", "..obdo..", "..obdo..", "...oo...", "....b...", ".....w..", "...a...."],
+  ] },
+};
+
+/** Vẽ viên đạn theo bộ sơn. Trả về false nếu bộ sơn không có đạn riêng (bên gọi vẽ đạn thường) */
+export function drawCosBullet(g, b, skin, team) {
+  const art = SHOTS[skin];
+  if (!art) return false;
+  const f = Math.floor(Math.max(0, b.life ?? 0) * 14) % art.frames.length;
+  const img = cached(`shot:${skin}${team}${f}`, () => {
+    const rows = art.frames[f], [c, q] = makeCanvas(10, rows.length + 1), pal = { ...art.c, o: team };
+    q.fillStyle = INK; // viền mực ngoài viền phe: nổi trên mọi nền, kể cả dung nham
+    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === "o") { q.fillRect(x, y + 1, 3, 1); q.fillRect(x + 1, y, 1, 3); } }));
+    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== ".") { q.fillStyle = pal[ch]; q.fillRect(x + 1, y + 1, 1, 1); } }));
+    return c;
+  });
+  g.save();
+  g.translate(b.x, b.y);
+  g.rotate(b.a + Math.PI / 2);
+  g.drawImage(img, -10, -11, 20, img.height * 2);
+  g.restore();
+  return true;
+}
+
 /** Ảnh đứng yên của một vệt bay (dataURL) để làm ô trong cửa hàng */
 export function trailIcon(id) {
   return cached(`trailicon:${id}`, () => {
@@ -163,11 +228,15 @@ export function trailIcon(id) {
 /** Xem trước trong cửa hàng / xưởng: máy bay bay lên, vệt bay chạy xuống. st giữ lịch sử đuôi giữa các khung */
 export function drawCosPreview(g, w, h, ship, look, t, dt, st, drawPlane) {
   g.clearRect(0, 0, w, h);
-  const x = w / 2 + Math.sin(t * 1.3) * w * 0.12, y = h * 0.38;
+  const x = w / 2 + Math.sin(t * 1.3) * w * 0.12, y = h * (SHOTS[look.skin] ? 0.6 : 0.38);
   st.tail = (st.tail || []).map(([tx, ty, sd]) => [tx, ty + 150 * dt, sd]);
   st.acc = (st.acc || 0) + dt;
   if (st.acc > 0.035) { st.acc = 0; pushTail(st, x, y + 26); }
   const p = { x, y, a: -Math.PI / 2, tail: st.tail };
   drawCosTrail(g, p, look, t);
+  if (SHOTS[look.skin]) { // sơn sử thi: bắn thử đạn riêng (màu viền lấy theo màu máy bay)
+    const gap = 34, from = y - 22;
+    for (let d = (t * 120) % gap; d < from + 20; d += gap) drawCosBullet(g, { x, y: from - d, a: -Math.PI / 2, life: t }, look.skin, colorOf(ship % 4).body);
+  }
   drawPlane(g, p, { ship, ...look }, t);
 }

@@ -30,6 +30,7 @@ import {
 } from "../skyWarService";
 import { HelperFace, Scrap, Shard, Wallet } from "../shop/HelperArt";
 import { BitIcon } from "../SkyWarArt";
+import { FoeIcon, StageThreat } from "./FoeIcon";
 
 const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
 const Coin = ({ size = 3 }) => <BitIcon rows={COIN} size={size} colors={{ "#": "#b07a0c", y: "#ffbd20", w: "#fff3c4" }} />;
@@ -217,8 +218,9 @@ export default function CoopRoom({ roomId, myRole, onExit }) {
                 </select>
               </label>
             ) : <p className="sw-coop-note">Chủ phòng chọn ải. Chỉ chọn được ải cả nhóm đều đã mở.</p>}
+            <StageThreat n={n} />
             <ol className="sw-waves" aria-label="Các đợt địch">
-              {waves.map((w, i) => <li key={i}><span>Đợt {i + 1}</span><span className="sw-num">{w.length} máy bay</span></li>)}
+              {waves.map((w, i) => <li key={i}><span>Đợt {i + 1}</span><span className="sw-waves-foes">{[...w].map((code, j) => <FoeIcon key={j} code={code} />)}</span></li>)}
             </ol>
             <p className="sw-coop-note">{k > 1
               ? `${k} người: quái thường đông hơn, tinh anh và trùm trâu hơn. Bị hạ thì xem tiếp, đồng đội quét sạch đợt là bạn hồi sinh với nửa máu. Cả nhóm bị hạ là thua.`

@@ -17,7 +17,7 @@ import { lookOfShip, KINDS, COLOR_IDS } from "../skyWarTeams";
 import { helperOf, rewardBonus, SLOT_LEVELS } from "../skyWarHelpers";
 import { gearOf, planeCfg, activeHelpers, planeLvOf } from "../skyWarHangar";
 import {
-  CHAPTERS, STAGES, FOES, REPLAY_CAP, COOP_MAX, stageOf, stageLabel, stageReward, withBonus, expeditionCfg, hasBoss, hasElite, canPlay, cleanLoot, lootPreview,
+  CHAPTERS, STAGES, REPLAY_CAP, COOP_MAX, stageOf, stageLabel, stageReward, withBonus, expeditionCfg, hasBoss, hasElite, canPlay, cleanLoot, lootPreview,
 } from "../skyWarExpedition";
 import { HelperFace, Scrap, Shard, Wallet } from "../shop/HelperArt";
 import HelperBay from "../shop/HelperBay";
@@ -29,27 +29,15 @@ import CoopRoom from "./CoopRoom";
 import SocialLayer from "../social/SocialLayer";
 import { QuestGain } from "../MatchMvp";
 import { StageDot, StageFlag } from "./MapMarks";
+import { FoeIcon, Skull, EliteBadge, StageThreat } from "./FoeIcon";
 import { nodesOf, regionsOf, ART_W, ART_H, ART_OX, ART_OY, mapArtUrl, cloudArtUrl } from "./exMapArt";
 
 const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
 const Coin = ({ size = 3 }) => <BitIcon rows={COIN} size={size} colors={{ "#": "#b07a0c", y: "#ffbd20", w: "#fff3c4" }} />;
-const SKULL = [".ooooo.", "owwwwwo", "owowowo", "owwwwwo", ".owowo.", "..ooo.."];
-const Skull = () => <BitIcon rows={SKULL} size={3} colors={{ o: "#2a2f42", w: "#ffd0d8" }} />;
 const vn = n => n.toLocaleString("vi-VN");
 const mmss = ms => { const n = Math.round(ms / 1000); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`; };
 
 
-/** Biểu tượng một con quái trong đợt */
-function FoeIcon({ code }) {
-  const f = FOES[code];
-  if (f.boss) return <span className="sw-foe-ic boss" title={f.name}><Skull /></span>;
-  return (
-    <span className={`sw-foe-ic${f.elite ? " elite" : ""}${f.fire === "snipe" ? " snipe" : f.fire === "missile" ? " missile" : ""}`}
-      title={f.fire === "snipe" ? `${f.name}: ngắm tia đỏ rồi bắn tỉa` : f.fire === "missile" ? `${f.name}: bắn tên lửa đuổi` : f.name}>
-      <PixelSprite sheet="ship" i={12 + 4 * f.kind} scale={0.75} />
-    </span>
-  );
-}
 
 function StageMap({ ch, cleared, sel, onSel, ship }) {
   const NODES = nodesOf(ch), REGIONS = regionsOf(ch);
@@ -90,10 +78,11 @@ function StageMap({ ch, cleared, sel, onSel, ship }) {
           <button key={st.n} role="radio" aria-checked={sel === st.n} disabled={!open}
             className={`sw-exnode${done ? " done" : ""}${open && !done ? " next" : ""}${boss ? " boss" : hasElite(st) ? " elite" : ""}${sel === st.n ? " sel" : ""}`}
             style={{ left: x, top: y }} onClick={() => onSel(st.n)}
-            aria-label={`Ải ${stageLabel(st.n)}: ${st.name}${done ? ", đã qua" : open ? ", đang mở" : ", chưa mở"}`}>
+            aria-label={`Ải ${stageLabel(st.n)}: ${st.name}${boss ? ", ải trùm" : hasElite(st) ? ", có tinh anh" : ""}${done ? ", đã qua" : open ? ", đang mở" : ", chưa mở"}`}>
             <StageDot big={boss} />
-            <span className="sw-exnode-in">{boss ? <Skull /> : <span className="sw-num">{st.n}</span>}</span>
+            <span className="sw-exnode-in">{boss ? <Skull /> : <span className="sw-num">{st.n - base + 1}</span>}</span>
             {done && <StageFlag />}
+            {!boss && hasElite(st) && <span className="sw-exnode-elite" title="Có tinh anh"><EliteBadge /></span>}
           </button>
         );
       })}
@@ -135,7 +124,7 @@ function CoopBox({ busy, onCreate, onJoin }) {
   const ok = /^[A-Z0-9]{6}$/.test(code);
   return (
     <div className="sw-excoop" aria-label="Đánh cùng bạn">
-      <span className="sw-excoop-h" title={`Tối đa ${COOP_MAX} người, cả nhóm phải đã mở ải`}>Đánh cùng bạn <small>≤{COOP_MAX}</small></span>
+      <span className="sw-excoop-h" title={`Tối đa ${COOP_MAX} người, cả nhóm phải đã mở ải`}>Đánh cùng bạn</span>
       <div className="sw-excoop-row">
         <button className="sw-btn sw-btn-sm" disabled={busy} onClick={onCreate} title="Tạo phòng ải đang chọn rồi gửi mã cho bạn">Tạo phòng</button>
         <form className="sw-excoop-join" onSubmit={e => { e.preventDefault(); if (ok) onJoin(code); }}>
@@ -162,14 +151,19 @@ function StageDetail({ n, cleared, user, ship, onShip, onGo, onBay, onCos, onWav
   const c = planeCfg(expeditionCfg(n), ship, gear);
   return (
     <aside className="sw-panel sw-exside" aria-labelledby="sw-ex-h">
-      <div className="sw-exside-top">
-        <MapArt ids={[st.map]} className="sw-exside-map" />
-        <div>
-          <span className="sw-exside-no sw-num">Ải {stageLabel(n)}</span>
-          <h2 id="sw-ex-h">{st.name}</h2>
-          <span className="sw-exside-sub">{getMap(st.map).name} · {st.waves.length} đợt</span>
-        </div>
-      </div>
+      {hasBoss(st) ? <StageThreat n={n} titleId="sw-ex-h" /> : (
+        <>
+          <div className="sw-exside-top">
+            <MapArt ids={[st.map]} className="sw-exside-map" />
+            <div>
+              <span className="sw-exside-no sw-num">Ải {stageLabel(n)}</span>
+              <h2 id="sw-ex-h">{st.name}</h2>
+              <span className="sw-exside-sub">{getMap(st.map).name} · {st.waves.length} đợt</span>
+            </div>
+          </div>
+          <StageThreat n={n} />
+        </>
+      )}
       <ol className="sw-waves" aria-label="Các đợt địch">
         {st.waves.map((w, i) => (
           <li key={i}><span>Đợt {i + 1}</span><span className="sw-waves-foes">{[...w].map((code, j) => <FoeIcon key={j} code={code} />)}</span>
@@ -274,11 +268,11 @@ export default function ExpeditionApp({ onExit, coopCode = null }) {
 
   useEffect(() => { if (!battle) playMusic({ track: "title" }); }, [battle]);
   useEffect(() => {
-    if (battle || coop || bay || book || wave) return undefined; // hộp chỉnh drone đang mở thì Esc chỉ đóng hộp
+    if (battle || coop || bay || book || wave || cos) return undefined; // có hộp thoại đang mở thì Esc chỉ đóng hộp
     const k = e => { if (e.key === "Escape") onExit(); };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [battle, coop, bay, book, wave, onExit]);
+  }, [battle, coop, bay, book, wave, cos, onExit]);
 
   const onShip = s => { setShip(s); saveShipLocal(s); };
 
@@ -356,7 +350,7 @@ export default function ExpeditionApp({ onExit, coopCode = null }) {
           <Wallet user={user} />
         </header>
         <div className="sw-exbody">
-          <section className="sw-panel sw-exmap-wrap" aria-label={chapter.name}>
+          <section className={`sw-panel sw-exmap-wrap ch${ch}`} aria-label={chapter.name}>
             <div className="sw-exmap-top">
               <div className="sw-extabs" role="tablist" aria-label="Chương">
                 {CHAPTERS.map(c => (

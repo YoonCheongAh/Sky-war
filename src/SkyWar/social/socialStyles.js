@@ -107,7 +107,7 @@ export const SOCIAL_STYLES = `
 .sw-chat-form .sw-input{flex:1;margin:0;min-height:38px;font-size:16px;}
 .sw-party-chat{width:100%;margin-top:4px;}
 .sw-coop-chat{flex:1;min-height:0;}
-.sw-coop-chat .sw-chat-list{max-height:none;}
+.sw-coop-chat .sw-chat-list{max-height:none;min-height:0;}
 .sw-room-chat{position:absolute;right:16px;bottom:126px;width:360px;padding:10px;z-index:5;}
 .sw-room-chat[hidden]{display:none;}
 .sw-shell .sw-room-top .sw-btn.on{background:var(--acc);color:var(--ink);}

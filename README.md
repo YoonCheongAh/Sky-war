@@ -38,8 +38,8 @@ Vào game là tới sảnh đảo. Bấm vào từng toà nhà để vào khu t�
 
 **Bản đồ** (6): Quần Đảo Xanh, Hẻm Núi Sa Mạc, Đảo Băng Đêm, Thành Phố Neon và hai bản đồ có cơ chế riêng:
 
-- **Hoả Sơn:** 7 miệng núi lửa thay nhau phun theo nhịp cố định. Miệng sắp phun thì sôi lên, có vòng đỏ nhấp nháy chừng 1,7 giây; đang phun thì ai ở trong mất 15 máu/giây (khiên không đỡ). Quái cũng biết né.
-- **Mắt Bão:** đảo bay trên biển mây, vòng gió xoáy thuận chiều kim đồng hồ quanh mép đẩy máy bay thêm khoảng 170 px/giây. Bay xuôi gió để đuổi hoặc thoát, ngược gió thì chậm hẳn. Đạn không bị gió đẩy.
+- **Hoả Sơn:** đất bazan giữa biển dung nham, 7 chỗ đất nứt thay nhau phun theo nhịp cố định. Sắp phun thì khe nứt sáng lan ra, mép chớp vàng chừng 1,7 giây; đang phun thì ai ở trong mất 15 máu/giây (khiên không đỡ). Quái cũng biết né.
+- **Mắt Bão:** phế tích bay quanh mắt bão, tường mây giông xoáy thuận chiều kim đồng hồ quanh mép đẩy máy bay thêm khoảng 170 px/giây. Bay xuôi gió để đuổi hoặc thoát, ngược gió thì chậm hẳn. Đạn không bị gió đẩy.
 
 Máy bay có 4 màu × 3 kiểu: **hạng nặng** (nhiều máu, đạn đau, bay chậm), **cân bằng**, **cơ động** (bay nhanh, bắn nhanh, ít máu).
 

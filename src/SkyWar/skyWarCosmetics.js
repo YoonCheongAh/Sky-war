@@ -20,10 +20,10 @@ export const COS_RARITIES = {
 export const SKINS = [
   { id: "desert", name: "Sa mạc", rarity: "common", gold: 600, note: "Cát vàng xen đốm nâu rằn ri." },
   { id: "ice", name: "Băng tuyết", rarity: "rare", gold: 1500, note: "Trắng xanh băng, một sọc xanh đậm dọc thân." },
-  { id: "gold", name: "Hoàng kim", rarity: "epic", gold: 3500, note: "Vàng ròng, vệt sáng lướt qua thân." },
-  { id: "dragon", name: "Rồng lửa", rarity: "epic", gold: 4000, special: true, note: "Vảy rồng, sừng ở mũi, tàn lửa bay theo." },
-  { id: "ghost", name: "Bóng ma", rarity: "epic", gold: 4000, special: true, note: "Thân trong mờ chập chờn, mắt hồng, khói ma." },
-  { id: "crystal", name: "Pha lê", rarity: "epic", gold: 4000, special: true, note: "Mặt cắt kim cương, lấp lánh từng điểm." },
+  { id: "gold", name: "Hoàng kim", rarity: "epic", gold: 3500, note: "Vàng ròng, vệt sáng lướt qua thân. Đạn vàng óng." },
+  { id: "dragon", name: "Rồng lửa", rarity: "epic", gold: 4000, special: true, note: "Vảy rồng, sừng ở mũi, tàn lửa bay theo. Đạn cầu lửa." },
+  { id: "ghost", name: "Bóng ma", rarity: "epic", gold: 4000, special: true, note: "Thân trong mờ chập chờn, mắt hồng, khói ma. Đạn hồn ma." },
+  { id: "crystal", name: "Pha lê", rarity: "epic", gold: 4000, special: true, note: "Mặt cắt kim cương, lấp lánh từng điểm. Đạn mảnh pha lê." },
 ];
 export const TRAILS = [
   { id: "smoke", name: "Khói trắng", rarity: "common", gold: 400, note: "Khói trắng phồng dần sau đuôi." },

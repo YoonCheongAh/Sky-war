@@ -175,9 +175,9 @@ export const GAME_STYLES = `
 /* lớp HUD: chỉ phủ phần khung còn thấy (màn trận lấp kín cửa sổ, mép có thể bị cắt) */
 .sw-view{position:absolute;top:var(--crop-y,0px);bottom:var(--crop-y,0px);left:var(--crop-x,0px);right:var(--crop-x,0px);pointer-events:none;}
 .sw-view>*{pointer-events:auto;}
-/* máy bay của mình bay xuống dưới phần HUD nào thì phần đó mờ đi */
-.sw-strip,.sw-mine,.sw-feed,.sw-top{transition:opacity .15s steps(2);}
-.sw-strip.under,.sw-mine.under,.sw-feed.under,.sw-top.under{opacity:.4;}
+/* ô HUD nào đang đè lên máy bay (của mình, đồng đội, địch thấy được) thì chỉ ô đó mờ đi: skyWarHudFade.js */
+.sw-view [data-hud]{transition:opacity .15s steps(3);}
+.sw-view [data-hud][data-under]{opacity:.22;}
 
 /* Dải trên: người chơi hai bên, giữa là ván + bo */
 .sw-strip{position:absolute;left:var(--sp-2);right:var(--sp-2);top:var(--sp-2);display:grid;grid-template-columns:1fr auto 1fr;gap:var(--sp-2);align-items:start;pointer-events:none;}
@@ -242,13 +242,34 @@ export const GAME_STYLES = `
 .sw-ammo.low .sw-ammo-n{color:var(--warn);}
 .sw-ammo.empty{background:var(--bad);border-color:var(--bad-hi);}
 .sw-ammo.empty .sw-bullet-ic{opacity:.45;filter:grayscale(1);}
-.sw-effects{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
-.sw-effects > span{display:flex;align-items:center;gap:6px;background:var(--scrim);border:3px solid var(--ic);color:#fff;padding:2px 10px 2px 6px;}
+.sw-effects{display:flex;flex-direction:column;align-items:flex-start;gap:6px;}
+.sw-eff{position:relative;display:flex;align-items:center;gap:6px;min-width:232px;background:var(--scrim);border:3px solid var(--ic);color:var(--text);padding:2px 10px 9px 6px;}
+.sw-eff-n{margin-left:auto;padding-left:12px;display:flex;align-items:baseline;gap:8px;}
+.sw-eff-n small{font-size:var(--fs-xs);color:var(--dim);}
+.sw-eff-bar{position:absolute;left:0;right:0;bottom:0;height:7px;background:var(--well);}
+.sw-eff-bar i{display:block;height:100%;background:var(--ic);transform-origin:left;transition:transform .15s linear;}
+.sw-eff.end{animation:swEffEnd .4s steps(1) infinite;}
+@keyframes swEffEnd{0%,100%{background:var(--bad);}50%{background:var(--scrim);}}
+@media (prefers-reduced-motion:reduce){.sw-eff.end{animation:none;background:var(--bad);}}
 
 /* Gợi ý phím ở phòng tập (góc phải trên) */
 .sw-dock-hint{align-self:flex-start;padding:0 8px;background:var(--scrim);font-size:var(--fs-xs);color:var(--dim);white-space:nowrap;}
 .sw-dock-hint kbd{font-size:14px;min-width:18px;padding:0 3px;}
 .sw-team .sw-pcard,.sw-strip-cards .sw-pcard{min-width:120px;}
+.sw-strip-cards .sw-pcard{width:222px;flex-basis:auto;}
+.sw-team .sw-pcard{width:210px;flex-basis:auto;}
+.sw-pname .long{font-size:var(--fs-xs);}
+/* ải 3 người: ba thẻ chung một bên nên hẹp, tên dài thì xuống dòng (thẻ ải không có ô đếm ván) */
+.sw-strip-cards:has(> :nth-child(3)) .sw-pname > span:not(.sw-off){white-space:normal;overflow-wrap:anywhere;font-size:var(--fs-xs);line-height:1;}
+.sw-strip-cards:has(> :nth-child(3)) .sw-pname svg{display:none;}
+.sw-strip-cards:has(> :nth-child(3)) .sw-av{width:32px;height:32px;}
+/* ô đếm ván thắng trên dải: ô trống viền sáng, ô đã thắng màu vàng, kèm số */
+.sw-strip .sw-pips{--pc:var(--acc);flex-wrap:nowrap;align-items:center;gap:4px;margin-top:4px;}
+.sw-strip .sw-pips span{flex:0 1 14px;min-width:3px;height:10px;border:2px solid var(--faint);background:var(--ink);}
+.sw-strip .sw-pips span.on,.sw-strip .sw-pips span.new{background:var(--pc);border-color:var(--text);}
+.sw-strip .sw-pips b{font-weight:400;font-size:var(--fs-m);line-height:1;color:var(--text);margin-left:auto;padding-left:6px;}
+.sw-strip .sw-team-head .sw-pips{margin-top:0;}
+.sw-strip .sw-team-head .sw-pips span{flex-basis:14px;width:14px;}
 
 
 /* Thông báo giữa, dưới dải trên, xếp chồng */

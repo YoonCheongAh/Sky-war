@@ -1,148 +1,247 @@
 /* ─────────────────────────────────────────────
    Sky War: vẽ cơ chế riêng của bản đồ (luật ở skyWarHazards.js).
-   Miệng núi lửa: nghỉ = hố tối có than hồng · sôi = vòng đỏ nhấp nháy, bong bóng · phun = đĩa dung nham, lửa bắn lên.
-   Luồng gió: mũi tên mờ cố định + vệt mây chạy theo chiều gió.
-   Vẽ theo lưới 4px cho hợp nét pixel. Không trạng thái: mọi thứ suy ra từ thời gian.
+   Miệng phun = mảng đất nứt (hình dựng ở skyWarVentArt.js, lúc nguội vẽ sẵn trong nền):
+     nghỉ = hơi nóng · sôi = khe nứt sáng dần từ giữa ra, mép lởm chởm chớp nhanh dần · phun = dung nham trào, tia văng lên.
+   Luồng gió: tường mây giông quay theo vòng elip, có chớp; sợi gió uốn theo vòng, mũi tên trôi theo chiều gió.
+     Quãng trôi lấy từ windTravel (cộng dồn), đừng nhân thời gian với độ giật: hình sẽ giật lùi.
+   Vẽ theo lưới 2px (1 điểm ảnh nền). Không trạng thái: mọi thứ suy ra từ thời gian.
 ───────────────────────────────────────────── */
-import { ventState, VENT } from "./skyWarHazards.js";
-import { hash } from "./skyWarPeaks.js";
+import { ventState, VENT, windTravel } from "./skyWarHazards.js";
+import { hash, noise } from "./skyWarPeaks.js";
+import { ventCells } from "./skyWarVentArt.js";
 
-const P = 4;
+const P = 2;
 const snap = v => Math.round(v / P) * P;
+const TAU = Math.PI * 2;
 
-/** Đĩa tròn ghép từ ô P×P */
-function disc(g, x, y, r) {
-  const R = Math.max(P, snap(r));
-  for (let dy = -R; dy <= R; dy += P) {
-    const w = snap(Math.sqrt(Math.max(0, R * R - dy * dy)));
-    if (w > 0) g.fillRect(snap(x) - w, snap(y) + dy, w * 2, P);
+/* ── Miệng phun: khung hình dựng sẵn từ mảng phiến đá nứt (skyWarVentArt.js) ── */
+const HOT = ["#a8321f", "#e8542a", "#ff8a3d", "#ffc04a", "#fff0b0"].map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+const WARN_N = 12, BURN_N = 8;
+const frames = new Map();
+/** Dựng một khung: fn(q, edge, x, y, k) → [mức nóng 0..4, độ đục] hoặc null */
+function frameOf(v, key, fn) {
+  const name = `${v.x},${v.y},${v.r}:${key}`;
+  if (!frames.has(name)) {
+    const { n, q, edge } = ventCells(v), cv = document.createElement("canvas");
+    cv.width = cv.height = n;
+    const c = cv.getContext("2d"), out = c.createImageData(n, n);
+    for (let k = 0; k < n * n; k++) {
+      const h = fn(q[k], edge[k], k % n, Math.floor(k / n), k);
+      if (h) out.data.set([...HOT[Math.max(0, Math.min(4, h[0]))], h[1]], k * 4);
+    }
+    c.putImageData(out, 0, 0);
+    frames.set(name, cv);
   }
+  return frames.get(name);
+}
+function put(g, v, cv) {
+  const { n, x0, y0 } = ventCells(v);
+  g.drawImage(cv, x0 * P, y0 * P, n * P, n * P);
 }
 
-/** Vòng tròn nét đứt, xoay theo spin */
-function ring(g, x, y, r, dash, spin) {
-  const n = Math.max(12, Math.round(r / 3));
-  for (let i = 0; i < n; i++) {
-    if (dash && (i + Math.floor(spin)) % 3 === 0) continue;
-    const a = (i / n) * Math.PI * 2;
-    g.fillRect(snap(x + Math.cos(a) * r) - P / 2, snap(y + Math.sin(a) * r) - P / 2, P, P);
+/** Dựng sẵn mọi khung của các miệng phun (gọi lúc tải để vào trận không giật) */
+export function warmVents(map) {
+  for (const v of map.vents ?? []) {
+    for (let f = 0; f < WARN_N; f++) warnFrame(v, f);
+    for (let f = 0; f < BURN_N; f++) burnFrame(v, f);
+    edgeFrame(v);
   }
 }
+// sôi: khe nứt sáng dần từ giữa lan ra tới mép
+const warnFrame = (v, f) => {
+  const k = (f + 1) / WARN_N;
+  return frameOf(v, `w${f}`, (q, e) => {
+    if (q >= 1 || q > k * 1.1) return null;
+    const wide = 0.8 + k * 1.5 * (1 - q * 0.5);
+    return e < wide * 0.5 ? [k > 0.6 ? 3 : 2, 255] : e < wide ? [1, 255] : e < wide + 1.2 ? [0, 110] : null;
+  });
+};
+// phun: khe toác rộng, giữa ngập dung nham, vài phiến đá còn nổi ở rìa
+const burnFrame = (v, f) => {
+  const a = (f / BURN_N) * TAU, ox = Math.cos(a) * 0.7, oy = Math.sin(a) * 0.7;
+  return frameOf(v, `b${f}`, (q, e, x, y) => {
+    if (q >= 1.04) return null;
+    const wide = 1.1 + (1 - q) * 4.6, m = noise(x / 5 + ox + 20, y / 5 + oy + 20);
+    if (e >= wide) return e < wide + 1 ? [0, 255] : null;
+    return [Math.round((1 - q) * 2.4 + m * 3.2 + (1 - e / wide) * 0.8 - 0.5), 255];
+  });
+};
+// đường mép lởm chởm của vùng nguy hiểm
+const edgeFrame = v => frameOf(v, "edge", q => (q > 0.97 && q < 1.05 ? [3, 255] : null));
 
 function vent(g, v, st, time, calm, i) {
   const { x, y, r } = v;
-  // hố: luôn thấy để biết chỗ nguy hiểm
-  g.globalAlpha = 0.9;
-  g.fillStyle = "#1e1620";
-  disc(g, x, y, r * 0.5);
-  g.fillStyle = "#3a2228";
-  disc(g, x, y - 2, r * 0.42);
-  g.fillStyle = "#7a2a2a";
-  disc(g, x, y, r * 0.26);
-  g.globalAlpha = 0.28;
-  g.fillStyle = "#ff7a3a";
-  ring(g, x, y, r, true, calm ? 0 : time * 2 + i);
-
+  g.globalAlpha = 1;
   if (st.phase === "idle") {
-    g.globalAlpha = 0.35 + 0.25 * Math.sin(time * 2 + i);
-    g.fillStyle = "#c2402a";
-    disc(g, x, y, r * 0.16);
+    if (calm) return;
+    const k = (time * 0.35 + i * 0.29) % 1; // hơi nóng xì ra
+    g.fillStyle = "#cbb0b0";
+    g.globalAlpha = 0.35 * (1 - k);
+    const a = hash(i + Math.floor(time * 0.35 + i * 0.29) * 7, 3) * TAU, s = snap(4 + k * 8);
+    g.fillRect(snap(x + Math.cos(a) * r * 0.5), snap(y + Math.sin(a) * r * 0.4 - k * 26), s, s);
   } else if (st.phase === "warn") {
-    // vòng báo đỏ dày dần, nhấp nháy nhanh dần
-    const blink = calm ? 1 : 0.55 + 0.45 * Math.sin(time * (10 + st.k * 14));
-    g.globalAlpha = (0.55 + 0.45 * st.k) * blink;
-    g.fillStyle = "#ff4f2d";
-    ring(g, x, y, r, false, 0);
-    ring(g, x, y, r - P, false, 0);
-    g.fillStyle = "#1e1620"; // viền tối ngoài cùng cho nổi trên nền
-    ring(g, x, y, r + P, false, 0);
-    g.globalAlpha = 0.16 + 0.22 * st.k;
-    g.fillStyle = "#ff7a3a";
-    disc(g, x, y, r);
-    g.globalAlpha = 1;
-    g.fillStyle = st.k > 0.6 ? "#ffc85a" : "#ff7a3a";
-    disc(g, x, y, r * (0.18 + 0.14 * st.k));
-    if (!calm) { // bong bóng sủi trong miệng
-      g.fillStyle = "#ffc85a";
-      for (let b = 0; b < 5; b++) {
-        const k = (time * 1.6 + hash(i * 7 + b, 3)) % 1;
-        const a = hash(i * 7 + b, 4) * Math.PI * 2, d = r * 0.3 * hash(i * 7 + b, 5);
-        g.globalAlpha = 1 - k;
-        g.fillRect(snap(x + Math.cos(a) * d), snap(y + Math.sin(a) * d - k * 14), P, P);
+    put(g, v, warnFrame(v, Math.min(WARN_N - 1, Math.floor(st.k * WARN_N))));
+    // mép vùng nguy hiểm chớp, càng gần lúc phun càng nhanh
+    if (calm || Math.sin(st.k * st.k * 60) > -0.2) put(g, v, edgeFrame(v));
+    if (!calm) { // đá vụn nảy lên vì đất rung
+      for (let b = 0; b < 10; b++) {
+        const k = (time * 2.4 + hash(i * 7 + b, 3)) % 1, a = hash(i * 7 + b, 4) * TAU, d = r * 0.85 * Math.sqrt(hash(i * 7 + b, 5));
+        g.globalAlpha = st.k;
+        g.fillStyle = b % 3 ? "#8d6670" : "#ffc04a";
+        g.fillRect(snap(x + Math.cos(a) * d), snap(y + Math.sin(a) * d - Math.sin(k * Math.PI) * 14 * st.k), P * 2, P * 2);
       }
     }
   } else {
-    // đang phun: cả vùng thành dung nham, lửa bắn tung
-    const fade = st.k > 0.85 ? (1 - st.k) / 0.15 : Math.min(1, st.k / 0.06);
-    g.globalAlpha = 0.62 * fade;
-    g.fillStyle = "#e8642e";
-    disc(g, x, y, r);
-    g.globalAlpha = 0.85 * fade;
-    g.fillStyle = "#ff9a3c";
-    disc(g, x, y, r * 0.72);
-    g.fillStyle = "#ffc85a";
-    disc(g, x, y, r * 0.44);
-    g.fillStyle = "#fff2b0";
-    disc(g, x, y, r * 0.2);
+    const fade = st.k > 0.86 ? (1 - st.k) / 0.14 : 1;
     g.globalAlpha = fade;
-    g.fillStyle = "#ffe08a";
-    ring(g, x, y, r, false, 0);
-    if (!calm) for (let b = 0; b < 14; b++) { // cột lửa: hạt bắn lên rồi rơi
-      const k = (time * 1.9 + hash(i * 31 + b, 7)) % 1;
-      const a = hash(i * 31 + b, 8) * Math.PI * 2, spread = r * 0.8 * hash(i * 31 + b, 9);
-      const px = x + Math.cos(a) * spread * k, py = y + Math.sin(a) * spread * k - Math.sin(k * Math.PI) * (26 + 30 * hash(b, 2));
-      g.globalAlpha = fade * (1 - k * 0.7);
-      g.fillStyle = b % 3 ? "#ffc85a" : "#ff5a2a";
-      g.fillRect(snap(px), snap(py), b % 4 ? P : P * 2, b % 4 ? P : P * 2);
+    put(g, v, burnFrame(v, calm ? 0 : Math.floor(time * 9) % BURN_N));
+    if (calm) { g.globalAlpha = 1; return; }
+    // tia dung nham: từng cục văng theo đường cầu vồng, có đuôi
+    const N = Math.round(r * 0.5);
+    for (let b = 0; b < N; b++) {
+      const sp = 0.9 + hash(i * 31 + b, 7) * 0.5, life = time * sp + hash(i * 31 + b, 8), k = life % 1, n = Math.floor(life);
+      const a = hash(b + n * 13, 9) * TAU, d = r * (0.2 + 0.95 * hash(b + n * 13, 10)), up = 46 + 50 * hash(b + n * 13, 11);
+      for (let q = 0; q < 3; q++) {
+        const u = k - q * 0.035;
+        if (u < 0) break;
+        const px = x + Math.cos(a) * d * u, py = y + Math.sin(a) * d * 0.7 * u - Math.sin(u * Math.PI) * up;
+        const s = (b % 4 === 0 ? 8 : 6) - q * 2;
+        g.globalAlpha = fade * (k > 0.85 ? (1 - k) / 0.15 : 1);
+        g.fillStyle = q === 0 ? (k < 0.4 ? "#fff0b0" : k < 0.7 ? "#ffc04a" : "#ff8a3d") : q === 1 ? "#ff8a3d" : "#c8402a";
+        g.fillRect(snap(px) - s / 2, snap(py) - s / 2, s, s);
+      }
     }
   }
   g.globalAlpha = 1;
 }
 
-function wind(g, w, time, calm, i) {
-  const horiz = !!w.vx, dir = Math.sign(w.vx || w.vy), len = horiz ? w.w : w.h, across = horiz ? w.h : w.w;
-  // dải gió: nền xanh đậm mờ, hai mép nét đứt
-  g.globalAlpha = 0.18;
-  g.fillStyle = "#1d3f86";
-  g.fillRect(w.x, w.y, w.w, w.h);
-  g.globalAlpha = 0.4;
-  g.fillStyle = "#ffffff";
-  const shift = calm ? 0 : (time * Math.hypot(w.vx, w.vy) * 0.5) % 24;
-  for (let s = 0; s < len; s += 24) {
-    const along = (s + shift * dir + len) % len;
-    if (horiz) { g.fillRect(snap(w.x + along), w.y, 12, 2); g.fillRect(snap(w.x + along), w.y + w.h - 2, 12, 2); }
-    else { g.fillRect(w.x, snap(w.y + along), 2, 12); g.fillRect(w.x + w.w - 2, snap(w.y + along), 2, 12); }
+/* ── Gió: một vòng elip liền ── */
+/** Các điểm cách đều 2px dọc vòng: [x, y, pháp tuyến x, y] (đi thuận chiều kim đồng hồ) */
+const loops = new Map();
+function loopOf(w) {
+  const key = `${w.x},${w.y},${w.rx},${w.ry}`;
+  if (!loops.has(key)) {
+    const pts = [], N = 4000;
+    let acc = P, lx = w.x + w.rx, ly = w.y;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * TAU, x = w.x + Math.cos(a) * w.rx, y = w.y + Math.sin(a) * w.ry;
+      acc += Math.hypot(x - lx, y - ly);
+      lx = x; ly = y;
+      if (acc < P) continue;
+      acc -= P;
+      const nx = Math.cos(a) * w.ry, ny = Math.sin(a) * w.rx, l = Math.hypot(nx, ny);
+      pts.push([x, y, nx / l, ny / l]);
+    }
+    loops.set(key, pts);
   }
-  // mũi tên ">" chỉ chiều gió, có bóng tối để nổi trên mây trắng
-  for (let s = 70; s < len - 30; s += 140) {
-    for (const [ox, oy, col, al] of [[2, 2, "#1d3f86", 0.35], [0, 0, "#ffffff", 0.6]]) {
-      g.globalAlpha = al;
+  return loops.get(key);
+}
+
+/* Tường mây giông: các khối mây quay theo luồng gió, có chớp loé bên trong */
+const PUFF_W = 52, PUFF_H = 30;
+const PUFFS = [
+  [[13, 18, 10], [27, 14, 12], [40, 19, 9]],
+  [[12, 16, 9], [24, 19, 10], [36, 13, 11], [44, 20, 6]],
+  [[17, 15, 12], [33, 17, 11]],
+];
+const puffImgs = new Map();
+function puffOf(k, lit) {
+  const key = `${k}${lit}`;
+  if (!puffImgs.has(key)) {
+    const cv = document.createElement("canvas"), pal = lit ? ["#ffffff", "#c9d6ff", "#8f9be0"] : ["#8d95cc", "#686fab", "#4a5089"];
+    cv.width = PUFF_W; cv.height = PUFF_H;
+    const c = cv.getContext("2d"), inside = (x, y) => PUFFS[k].some(([a, b, r]) => Math.hypot(x - a, (y - b) * 1.1) < r);
+    for (let y = 0; y < PUFF_H; y++) for (let x = 0; x < PUFF_W; x++) {
+      if (!inside(x, y)) continue;
+      c.fillStyle = pal[!inside(x, y + 4) ? 2 : !inside(x + 1, y + 9) ? 1 : 0];
+      c.fillRect(x, y, 1, 1);
+    }
+    puffImgs.set(key, cv);
+  }
+  return puffImgs.get(key);
+}
+
+function stormWall(g, w, pts, go, time, calm) {
+  const L = pts.length, N = 84;
+  // mỗi 2,6 giây một tia chớp ở một chỗ trên vòng, loé hai nhịp ngắn
+  const beat = time / 2.6, no = Math.floor(beat), f = (beat - no) * 2.6, spot = hash(no, 77) * L;
+  const flash = !calm && (f < 0.09 || (f > 0.16 && f < 0.24));
+  for (let n = 0; n < N; n++) {
+    const i = ((((n / N) * L + (hash(n, 71) - 0.5) * 20 + go * (n % 3 === 0 ? 0.5 : 0.42)) % L) + L) % L;
+    const [x, y, nx, ny] = pts[Math.floor(i)], o = ((n % 3) - 1) * w.half * 0.55 + (hash(n, 72) - 0.5) * 12;
+    const far = Math.min(Math.abs(i - spot), L - Math.abs(i - spot));
+    g.globalAlpha = 0.86;
+    g.drawImage(puffOf(n % 3, flash && far < 60), snap(x + nx * o) - PUFF_W, snap(y + ny * o) - PUFF_H, PUFF_W * P, PUFF_H * P);
+  }
+  if (flash) { // tia sét: đường gãy khúc xẻ dọc tường mây
+    const pt = q => {
+      const [x, y, nx, ny] = pts[((Math.floor(spot) + q * 13) % L + L) % L], o = (q % 2 ? 1 : -1) * (7 + hash(no * 31 + q + 9, 78) * 15);
+      return [x + nx * o, y + ny * o];
+    };
+    g.globalAlpha = 1;
+    for (const [size, col] of [[P * 4, "#5a63d8"], [P * 2, "#ffffff"]]) {
       g.fillStyle = col;
-      for (let k = 0; k < 6; k++) {
-        for (const side of [-1, 1]) {
-          for (const thick of [0, P]) { // nét dày 2 ô
-            const along = s - k * P * dir - thick * dir, off = side * k * P;
-            const a = horiz ? w.x + along : w.x + across / 2 + off;
-            const b = horiz ? w.y + across / 2 + off : w.y + along;
-            g.fillRect(snap(a) + ox, snap(b) + oy, P, P);
-          }
-        }
+      for (let q = -4; q < 4; q++) {
+        const [ax, ay] = pt(q), [bx, by] = pt(q + 1), n = Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) / P);
+        for (let k = 0; k <= n; k++) g.fillRect(snap(ax + ((bx - ax) * k) / n) - size / 2, snap(ay + ((by - ay) * k) / n) - size / 2, size, size);
       }
     }
   }
-  g.fillStyle = "#ffffff";
-  // vệt mây chạy theo gió
-  const speed = Math.hypot(w.vx, w.vy) * 1.6;
-  for (let k = 0; k < 16; k++) {
-    const u = hash(i * 53 + k, 1), v = hash(i * 53 + k, 2);
-    const run = calm ? u * len : (u * len + time * speed * (0.7 + v * 0.6)) % len;
-    const along = dir > 0 ? run : len - run;
-    g.fillStyle = k % 3 ? "#ffffff" : "#cfe7ff";
-    const sl = 20 + Math.floor(v * 4) * 8;
-    const c = 10 + v * (across - 20);
-    g.globalAlpha = (0.3 + 0.4 * v) * Math.min(1, run / 60, (len - run) / 60);
-    if (horiz) g.fillRect(snap(w.x + along - sl / 2), snap(w.y + c), sl, 2);
-    else g.fillRect(snap(w.x + c), snap(w.y + along - sl / 2), 2, sl);
+  g.globalAlpha = 1;
+}
+
+function wind(g, w, time, calm) {
+  const pts = loopOf(w), L = pts.length, at = i => pts[((Math.round(i) % L) + L) % L];
+  const go = calm ? 0 : (windTravel(time) * w.v) / P; // số điểm gió đã đi
+  stormWall(g, w, pts, go, time, calm);
+  // sợi gió uốn theo vòng: đầu đậm, đuôi thon mờ dần
+  const N = Math.round(L / 24);
+  for (let n = 0; n < N; n++) {
+    const lane = (hash(n, 61) * 2 - 1) * (w.half - 8), len = 22 + Math.floor(hash(n, 63) * 34);
+    const head = hash(n, 62) * L + go * (0.75 + hash(n, 64) * 0.6);
+    const sway = Math.sin(time * 1.1 + n) * 3;
+    for (let part = 0; part < 4; part++) { // 4 đoạn, mỗi đoạn một độ mờ
+      g.globalAlpha = [0.95, 0.75, 0.5, 0.25][part];
+      g.fillStyle = "#ffffff";
+      const s = part < 2 && n % 3 === 0 ? P * 2 : P, o = lane + sway;
+      // gộp các điểm liền nhau cùng hàng / cùng cột thành một thanh cho nhẹ
+      let x0 = null, y0 = 0, x1 = 0, y1 = 0;
+      const flush = () => { if (x0 !== null) g.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0) + s, Math.abs(y1 - y0) + s); };
+      for (let q = Math.floor((part * len) / 4); q < ((part + 1) * len) / 4; q++) {
+        const [x, y, nx, ny] = at(head - q), a = snap(x + nx * o), b = snap(y + ny * o);
+        if (x0 !== null && ((b === y0 && y1 === y0) || (a === x0 && x1 === x0))) { x1 = a; y1 = b; continue; }
+        flush();
+        x0 = x1 = a; y0 = y1 = b;
+      }
+      flush();
+    }
+  }
+  // mũi tên trôi ở giữa luồng, xoay theo hướng gió
+  const A = 8;
+  for (let n = 0; n < A; n++) {
+    const [x, y, nx, ny] = at((n / A) * L + go * 0.45), tx = -ny, ty = nx;
+    for (const [o, col, al] of [[P, "#22244c", 0.7], [0, "#ffffff", 1]]) {
+      g.fillStyle = col;
+      g.globalAlpha = al;
+      for (let q = 0; q < 7; q++) {
+        for (const side of [-1, 1]) g.fillRect(snap(x - tx * q * P + nx * side * q * P) - P + o, snap(y - ty * q * P + ny * side * q * P) - P + o, P * 2, P * 2);
+      }
+    }
+  }
+  g.globalAlpha = 1;
+}
+
+/** Khói bốc từ miệng các ngọn núi lửa chắn đường (chỉ để ngắm) */
+function smoke(g, p, time, i) {
+  for (let n = 0; n < 5; n++) {
+    const k = (time * 0.16 + n / 5 + i * 0.37) % 1, s = snap(6 + k * 16);
+    const x = p.x + Math.sin(k * 5 + i) * 5 + k * 22, y = p.y - p.ry * 0.4 - k * 52;
+    g.globalAlpha = 0.6 * (1 - k) * Math.min(1, k * 6);
+    g.fillStyle = "#4a3844";
+    g.fillRect(snap(x - s / 2), snap(y - s / 2) + P, s, s);
+    g.fillRect(snap(x - s / 2) - P, snap(y - s / 2) + P * 2, s + P * 2, Math.max(P, s - P * 2));
+    g.fillStyle = "#8a737c";
+    g.fillRect(snap(x - s / 2), snap(y - s / 2), Math.max(P, s - P), Math.max(P, snap(s * 0.55)));
   }
   g.globalAlpha = 1;
 }
@@ -153,7 +252,8 @@ function wind(g, w, time, calm, i) {
  */
 export function drawHazards(g, map, t, time, calm) {
   if (map.vents) map.vents.forEach((v, i) => vent(g, v, ventState(v, t), time, calm, i));
-  if (map.winds) map.winds.forEach((w, i) => wind(g, w, time, calm, i));
+  map.peaks.forEach((p, i) => { if (p.kind === "cone") smoke(g, p, calm ? 3 : time, i); });
+  for (const w of map.winds ?? []) wind(g, w, calm ? 0 : time, calm);
 }
 
 /** Mất máu mỗi lần ở trong miệng đang phun (để HUD hiện) */

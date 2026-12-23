@@ -1,7 +1,7 @@
 /* Cơ chế riêng của bản đồ (miệng núi lửa, luồng gió) và quái chương 2 (xạ thủ, pháo tên lửa, Hoả Long) */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { VENT, ventState, burningVent, hotVent, windAt, windMax } from "../src/SkyWar/skyWarHazards.js";
+import { VENT, ventState, burningVent, hotVent, windAt, windMax, windTravel } from "../src/SkyWar/skyWarHazards.js";
 import { getMap, MAP_IDS } from "../src/SkyWar/skyWarMaps.js";
 import { terrainHit, W, H, mulberry32 } from "../src/SkyWar/skyWarPhysics.js";
 import { foeStats, SNIPE_CHARGE, SNIPE_LOCK } from "../src/SkyWar/skyWarExpedition.js";
@@ -49,7 +49,7 @@ test("bản đồ mới đối xứng tâm: núi, miệng phun, luồng gió", (
     assert.ok(mirrored(m.peaks, (a, b) => b.x === W - a.x && b.y === H - a.y && b.rx === a.rx && b.ry === a.ry), m.id);
   }
   assert.ok(mirrored(volcano.vents, (a, b) => b.x === W - a.x && b.y === H - a.y && b.r === a.r && b.ph === a.ph));
-  assert.ok(mirrored(storm.winds, (a, b) => b.x === W - a.x - a.w && b.y === H - a.y - a.h && b.vx === -a.vx && b.vy === -a.vy));
+  assert.ok(mirrored(storm.winds, (a, b) => b.x === W - a.x && b.y === H - a.y && b.rx === a.rx && b.ry === a.ry));
 });
 
 test("điểm xuất phát, chỗ rơi vật phẩm không nằm trong núi hay miệng phun", () => {
@@ -70,6 +70,14 @@ test("luồng gió: vòng xoáy thuận chiều kim đồng hồ, ngoài luồng
   assert.ok(at(220, 360).vy < -100, "mép trái thổi lên");
   assert.deepEqual(at(640, 360), { vx: 0, vy: 0 });
   assert.deepEqual(windAt(volcano, 0, 640, 160), { vx: 0, vy: 0 });
+  // vòng liền: mọi hướng trên tim luồng đều có gió, đúng chiều kim đồng hồ, không đứt ở góc
+  const w = storm.winds[0];
+  for (let a = 0; a < Math.PI * 2; a += 0.05) {
+    const v = at(w.x + Math.cos(a) * w.rx, w.y + Math.sin(a) * w.ry);
+    assert.ok(Math.hypot(v.vx, v.vy) > 100 && -Math.sin(a) * v.vx + Math.cos(a) * v.vy > 0, `đứt gió ở góc ${a}`);
+  }
+  // hình gió chỉ trôi tới, không bao giờ lùi, kể cả khi trang mở lâu
+  for (const t0 of [0, 5000]) for (let t = t0; t < t0 + 10; t += 0.05) assert.ok(windTravel(t + 0.05) > windTravel(t));
   // máy chủ nới giới hạn tốc độ đủ cho gió mạnh nhất
   for (let t = 0; t < 20000; t += 250) assert.ok(Math.hypot(at(640, 160).vx) <= windMax(storm) + 1e-9 && Math.hypot(windAt(storm, t, 640, 163).vx) <= windMax(storm) + 1e-9);
   assert.equal(windMax(volcano), 0);

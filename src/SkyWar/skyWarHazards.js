@@ -5,8 +5,8 @@
           nên máy chủ và mọi trình duyệt thấy giống nhau mà không cần gửi gì thêm:
             nghỉ → sôi (VENT.warn ms, vòng đỏ báo trước) → phun (VENT.burn ms, mất máu nếu ở trong).
           ph: lệch pha (phần của chu kỳ, 0..1) để các miệng phun so le.
-   winds: luồng gió { x, y, w, h, vx, vy } (hình chữ nhật, toạ độ góc trên trái).
-          Máy bay trong luồng bị đẩy thêm (vx, vy) px/s, gió mạnh yếu theo nhịp giật.
+   winds: vòng gió hình elip { x, y, rx, ry, half, v }: tâm, hai bán kính của tim luồng, nửa bề rộng,
+          tốc độ đẩy (px/s). Gió chạy vòng thuận chiều kim đồng hồ, êm dần ở hai mép, mạnh yếu theo nhịp giật.
           Đạn không bị gió đẩy (máy chủ tính đường đạn thẳng).
 ───────────────────────────────────────────── */
 
@@ -41,23 +41,27 @@ export function hotVent(map, t, x, y, r = 0) {
   return null;
 }
 
-/** Gió giật: mạnh lên yếu xuống theo thời gian, 0.7..1.15 lần */
-const gust = (now, i) => 0.92 + 0.23 * Math.sin(now / 1300 + i * 2.1);
+/** Gió giật: mạnh lên yếu xuống theo thời gian, 0.69..1.15 lần. sec: giây */
+const gust = sec => 0.92 + 0.23 * Math.sin(sec / 1.3);
+
+/** Quãng đường gió đã đi sau sec giây (gust cộng dồn, tính bằng giây): hình vẽ trôi theo số này nên không bao giờ giật lùi */
+export const windTravel = sec => 0.92 * sec + 0.23 * 1.3 * (1 - Math.cos(sec / 1.3));
 
 /** Lực gió tại (x, y), px/s. now: giờ hiện tại (ms) */
 export function windAt(map, now, x, y) {
   let vx = 0, vy = 0;
-  (map.winds ?? []).forEach((w, i) => {
-    if (x < w.x || x > w.x + w.w || y < w.y || y > w.y + w.h) return;
-    // yếu dần ở hai mép luồng cho khỏi giật
-    const ex = Math.min(x - w.x, w.x + w.w - x), ey = Math.min(y - w.y, w.y + w.h - y);
-    const edge = Math.min(1, Math.min(w.vx ? ey : ex, w.vy ? ex : ey) / 40);
-    const k = gust(now, i) * (0.35 + 0.65 * edge);
-    vx += w.vx * k;
-    vy += w.vy * k;
-  });
+  for (const w of map.winds ?? []) {
+    const dx = x - w.x, dy = y - w.y, q = Math.hypot(dx / w.rx, dy / w.ry);
+    if (!q) continue;
+    const off = Math.abs(((q - 1) * Math.hypot(dx, dy)) / q); // cách tim luồng bao xa
+    if (off >= w.half) continue;
+    const tx = (-dy / w.ry) * w.rx, ty = (dx / w.rx) * w.ry, len = Math.hypot(tx, ty); // tiếp tuyến
+    const k = w.v * gust(now / 1000) * Math.min(1, (1 - off / w.half) * 2);
+    vx += (tx / len) * k;
+    vy += (ty / len) * k;
+  }
   return { vx, vy };
 }
 
 /** Gió mạnh nhất của bản đồ (máy chủ nới giới hạn tốc độ bay theo số này) */
-export const windMax = map => Math.max(0, ...(map.winds ?? []).map(w => Math.hypot(w.vx, w.vy) * 1.15));
+export const windMax = map => Math.max(0, ...(map.winds ?? []).map(w => w.v * 1.15));

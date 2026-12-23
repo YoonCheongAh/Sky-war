@@ -22,16 +22,18 @@ const THEMES = {
   frost: { top: "#eef7ff", top2: "#cfe4f5", hi: "#ffffff", shore: "#a9dbf2", cliff: "#7598bd", cliff2: "#557799" },
   neon: { top: "#463f66", top2: "#3a3457", hi: "#5d5585", shore: "#6c6590", cliff: "#2b2543", cliff2: "#1d1830" },
   fort: { top: "#8f7260", top2: "#7c604e", hi: "#a88a74", shore: "#c9a67e", cliff: "#563f33", cliff2: "#3c2b23" },
-  ash: { top: "#6e6274", top2: "#5e5262", hi: "#8a7d90", shore: "#4a3f4f", cliff: "#3a3040", cliff2: "#2a2230" },
-  lava: { top: "#5a4f59", top2: "#4b404a", hi: "#7a6d78", shore: "#ff8f3a", cliff: "#7a2a2a", cliff2: "#3a2228" },
-  sky: { top: "#8fd06a", top2: "#7cc055", hi: "#b6e88a", shore: "#eef6ff", cliff: "#8a7462", cliff2: "#665444" },
-  storm: { top: "#7f8aa6", top2: "#6c7694", hi: "#a9b3cb", shore: "#c9d6ea", cliff: "#4e5770", cliff2: "#383f55" },
+  // chương 2 theo đúng màu hai map thật: Hoả Sơn (bazan tím nâu, bờ dung nham) và Mắt Bão (đảo xanh ngọc giữa trời giông tím than)
+  ash: { top: "#7d6676", top2: "#6f5969", hi: "#9a8291", shore: "#5a4654", cliff: "#463442", cliff2: "#33252f" },
+  lava: { top: "#6b5263", top2: "#5d4656", hi: "#8a6d7e", shore: "#4a3541", cliff: "#3b2832", cliff2: "#2a1b24" },
+  sky: { top: "#5fa58a", top2: "#50937c", hi: "#a9f0cb", shore: "#8fdcb6", cliff: "#5d578f", cliff2: "#463f73" },
+  storm: { top: "#6a67a6", top2: "#5b5894", hi: "#a5a4dd", shore: "#8fdcb6", cliff: "#4a4580", cliff2: "#363163" },
   lair: { top: "#5a2a3a", top2: "#4a2230", hi: "#8a3a48", shore: "#ff7a3a", cliff: "#2a1620", cliff2: "#1a0e14" },
 };
-/* Biển: chương 1 trong xanh, chương 2 sẫm màu giông */
+/* Biển: chương 1 trong xanh. Chương 2 có hai nền: dung nham quanh các đảo núi lửa, trời giông quanh các đảo bay (vùng nào gần hơn thì theo nền đó) */
 const SEAS = {
   1: { sea: "#3f9bcf", sea2: "#3891c4", shallow: "#68c1e6", shallow2: "#5bb6de", foam: "#dff6ff", ripple: "#9ad8f2", ripple2: "#6fbde3" },
-  2: { sea: "#2f6f9f", sea2: "#2a6694", shallow: "#4f93c0", shallow2: "#4688b5", foam: "#cfe6f5", ripple: "#7fb3d6", ripple2: "#5a96c2" },
+  lava: { sea: "#8a3022", sea2: "#7e2b20", shallow: "#b84a20", shallow2: "#a8421f", foam: "#ffab40", ripple: "#d9662a", ripple2: "#b04a22", crust: "#5e2628", crust2: "#6d2a26" },
+  storm: { sea: "#3a3f78", sea2: "#343869", shallow: "#5a5f9f", shallow2: "#50558f", foam: "#8f95cf", ripple: "#7f86c4", ripple2: "#5a609f", crust: "#474c8a", crust2: "#41467f" },
 };
 
 /* Các vùng: đảo nào, nút nào, các khối tròn tạo hình đảo (toạ độ khung nút ải, bán kính px) */
@@ -54,7 +56,12 @@ const REGIONS2 = [
 /* Bố cục từng chương: nút ải, vùng đảo, màu biển, đồ trên biển */
 const LAYOUTS = {
   1: { nodes: NODES1, regions: REGIONS1, sea: SEAS[1], seaProps: [[24, 30, "rock"], [190, 40, "rock"], [100, 140, "boat"], [178, 120, "buoy"], [60, 70, "buoy"], [150, 26, "rock"], [12, 120, "rock"]] },
-  2: { nodes: NODES2, regions: REGIONS2, sea: SEAS[2], seaProps: [[30, 140, "rock"], [190, 20, "rock"], [100, 140, "cloud"], [178, 60, "cloud"], [12, 70, "rock"], [150, 130, "rock"]] },
+  2: { nodes: NODES2, regions: REGIONS2, sea: SEAS.storm, lavaSea: SEAS.lava, hot: ["ash", "lava", "lair"], eye: [545, 372], rivers: [[[206, 190], [192, 232], [204, 268], [176, 300], [182, 345]], [[338, 215], [322, 252], [338, 288], [326, 345]]],
+    seaProps: [[30, 140, "slag"], [12, 70, "slag"], [88, 134, "slag"], [120, 26, "cloud"], [190, 20, "cloud"], [196, 40, "islet"], [128, 62, "cloud"]],
+    // đồ đặt tay (giữa mép đảo và nút ải, chỗ đồ rải tự động không lọt vào)
+    props: [[143, 78, "cone"], [40, 66, "dead"], [150, 146, "cone"], [246, 104, "dead"], [38, 150, "ember"], [92, 262, "dead"], [160, 206, "cone"], [232, 344, "cone"], [304, 336, "dead"], [300, 262, "ember"], [364, 214, "cone"], [440, 276, "cone"], [372, 292, "dead"],
+      [486, 150, "vtree"], [560, 142, "gem"], [492, 214, "vtree"], [566, 226, "ruin"], [612, 188, "vtree"], [684, 200, "gem"], [690, 262, "vtree"], [622, 268, "vtree"],
+      [578, 322, "gem"], [650, 330, "vtree"], [642, 384, "ruin"], [432, 392, "vtree"], [430, 440, "gem"], [508, 446, "ruin"], [500, 372, "gem"]] },
 };
 const layoutOf = ch => LAYOUTS[ch] ?? LAYOUTS[1];
 /** Vị trí nút ải của chương (khung 740×520) */
@@ -101,10 +108,14 @@ const SPR = {
   // chương 2
   cone: { rows: ["..ryr..", ".oyyyo.", ".okkko.", "okkkkko", "kkkkkkk"], c: { r: "#ff7a3a", y: "#ffc85a", o: "#3a3040", k: "#5b5062" } },
   ember: { rows: ["y", "r"], c: { y: "#ffc85a", r: "#ff5a2a" } },
+  slag: { rows: [".kkk.", "kKKkk", "kkkkk", ".ooo."], c: { k: "#3b2832", K: "#6b5263", o: "#ffab40" } },
+  vtree: { rows: [".pp..", "pPPp.", "pPpPp", ".ppp.", "..t..", "..t.."], c: { p: "#8a4fae", P: "#c07ae0", t: "#3b2f5a" } },
+  gem: { rows: ["..w..", ".wc..", ".wcb.", "wccb.", "wcbb."], c: { w: "#ecfeff", c: "#7fe9f5", b: "#3f9fd0" } },
+  ruin: { rows: ["s.s..s", "S.S..S", "S.SssS", "SSSSSS"], c: { s: "#c9c8ea", S: "#8f8cc4" } },
   dead: { rows: ["k.k", ".k.", ".k."], c: { k: "#2a2329" } },
-  islet: { rows: [".gg.", "gGGg", "rrrr", ".rr."], c: { g: "#7cc055", G: "#9ad66a", r: "#8a7462" } },
+  islet: { rows: [".gg.", "gGGg", "rrrr", ".rr."], c: { g: "#5fa58a", G: "#a9f0cb", r: "#5d578f" } },
   bolt: { rows: ["..y", ".y.", "yyy", ".y.", "y.."], c: { y: "#ffe066" } },
-  cloud: { rows: [".ww.", "wwww"], c: { w: "#e8eefc" } },
+  cloud: { rows: ["..www...", ".wWWWww.", "wWWWWWww", ".ssssss."], c: { w: "#8f95cf", W: "#b3b8e6", s: "#5a5f9f" } },
   lair: { rows: ["..oooooo..", ".okkkkkko.", "okkkkkkkko", "okkyykyyko", "okkkkkkkko", "oooooooooo"], c: { o: "#1a0e14", k: "#5a2a3a", y: "#ffe066" } },
 };
 /* đồ trang trí mỗi vùng: [tên, tỉ lệ] */
@@ -115,9 +126,9 @@ const PROPS = {
   neon: [["block", 4], ["tower", 2], ["lamp", 2]],
   fort: [["flag", 2], ["rock", 2], ["bones", 1]],
   ash: [["dead", 3], ["rock", 3], ["cone", 1], ["ember", 2]],
-  lava: [["cone", 2], ["ember", 4], ["rock", 2]],
-  sky: [["tree", 3], ["bush", 3], ["flower", 2], ["islet", 1]],
-  storm: [["rock", 3], ["bolt", 1], ["bush", 2], ["dead", 1]],
+  lava: [["cone", 3], ["ember", 3], ["dead", 2], ["rock", 1]],
+  sky: [["vtree", 4], ["gem", 2], ["ruin", 1], ["flower", 1]],
+  storm: [["gem", 4], ["ruin", 2], ["vtree", 2]],
   lair: [["ember", 3], ["bones", 2], ["rock", 2]],
 };
 
@@ -134,7 +145,7 @@ function stamp(put, name, gx, gy) {
 
 /** Vẽ cả bản đồ lên một canvas ART_W×ART_H. cleared: số ải đã qua (vùng chưa mở bị mây che) */
 function paint(ch, cleared) {
-  const { nodes: NODES, regions: REGIONS, sea: S, seaProps } = layoutOf(ch);
+  const { nodes: NODES, regions: REGIONS, sea: baseSea, seaProps, lavaSea, hot, eye, rivers = [], props = [] } = layoutOf(ch);
   const cv = document.createElement("canvas");
   cv.width = ART_W; cv.height = ART_H;
   const g = cv.getContext("2d");
@@ -171,10 +182,25 @@ function paint(ch, cleared) {
     return false;
   };
 
+  // chương 2: ô biển gần đảo núi lửa hơn thì là dung nham, còn lại là trời giông
+  const gap = (mx, my, hotSide) => Math.min(...REGIONS.filter(r => hot.includes(r.theme) === hotSide).flatMap(r => r.blobs.map(([bx, by, br]) => Math.hypot(mx - bx, my - by) - br)));
+  const heat = (x, y) => (hot ? gap(x * P - ART_OX, y * P - ART_OY, false) - gap(x * P - ART_OX, y * P - ART_OY, true) + (smooth(x, y, 61, 7) - 0.5) * 60 : 0);
+  // dải mây xoáy quanh mắt bão (chỉ trên nền trời giông)
+  const swirl = (x, y) => {
+    const dx = x * P - ART_OX - eye[0], dy = (y * P - ART_OY - eye[1]) * 1.25, d = Math.hypot(dx, dy);
+    return Math.sin(Math.atan2(dy, dx) * 2 + d / 26 + (smooth(x, y, 77, 5) - 0.5) * 2);
+  };
+
   // 2) biển
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
     if (solid(x, y)) continue;
+    const h = heat(x, y), S = h > 0 && lavaSea ? lavaSea : baseSea;
     let c = (smooth(x, y, 1, 9) > 0.62 && (x + y) % 2) ? S.sea2 : S.sea;
+    if (lavaSea && h > 0) { // dung nham: phiến đá nguội trôi, khe sáng
+      const n = smooth(x, y, 31, 5);
+      if (n > 0.74) c = n > 0.8 ? S.crust : S.crust2;
+    } else if (lavaSea) { const w = swirl(x, y); if (w > 0.55) c = S.crust; else if (w > 0.25 && (x + y) % 2) c = S.crust2; }
+    if (lavaSea && Math.abs(h) < 9) c = (x + y) % 2 ? "#5a3350" : "#472b4c"; // chỗ dung nham nguội dần vào vùng giông
     if (near(x, y, 4)) c = (x + y) % 2 && !near(x, y, 2) ? S.shallow2 : S.shallow;
     if (near(x, y, 1)) c = (x * 3 + y) % 4 ? S.foam : S.shallow;
     put(x, y, c);
@@ -183,6 +209,7 @@ function paint(ch, cleared) {
   for (let i = 0; i < 70; i++) {
     const x = Math.floor(hash(i, 7, 2) * GW), y = Math.floor(hash(i, 9, 2) * GH);
     if (near(x, y, 6)) continue;
+    const S = lavaSea && heat(x, y) > 0 ? lavaSea : baseSea;
     put(x, y, S.ripple); put(x + 1, y, S.ripple); put(x + 2, y + 1, S.ripple2);
   }
 
@@ -207,6 +234,24 @@ function paint(ch, cleared) {
     if (edge && at(x, y - 1) < 0) c = th.hi; // mép trên sáng
     put(x, y, c);
   }
+  // sông dung nham cắt qua đảo, đổ ra biển dung nham; mắt bão là hồ sáng xanh ngọc giữa đảo
+  const wet = [];
+  for (const line of rivers) for (let i = 0; i < line.length - 1; i++) {
+    const [ax, ay] = cellOf(...line[i]), [bx, by] = cellOf(...line[i + 1]), n = Math.ceil(Math.hypot(bx - ax, by - ay)) * 2;
+    for (let k = 0; k <= n; k++) wet.push([ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n]);
+  }
+  const flow = (x, y, r) => wet.some(([wx, wy]) => Math.hypot(x - wx, y - wy) <= r + (smooth(x, y, 91, 3) - 0.5));
+  if (wet.length) for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    if (!solid(x, y) || !flow(x, y, 3.1)) continue;
+    put(x, y, flow(x, y, 1) ? (hash(x, y, 8) > 0.7 ? "#ffd873" : "#ff9a3a") : flow(x, y, 2.1) ? "#d9551f" : "#33202a");
+  }
+  if (eye) {
+    const [ex, ey] = cellOf(...eye);
+    for (let y = -8; y <= 8; y++) for (let x = -11; x <= 11; x++) {
+      const d = Math.hypot(x / 11, y / 8) + (smooth(ex + x, ey + y, 55, 3) - 0.5) * 0.25;
+      if (d < 0.95 && at(ex + x, ey + y) >= 0) put(ex + x, ey + y, d > 0.82 ? "#363163" : d > 0.6 ? "#3f9fc0" : d > 0.32 ? "#62d2d8" : "#b8f7ea");
+    }
+  }
   // viền mực quanh cả khối đảo
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
     if (solid(x, y)) continue;
@@ -222,6 +267,8 @@ function paint(ch, cleared) {
     const steps = Math.ceil(Math.hypot(bx - ax, by - ay));
     for (let s = 0; s <= steps; s++) { const x = Math.round(ax + ((bx - ax) * s) / steps), y = Math.round(ay + ((by - ay) * s) / steps); block(x - 2, y - 2, x + 2, y + 2); }
   }
+  for (const [wx, wy] of wet) block(Math.round(wx) - 3, Math.round(wy) - 3, Math.round(wx) + 3, Math.round(wy) + 3);
+  if (eye) { const [ex, ey] = cellOf(...eye); block(ex - 12, ey - 9, ex + 12, ey + 9); }
   const free = (b) => {
     for (let y = b.y0 - 1; y <= b.y1 + 1; y++) for (let x = b.x0 - 1; x <= b.x1 + 1; x++) {
       const ri = at(x, y);
@@ -246,6 +293,12 @@ function paint(ch, cleared) {
     block(fx - 8, fy + 14, fx + 2, fy + 19);
   }
 
+  for (const [mx, my, nm] of props) {
+    const [x, y] = cellOf(mx, my);
+    if (at(x, y) < 0) continue;
+    const b = stamp(put, nm, x, y);
+    block(b.x0 - 1, b.y0 - 1, b.x1 + 1, b.y1 + 1);
+  }
   const cand = [];
   for (let y = 3; y < GH - 2; y += 2) for (let x = 3; x < GW - 3; x += 2) if (at(x, y) >= 0) cand.push([x, y]);
   cand.sort((a, b) => hash(a[0], a[1], 5) - hash(b[0], b[1], 5));

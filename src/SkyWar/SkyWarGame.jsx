@@ -1,3 +1,4 @@
+import { effectLeft, fadeHud, fadePlanes } from "./skyWarHudFade.js";
 import DroneTester from "./shop/DroneTester";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { on as onNet, send as sendNet } from "./skyWarNet";
@@ -171,6 +172,18 @@ function PvpReward({ r }) {
         )}
       <QuestGain q={r?.q} />
     </div>
+  );
+}
+
+/** Một ô hiệu ứng: biểu tượng, tên, giây còn lại, thanh màu tụt dần; 2 giây cuối nền chớp đỏ */
+function Effect({ type, name, note, eff }) {
+  const it = ITEM_TYPES[type];
+  return (
+    <span className={`sw-eff${eff[type] <= 2 ? " end" : ""}`} data-hud="" style={{ "--ic": it.color }}>
+      {it.tile == null ? <ItemIcon type={type} /> : <PixelSprite i={it.tile} scale={1.5} />}
+      {name}<span className="sw-eff-n">{note && <small>{note}</small>}{eff[type]}s</span>
+      <i className="sw-eff-bar" aria-hidden="true"><i style={{ transform: `scaleX(${eff[`${type}Pct`]})` }} /></i>
+    </span>
   );
 }
 
@@ -1230,8 +1243,8 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         if (!coop) record(s.replay, t, {
           now, zone, parts: s.parts, items: activeItems(sky, now),
           planes: [...Object.entries(s.disp).filter(([, d]) => d.alive), ...(me.alive ? [[myRole, meDraw]] : [])]
-            .map(([role, p]) => ({ key: role, p, col: lookWear(sky, players, role), name: nameOf(role), isMe: role === myRole, team: !!sky.teams, enemy: role !== myRole && !p.mate, alpha: seen(p) })),
-          bullets: s.bullets.map(b => ({ b, col: lookIn(sky, players, b.r) })),
+            .map(([role, p]) => ({ key: role, p, col: lookWear(sky, players, role), name: nameOf(role), isMe: role === myRole, team: !offline, enemy: role !== myRole && !p.mate, alpha: seen(p) })),
+          bullets: s.bullets.map(b => ({ b, col: lookWear(sky, players, b.r) })),
         });
         if (sky.phase !== "fight" && !s.ended) { s.ended = true; if (!coop) startReplay(s.replay, t); }
       }
@@ -1253,7 +1266,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           if (!col.trail) drawTrail(g, p, th.trail);
         }
         for (const d of s.targets) if (d.f && d.alive && !d.hidOn && d.vis >= 1) drawTrail(g, d, th.trail);
-        for (const b of s.bullets) if (b.m) drawMissile(g, b); else if (b.foe) drawFoeBullet(g, b); else drawBullet(g, b, lookIn(sky, players, b.r));
+        for (const b of s.bullets) if (b.m) drawMissile(g, b); else if (b.foe) drawFoeBullet(g, b); else drawBullet(g, b, lookWear(sky, players, b.r));
         for (const d of s.targets) if (d.f && d.alive) drawFoe(g, d, t, map);
         drawDrones(g, s.drones, droneAlpha);
         for (const [p, col] of planes) drawPlane(g, p, col, t, seen(p));
@@ -1273,10 +1286,10 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         for (const [role, d] of Object.entries(s.disp)) {
           if (!d.alive || seen(d) <= 0) continue;
           g.globalAlpha = seen(d);
-          drawPlaneLabel(g, d, nameOf(role), lookIn(sky, players, role), false, !!sky.teams, !d.mate);
+          drawPlaneLabel(g, d, nameOf(role), lookIn(sky, players, role), false, !offline, !d.mate);
           g.globalAlpha = 1;
         }
-        if (me.alive) drawPlaneLabel(g, meDraw, nameOf(myRole), lookIn(sky, players, myRole), true, !!sky.teams);
+        if (me.alive) drawPlaneLabel(g, meDraw, nameOf(myRole), lookIn(sky, players, myRole), true, !offline);
 
         // có tên lửa: đánh dấu kẻ sẽ bị khoá. Đang bị tên lửa bám: khung đỏ nhấp nháy quanh mình
         if (me.alive && fighting && now < me.missileUntil) {
@@ -1307,6 +1320,8 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       if (shown !== s.replayShown) { s.replayShown = shown; hudAcc = 1; } // đổi cảnh thì cập nhật ngay
       if (hudAcc > 0.15) {
         hudAcc = 0;
+        // ô HUD nào đang đè lên máy bay thì ô đó mờ đi (lúc phát lại thì không tính)
+        fadeHud(canvas.parentElement, replay ? [] : fadePlanes(me, Object.values(s.disp), s.targets), t, s.hudHeld ??= new WeakMap(), W, H);
         const hp = { [myRole]: me.hp };
         const alive = { [myRole]: me.alive };
         for (const [role, d] of Object.entries(s.disp)) { hp[role] = d.hp; alive[role] = d.alive; }
@@ -1314,10 +1329,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           hp, alive, now, ended: s.ended ? round : 0, replay: replayState(s.replay, t), ammo: me.ammo, chased, unfocused: !document.hasFocus(),
           zone: fighting && zone ? { ...zone, out: inStorm } : null,
           lava: inLava ? "in" : nearLava ? "near" : null,
-          // mới: HUD mờ đi khi máy bay của mình bay xuống dưới nó (dải trên cùng, bảng góc dưới trái, tin góc phải)
-          underStrip: me.alive && me.y < 120,
-          underTop: me.alive && me.y < 230 && Math.abs(me.x - W / 2) < 260,
-          underHud: me.alive && me.y > H - 105 && me.x < 470, underFeed: me.alive && me.y > 90 && me.y < 260 && me.x > W - 420, kills: s.kills, unlimited,
+          kills: s.kills, unlimited,
           killN: s.killN, killPop: t - s.killT < 1.2,
           exp: stage || coop ? (() => {
             const boss = s.targets.find(d => d.f?.boss && d.alive);
@@ -1328,14 +1340,10 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
               elapsed: s.exp.from && now >= s.exp.from ? now - s.exp.from : 0,
             };
           })() : null,
-          eff: {
-            rapid: Math.max(0, Math.ceil((me.rapidUntil - now) / 1000)),
-            triple: Math.max(0, Math.ceil((me.tripleUntil - now) / 1000)),
-            shield: Math.max(0, Math.ceil((me.shieldUntil - now) / 1000)),
-            shieldHp: me.shieldHp,
-            missile: Math.max(0, Math.ceil((me.missileUntil - now) / 1000)),
-            stealth: Math.max(0, Math.ceil((me.stealthUntil - now) / 1000)),
-          },
+          eff: Object.fromEntries([["rapid", me.rapidUntil], ["triple", me.tripleUntil], ["shield", me.shieldUntil], ["missile", me.missileUntil], ["stealth", me.stealthUntil]].flatMap(([k, until]) => {
+            const left = Math.max(0, until - now);
+            return [[k, Math.ceil(left / 1000)], [`${k}Pct`, effectLeft(s.effFull ??= {}, k, left)]];
+          }).concat([["shieldHp", me.shieldHp]])),
         });
       }
     };
@@ -1404,7 +1412,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
 
   // ô của ván vừa thắng để trống tới khi bảng điểm hiện ra, rồi đổ màu cùng lúc với bảng
   const pips = side => (
-    <WinPips wins={sky?.wins?.[side] ?? 0} need={winsNeed} was={restarted ? sky.was[side] ?? 0 : 0}
+    <WinPips wins={sky?.wins?.[side] ?? 0} need={winsNeed} num was={restarted ? sky.was[side] ?? 0 : 0}
       fresh={phase === "fight" || sky?.roundWinner !== side ? null : ended && !replaying ? "fill" : "hold"} />
   );
   const board = (phase === "roundEnd" || phase === "matchEnd") && (
@@ -1426,15 +1434,15 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
     const look = lookIn(sky, players, r);
     const avatar = players?.[r]?.avatar;
     const photo = avatar === NO_AVATAR ? "" : avatar;
-    const showWins = !offline && !teams && !coopN; // chia phe thì ván thắng ghi ở đầu khối của phe
+    const showWins = !offline && !teams && !coopN && !practice && !exped; // chia phe thì ván thắng ghi ở đầu khối của phe
     return (
-      <div key={r} role="listitem" className={`sw-pcard${dead ? " dead" : ""}${r === myRole ? " me" : ""}`}
+      <div key={r} role="listitem" data-hud={teams ? undefined : ""} className={`sw-pcard${dead ? " dead" : ""}${r === myRole ? " me" : ""}`}
         style={{ "--pc": look.body }}
         aria-label={`${nameOf(r)}${r === myRole ? " (bạn)" : ""}: ${dead ? "đã bị hạ" : `${hp} máu`}${showWins ? `, thắng ${wins}/${winsNeed} ván` : ""}${offline ? ", mất kết nối" : ""}`}>
         {photo ? <UserAvatar name={nameOf(r)} avatar={photo} className="sw-av" />
           : <span className="sw-av sw-pilot"><PilotIcon look={look} /></span>}
         <div className="sw-pinfo" aria-hidden="true">
-          <div className="sw-pname">{r === myRole && <YouIcon />}<span>{nameOf(r)}</span>{offline && <span className="sw-off">mất mạng</span>}</div>
+          <div className="sw-pname">{r === myRole && <YouIcon />}<span className={nameOf(r).length > 12 ? "long" : ""}>{nameOf(r)}</span>{offline && <span className="sw-off">mất mạng</span>}</div>
           <div className="sw-hp"><div className="sw-hp-fill" style={{ transform: `scaleX(${dead ? 0 : Math.min(1, hp / maxHp)})` }} /></div>
           {showWins && pips(r)}
         </div>
@@ -1448,7 +1456,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
   const half = coopN ? ordered.length : Math.ceil(ordered.length / 2); // ải cùng nhau: cả nhóm bên trái
   const homeSide = teams ? (mySide ?? TEAM_IDS[0]) : null;
   const sideBox = id => (
-    <section key={id} className="sw-team" style={{ "--tc": teamInfo(cfg, id).body, "--pc": teamInfo(cfg, id).body }}
+    <section key={id} className="sw-team" data-hud="" style={{ "--tc": teamInfo(cfg, id).body, "--pc": teamInfo(cfg, id).body }}
       aria-label={`${teamInfo(cfg, id).name}${id === mySide ? " (phe bạn)" : ""}, thắng ${sky.wins?.[id] ?? 0}/${winsNeed} ván`}>
       <div className="sw-team-head" aria-hidden="true">
         {id === mySide && <YouIcon />}<span>{teamInfo(cfg, id).name}</span>
@@ -1486,9 +1494,9 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       <div className="sw-view">
 
       {/* ── mới: dải trên — người chơi hai bên, giữa là ván / bo ── */}
-      <header className={`sw-strip${hud.underStrip ? " under" : ""}`}>
+      <header className="sw-strip">
         <div className="sw-strip-side">{strip(homeSide, ordered.slice(0, half))}</div>
-        <div className="sw-strip-mid">
+        <div className="sw-strip-mid" data-hud="">
           {/* đổi: gọn một dòng — ván (hoặc số mục tiêu đã hạ) + đồng hồ bo */}
           {expN
             ? <b className="sw-strip-round" role="status">Ải {stageLabel(expN)} · Đợt {hud.exp?.wave ?? 1}/{hud.exp?.waves ?? stageOf(expN).waves.length}</b>
@@ -1517,34 +1525,34 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         <div className="sw-strip-side right">
           {strip(teams ? TEAM_IDS.find(id => id !== homeSide) : null, ordered.slice(half))}
           {/* đổi: không có nút menu trên màn hình, bấm Esc để mở */}
-          {practice && <span className="sw-dock-hint"><kbd>4</kbd>–<kbd>0</kbd> thả đồ · <kbd>Esc</kbd> menu</span>}
-          {expN > 0 && <span className="sw-dock-hint"><b className="sw-exp-time">{mmss(hud.exp?.elapsed ?? 0)}</b> · <kbd>Esc</kbd> menu</span>}
+          {practice && <span className="sw-dock-hint" data-hud=""><kbd>4</kbd>–<kbd>0</kbd> thả đồ · <kbd>Esc</kbd> menu</span>}
+          {expN > 0 && <span className="sw-dock-hint" data-hud=""><b className="sw-exp-time">{mmss(hud.exp?.elapsed ?? 0)}</b> · <kbd>Esc</kbd> menu</span>}
         </div>
       </header>
 
-      <div className={`sw-feed${hud.underFeed ? " under" : ""}`} aria-live="polite">
+      <div className="sw-feed" data-hud="" aria-live="polite">
         {recentFeed.map(f => <div key={f.id} className="sw-feed-row">{f.text}</div>)}
       </div>
 
       {/* ── mới: bảng của mình (góc dưới trái): hiệu ứng, máu có số, đạn ── */}
       {sky?.phase === "fight" && (
-        <div className={`sw-mine${hud.underHud ? " under" : ""}`} aria-label="Máy bay của bạn">
+        <div className="sw-mine" aria-label="Máy bay của bạn">
           <div className="sw-effects">
-            {hud.eff.missile > 0 && <span style={{ "--ic": ITEM_TYPES.missile.color }}><ItemIcon type="missile" />Tên lửa {hud.eff.missile}s · chuột phải / E</span>}
-            {hud.eff.stealth > 0 && <span style={{ "--ic": ITEM_TYPES.stealth.color }}><ItemIcon type="stealth" />Tàng hình {hud.eff.stealth}s</span>}
-            {hud.eff.shield > 0 && <span style={{ "--ic": ITEM_TYPES.shield.color }}><PixelSprite i={ITEM_TYPES.shield.tile} scale={1.5} />Khiên {hud.eff.shield}s · {hud.eff.shieldHp}/{cfg.shieldHp}</span>}
-            {hud.eff.rapid > 0 && <span style={{ "--ic": ITEM_TYPES.rapid.color }}><PixelSprite i={ITEM_TYPES.rapid.tile} scale={1.5} />Bắn nhanh {hud.eff.rapid}s</span>}
-            {hud.eff.triple > 0 && <span style={{ "--ic": ITEM_TYPES.triple.color }}><PixelSprite i={ITEM_TYPES.triple.tile} scale={1.5} />Đạn chùm {hud.eff.triple}s</span>}
+            {hud.eff.missile > 0 && <Effect type="missile" name="Tên lửa" note="chuột phải / E" eff={hud.eff} />}
+            {hud.eff.stealth > 0 && <Effect type="stealth" name="Tàng hình" eff={hud.eff} />}
+            {hud.eff.shield > 0 && <Effect type="shield" name="Khiên" note={`${hud.eff.shieldHp}/${cfg.shieldHp}`} eff={hud.eff} />}
+            {hud.eff.rapid > 0 && <Effect type="rapid" name="Bắn nhanh" eff={hud.eff} />}
+            {hud.eff.triple > 0 && <Effect type="triple" name="Đạn chùm" eff={hud.eff} />}
           </div>
           <div className="sw-mine-row">
-            <div className={`sw-mine-hp${hpLevel}`} role="meter" aria-label="Máu của bạn" aria-valuemin={0} aria-valuemax={myCfg.hp} aria-valuenow={myHp}>
+            <div data-hud="" className={`sw-mine-hp${hpLevel}`} role="meter" aria-label="Máu của bạn" aria-valuemin={0} aria-valuemax={myCfg.hp} aria-valuenow={myHp}>
               <span className="sw-mine-label">MÁU</span>
               <div className="sw-mine-bar">
                 <i style={{ transform: `scaleX(${hpFrac})` }} />
                 <b>{myDead ? "BỊ HẠ" : `${myHp}/${myCfg.hp}`}{hpLevel === " low" && !myDead ? " · YẾU!" : ""}</b>
               </div>
             </div>
-            <span className={`sw-ammo${outOfAmmo ? " empty" : hud.ammo <= 8 && !unlimited ? " low" : ""}`}
+            <span data-hud="" className={`sw-ammo${outOfAmmo ? " empty" : hud.ammo <= 8 && !unlimited ? " low" : ""}`}
               role="img" aria-label={unlimited ? "Đạn vô hạn" : `Còn ${hud.ammo} viên đạn, tối đa ${ammoCap(myCfg)}`}>
               <PixelSprite i={ITEM_TYPES.ammo.tile} className="sw-bullet-ic" />
               <b className="sw-ammo-n">{unlimited ? "∞" : hud.ammo}</b>
@@ -1576,7 +1584,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       )}
 
       {sky?.phase === "fight" && !countdown && (
-        <div className={`sw-top${hud.underTop ? " under" : ""}`}>
+        <div className="sw-top" data-hud="">
           {zoneNews && <div className="sw-banner sw-banner-zone" role="status" key={zone.phase}>{zoneNews}</div>}
           {zone?.out && !meDead && <div className="sw-banner sw-banner-warn" role="status">Ngoài bo! −{cfg.zoneDmg} máu/giây · bay vào vòng tím</div>}
           {!zone?.out && hud.lava && !meDead && (
@@ -1603,7 +1611,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
 
       {/* ải viễn chinh: thanh máu trùm trên đầu màn hình */}
       {hud.exp?.boss && sky?.phase === "fight" && (
-        <div className={`sw-bossbar${hud.underTop ? " under" : ""}`} role="meter" aria-label={`Máu trùm ${hud.exp.boss.name}`}
+        <div className="sw-bossbar" data-hud="" role="meter" aria-label={`Máu trùm ${hud.exp.boss.name}`}
           aria-valuemin={0} aria-valuemax={hud.exp.boss.max} aria-valuenow={hud.exp.boss.hp}>
           <span className="sw-bossbar-name">{hud.exp.boss.name}</span>
           <div className="sw-bossbar-track"><i style={{ transform: `scaleX(${hud.exp.boss.hp / hud.exp.boss.max})` }} /></div>

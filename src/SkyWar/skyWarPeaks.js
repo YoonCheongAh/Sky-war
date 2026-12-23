@@ -40,9 +40,9 @@ function eachPixel(p, fn) {
 }
 
 /* ── Núi đá xám bậc thang: bậc càng cao càng sáng, đỉnh phủ tuyết, vách phía nam tối ── */
-const ROCK = ["#757b9a", "#8a90ab", "#a5aac0", "#dce1e7", "#ffffff"];
-const ROCK_CLIFF = "#5a607d";
-function rock(put, p) {
+const GREY = ["#757b9a", "#8a90ab", "#a5aac0", "#dce1e7", "#ffffff"];
+const GREY_CLIFF = "#5a607d";
+function rock(put, p, ROCK = GREY, ROCK_CLIFF = GREY_CLIFF) {
   const lv = new Map();
   const key = (x, y) => y * 640 + x;
   eachPixel(p, (x, y, u, v, d) => {
@@ -186,62 +186,46 @@ function tower(put, p) {
   });
 }
 
-/* ── Nón núi lửa bazan: các bậc tối dần ra ngoài, miệng dung nham sáng ở đỉnh, vệt dung nham chảy xuống ── */
-const BASALT = ["#3b3340", "#4a4150", "#5b5062", "#6e6274", "#857889"];
-const MAGMA = ["#7a2a2a", "#c2402a", "#ff7a3a", "#ffc85a", "#fff2b0"];
+/* ── Núi lửa chắn đường: sườn bazan bậc thang, miệng vỡ lệch một bên, dung nham tràn xuống ── */
+const BASALT = ["#432b3d", "#593b4e", "#735061", "#926e78", "#bd9a98"];
 function cone(put, p) {
-  const seed = Math.round(p.x * 5 + p.y * 3);
-  eachPixel(p, (x, y, u, v, d) => {
-    const e = d + (noise(x / 4, y / 4) - 0.5) * 0.12;
-    if (e > 1) return;
-    // miệng núi lệch lên trên một chút để thấy vách phía nam
-    const cu = u, cv = v + 0.12, c = Math.hypot(cu, cv);
-    if (c < 0.2) { put(x, y, MAGMA[c < 0.09 ? 4 : c < 0.15 ? 3 : 2]); return; }
-    if (c < 0.27) { put(x, y, cv < 0 ? "#2a2230" : MAGMA[0]); return; }
-    // vệt dung nham chảy theo các rãnh toả ra
-    const ang = Math.atan2(v, u), rill = Math.abs(Math.sin(ang * 3 + seed)) < 0.09 + 0.06 * (1 - e);
-    if (rill && e < 0.85 && noise(x / 3, y / 3 + seed) > 0.35) { put(x, y, MAGMA[e < 0.5 ? 2 : 1]); return; }
-    const light = (-u - v) * 0.6; // nắng từ tây bắc
-    let tone = Math.round((1 - e) * 3.2 + light + (noise(x / 6, y / 6) - 0.5));
-    if (v > 0.35 && e > 0.75) tone -= 1; // vách nam tối
-    if (hash(x * 31 + y * 7, 5) > 0.97) tone += 1;
-    put(x, y, BASALT[Math.max(0, Math.min(4, tone))]);
-  });
+  rock(put, p, BASALT, "#2f1c2b");
+  const seed = p.x + p.y * 3, rx = p.rx * 0.42, ry = p.ry * 0.32, cy = p.y - p.ry * 0.16;
+  // một dòng dung nham lớn uốn khúc xuống một bên sườn, một nhánh nhỏ tách ra
+  const side = hash(seed, 91) > 0.5 ? 1 : -1;
+  for (const [x1, turn, w0, len] of [[side * rx * 0.35, side * 0.55, 3, 0.8], [side * rx * 0.75, side * 1.25, 1, 0.5]]) {
+    let x = p.x + x1;
+    const from = Math.round(cy + ry * 0.3), end = p.y + p.ry * len;
+    for (let y = from; y < end; y++) {
+      const k = (y - from) / (end - from);
+      x += turn * (0.5 + 0.9 * Math.sin(k * 9 + seed));
+      const X = Math.round(x), w = Math.max(1, Math.round(w0 * (1 - k * 0.6)));
+      for (let a = -w; a <= w; a++) put(X + a, y, Math.abs(a) === w ? "#a8321f" : a === 0 && k < 0.6 ? "#ffb04a" : "#e8602a");
+    }
+  }
+  for (let y = Math.floor(cy - ry * 1.6); y <= cy + ry * 1.6; y++) {
+    for (let x = Math.floor(p.x - rx * 1.6); x <= p.x + rx * 1.6; x++) {
+      const u = (x + 0.5 - p.x) / rx, v = (y + 0.5 - cy) / ry, c = Math.hypot(u, v) + (noise(x / 4 + seed, y / 3) - 0.5) * 0.75; // miệng vỡ, không tròn
+      if (c < 0.95) put(x, y, v < -0.35 + (noise(x / 2.5, seed) - 0.5) * 0.7 ? "#2a1722" : c > 0.7 ? "#a8321f" : noise(x / 2.5, y / 2) > 0.5 ? "#ff9a3d" : "#e8542a");
+      else if (c < 1.22 && v < 0.55) put(x, y, u + v < 0 ? "#d8b8ae" : "#6e4c5c");
+    }
+  }
 }
 
-/* ── Đảo bay: mặt cỏ phẳng, vách đá lộ ra phía nam, rễ cây thòng xuống dưới ── */
-const ISLE_TOP = ["#7d8299", "#959ab0", "#aeb3c6", "#dde1ea"];
-const ISLE_MOSS = ["#6f9e3a", "#8fbd48"];
-const ISLE_CLIFF = ["#b8a184", "#9b8468", "#806b55", "#685646", "#53443a", "#463a33", "#3c312c"];
-function islet(put, p) {
-  const depth = Math.max(7, Math.round(p.ry * 0.6));
-  const inside = (x, y) => {
-    const u = Math.abs(x + 0.5 - p.x) / p.rx, v = Math.abs(y + 0.5 - p.y + depth * 0.35) / (p.ry - depth * 0.35);
-    return Math.hypot(u, v) + (noise(x / 3, y / 3) - 0.5) * 0.14 < 1;
-  };
-  eachPixel(p, (x, y, u) => {
-    if (inside(x, y)) {
-      const edge = !inside(x, y - 1) || !inside(x - 1, y);
-      const n = noise(x / 5 + p.x, y / 5), moss = noise(x / 7, y / 7 + p.y);
-      if (!edge && moss > 0.62) { put(x, y, ISLE_MOSS[moss > 0.7 ? 1 : 0]); return; } // rêu phủ đỉnh đá
-      put(x, y, edge ? ISLE_TOP[3] : ISLE_TOP[n < 0.35 ? 0 : n < 0.6 ? 1 : 2]);
-      return;
+/* ── Mỏm đá bay ở Mắt Bão: đá tím than xếp tầng, tinh thể xanh mọc trên đỉnh ── */
+function crag(put, p) {
+  rock(put, p, ["#4b4877", "#625f92", "#807db0", "#a6a6d0", "#d5d8f2"], "#34315a");
+  const n = p.rx > 26 ? 5 : 3;
+  for (let k = 0; k < n; k++) {
+    const x0 = Math.round(p.x + (k - (n - 1) / 2) * p.rx * 0.2), y0 = Math.round(p.y + (k % 2 ? 1 : 3)), h = Math.round(p.ry * (k === (n - 1) / 2 ? 0.75 : 0.45)), lean = (k - (n - 1) / 2) * 0.18;
+    for (let j = -1; j <= h; j++) {
+      const w = j > h - 3 ? 0 : j > h * 0.4 ? 1 : 2, x = Math.round(x0 + j * lean);
+      for (let a = -w - 1; a <= w + 1; a++) put(x + a, y0 - j, Math.abs(a) > w || j < 0 ? "#22507c" : a < 0 || w === 0 ? "#e4ffff" : a === 0 ? "#7ee8f7" : "#3aa3cc");
     }
-    // vách: điểm có mặt cỏ phía trên trong khoảng depth
-    let k = 1;
-    while (k <= depth && !inside(x, y - k)) k++;
-    if (k > depth) {
-      // rễ thòng
-      if (k <= depth + 4 && inside(x, y - depth) && hash(x * 13 + p.x, 3) > 0.8) put(x, y, "#5b4632");
-      return;
-    }
-    const taper = Math.abs(u) > 1 - (k / depth) * 0.35; // vách thót lại về đáy
-    if (taper) return;
-    put(x, y, ISLE_CLIFF[Math.min(ISLE_CLIFF.length - 1, Math.floor((k / depth) * ISLE_CLIFF.length + (noise(x / 2, y) - 0.5)))]);
-  });
+  }
 }
 
-const PAINTERS = { rock, mesa, hoodoo, ice, tower, cone, islet };
+const PAINTERS = { rock, mesa, hoodoo, ice, tower, cone, crag };
 
 /** Vẽ mọi vật cản lên g (canvas w×h, cỡ 1/scale thế giới) */
 export function paintPeaks(g, map, w, h, scale) {

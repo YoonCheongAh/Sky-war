@@ -3,7 +3,7 @@
    Dáng và màu ở skyWarDroneShapes.js.
 ───────────────────────────────────────────── */
 import { fromRows, cached, makeCanvas } from "./skyWarSprites.js";
-import { droneRows, droneColors, droneOffset, keepOffset, DRONE_GAP } from "./skyWarDroneShapes.js";
+import { droneRows, droneColors, droneOffset, droneEdge, keepOffset, DRONE_GAP } from "./skyWarDroneShapes.js";
 
 export { DRONE_ROWS, droneRows, droneColors } from "./skyWarDroneShapes.js";
 
@@ -32,14 +32,17 @@ export function stepDrones(book, owners, dt, t, w = 1280) {
     live.add(key);
     const list = book[key] ?? (book[key] = []);
     list.length = Math.min(list.length, helpers.length);
+    list.edge = droneEdge(p.x, w, list.edge);
+    // đổi phía thì vòng qua dưới máy bay; gần mép trên thì nhãn tên nằm dưới nên vòng qua trên
+    const via = p.y < 78 ? -1 : 1;
     helpers.forEach((h, i) => {
-      const goal = droneOffset(i, p.a, t, p.x, w);
+      const goal = droneOffset(i, p.a, t, list.edge, helpers.length);
       let d = list[i];
       if (!d || d.h !== h) d = list[i] = { h, ox: goal.x, oy: goal.y, a: p.a };
       d.ox += (goal.x - d.ox) * k;
       d.oy += (goal.y - d.oy) * k;
       // đang chuyển phía (sát mép) thì cho đi vòng qua dưới máy bay, vẫn giữ khoảng cách tới thân
-      const o = Math.sign(d.ox) === goal.side ? keepOffset({ x: d.ox, y: d.oy }, goal.side) : { x: d.ox, y: Math.max(d.oy, Math.sqrt(Math.max(0, DRONE_GAP ** 2 - d.ox ** 2))) };
+      const o = Math.sign(d.ox) === goal.side ? keepOffset({ x: d.ox, y: d.oy }, goal.side) : { x: d.ox, y: via * Math.max(via * d.oy, Math.sqrt(Math.max(0, (DRONE_GAP + 8) ** 2 - d.ox ** 2))) };
       d.ox = o.x;
       d.oy = o.y;
       d.x = p.x + d.ox;
