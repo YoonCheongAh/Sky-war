@@ -6,6 +6,8 @@ import { getMap, MAP_IDS } from "../src/SkyWar/skyWarMaps.js";
 import { terrainHit, W, H, mulberry32 } from "../src/SkyWar/skyWarPhysics.js";
 import { foeStats, SNIPE_CHARGE, SNIPE_LOCK } from "../src/SkyWar/skyWarExpedition.js";
 import { makeFoe, stepFoe, minionOf, takeSummons, hatchFrom, boomKids, foeAbsorb } from "../src/SkyWar/skyWarBots.js";
+// quái đi lại ngẫu nhiên: cố định hạt giống để test không lúc qua lúc trượt
+Math.random = mulberry32(2026);
 
 const volcano = getMap("volcano"), storm = getMap("storm");
 

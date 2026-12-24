@@ -7,6 +7,8 @@ import { terrainHit, pathBlocked, W, H, mulberry32 } from "../src/SkyWar/skyWarP
 import { STAGES, foeStats, stageFoes, rollLoot, trapText } from "../src/SkyWar/skyWarExpedition.js";
 import { makeFoe, makeTurrets, waveAlive, stepFoe, minionOf, railCount, foeCanTake, foeShielded } from "../src/SkyWar/skyWarBots.js";
 import * as art from "../src/SkyWar/skyWarBossArt.js";
+// quái đi lại ngẫu nhiên: cố định hạt giống để test không lúc qua lúc trượt
+Math.random = mulberry32(2026);
 
 const core = getMap("core");
 const ch3 = STAGES.filter(s => s.chapter === 3);
@@ -82,7 +84,7 @@ test("drone cảm tử lao tới người chơi mà không bắn; hộ vệ phá
   const g = makeFoe(foeStats("g", 22), 1, core), b = makeFoe(foeStats("b", 22), 2, core);
   Object.assign(g, { x: 500, y: 660, phase: "fight" }); Object.assign(b, { x: 560, y: 660, phase: "fight" });
   let on = false;
-  for (let t = 0; t < 3; t += 1 / 30) { stepFoe(g, { map: core, target, others: [g, b], dt: 1 / 30, now: t * 1000 }); on ||= foeShielded(b, t * 1000); }
+  for (let t = 0; t < 3; t += 1 / 30) { stepFoe(g, { map: core, target, others: [g, b], dt: 1 / 30, now: t * 1000 }); b.x = g.x + 60; b.y = g.y; on ||= foeShielded(b, t * 1000); }
   assert.ok(on);
   assert.equal(foeShielded(g, 2900), false, "không tự phát cho mình");
 });

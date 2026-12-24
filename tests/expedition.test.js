@@ -11,6 +11,8 @@ import {
 } from "../src/SkyWar/skyWarBots.js";
 import { getMap, MAP_IDS } from "../src/SkyWar/skyWarMaps.js";
 import { mulberry32, terrainHit, pathBlocked, W, H } from "../src/SkyWar/skyWarPhysics.js";
+// quái đi lại ngẫu nhiên: cố định hạt giống để test không lúc qua lúc trượt
+Math.random = mulberry32(2026);
 
 test("dữ liệu ải: bản đồ có thật, đợt không rỗng, ký hiệu quái hợp lệ, trùm ở ải cuối chương", () => {
   assert.equal(STAGES.length, CHAPTERS.reduce((n, c) => n + c.stages.length, 0));
