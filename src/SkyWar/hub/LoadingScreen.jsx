@@ -5,6 +5,7 @@
 ───────────────────────────────────────────── */
 import { useEffect, useRef, useState } from "react";
 import { prefersReducedMotion } from "../../shared/gameUi";
+import { audioContext, isMuted, sfx, soundOn } from "../skyWarSound";
 import { runScene } from "./loadScene";
 import { Backdrop, Edges } from "./Stage";
 
@@ -22,12 +23,14 @@ const TIPS = [
 
 const RATE = 0.28; // mỗi giây tối đa 28%: ít nhất chừng 3,6 giây đánh rồng
 
+const play = name => { if (soundOn()) sfx[name](); };
+
 /** Cảnh chạy ở Worker cho mượt; trình duyệt không hỗ trợ thì chạy ở luồng chính */
 function startScene(cv, calm, onReady) {
-  if (!cv.transferControlToOffscreen || typeof Worker === "undefined") return runScene(cv, { calm, onReady });
+  if (!cv.transferControlToOffscreen || typeof Worker === "undefined") return runScene(cv, { calm, onReady, onSound: play });
   const w = new Worker(new URL("./loadWorker.js", import.meta.url), { type: "module" });
   const off = cv.transferControlToOffscreen();
-  w.onmessage = e => onReady(e.data.back);
+  w.onmessage = ({ data }) => (data.sound ? play(data.sound) : onReady(data.back));
   w.postMessage({ canvas: off, calm }, [off]);
   return { set: s => w.postMessage(s), stop: () => w.terminate() };
 }
@@ -39,6 +42,18 @@ export default function LoadingScreen({ progress, status, slow, error, onRetry, 
   useEffect(() => { live.current = { progress, error, onScene, onFull }; }, [progress, error, onScene, onFull]);
   const [won, setWon] = useState(false);
   const [tip, setTip] = useState(() => Math.floor(Math.random() * TIPS.length));
+
+  /* Màn tải phải có tiếng, mà trình duyệt chặn tiếng tới khi bấm vào trang: chưa được phát thì hiện nút "Chơi ngay",
+     bấm rồi mới đánh rồng (game vẫn tải ngầm). Trang quen được phát sẵn hoặc người chơi đã tắt tiếng thì chạy luôn. */
+  const [gate, setGate] = useState(false);
+  const go = useRef(false);
+  useEffect(() => {
+    if (!isMuted()) audioContext();
+    const start = e => { if (e.key === "Escape") return; if (!isMuted()) audioContext(); go.current = true; };
+    const types = ["pointerdown", "click", "keydown"];
+    for (const type of types) window.addEventListener(type, start);
+    return () => { for (const type of types) window.removeEventListener(type, start); };
+  }, []);
 
   useEffect(() => {
     const id = setInterval(() => setTip(i => (i + 1) % TIPS.length), 3800);
@@ -65,9 +80,12 @@ export default function LoadingScreen({ progress, status, slow, error, onRetry, 
       const dt = Math.max(0, Math.min(0.5, (now - last) / 1000)); // khung đầu có thể sớm hơn lúc gắn
       last = now;
       const { progress: target, error: err } = live.current;
-      const state = JSON.stringify({ quiet: !!err, won: told });
+      if (ready && !go.current && (isMuted() || !audioContext() || soundOn())) go.current = true;
+      const wait = ready && !go.current;
+      setGate(wait);
+      const state = JSON.stringify({ quiet: !!err || wait, won: told });
       if (state !== sent) { sent = state; scene.set(JSON.parse(state)); }
-      if (!ready && now < giveUp) return; // chưa thấy cảnh thì chưa tính máu rồng
+      if (wait || (!ready && now < giveUp)) return; // chưa thấy cảnh thì chưa tính máu rồng
 
       /* số % đuổi theo tiến độ thật nhưng không nhanh hơn RATE (tải xong sớm vẫn kịp xem đánh rồng);
          lúc chờ thì nhích chậm, đầy 100% mới báo onFull */
@@ -75,7 +93,7 @@ export default function LoadingScreen({ progress, status, slow, error, onRetry, 
       else if (target < 1 && !err) shown = Math.min(Math.min(0.97, target + 0.12), shown + dt * 0.02);
       if (barRef.current) barRef.current.style.transform = `scaleX(${1 - shown})`;
       if (pctRef.current) pctRef.current.textContent = `${Math.floor(shown * 100)}%`;
-      if (shown >= 1 && !err && !told) { told = true; setWon(true); live.current.onFull?.(); }
+      if (shown >= 1 && !err && !told) { told = true; setWon(true); play("loadBoom"); live.current.onFull?.(); }
     };
     raf = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(raf); scene.stop(); cv.remove(); };
@@ -96,6 +114,8 @@ export default function LoadingScreen({ progress, status, slow, error, onRetry, 
                 <p>{error}</p>
                 <button className="sw-btn sw-btn-primary" onClick={onRetry}>Thử lại</button>
               </div>
+            ) : gate ? (
+              <button className="sw-btn sw-btn-primary sw-btn-pulse sw-ld-go" autoFocus>Chơi ngay</button>
             ) : (
               <>
                 <div className="sw-ld-row">

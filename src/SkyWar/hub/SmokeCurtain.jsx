@@ -3,6 +3,7 @@
    lúc đó mới đổi màn (onCovered), rồi mây dạt ra. Nằm ngoài Stage để không bị gỡ khi đổi màn.
 ───────────────────────────────────────────── */
 import { useEffect, useRef } from "react";
+import { sfx, soundOn } from "../skyWarSound";
 import { STAGE_W, STAGE_H, measure } from "./stageFit";
 import { SMOKE_COVER, SMOKE_HOLD, SMOKE_OPEN, drawSmoke, smokeField, warmSmoke } from "./loadArt";
 
@@ -27,7 +28,7 @@ export default function SmokeCurtain({ safe, onCovered, onDone }) {
       last = now;
       const open = Math.max(0, t - SMOKE_COVER - SMOKE_HOLD);
       drawSmoke(g, F, t, open);
-      if (!told && t >= SMOKE_COVER) { told = true; cb.current.onCovered(); }
+      if (!told && t >= SMOKE_COVER) { told = true; if (soundOn()) sfx.loadClear(); cb.current.onCovered(); }
       if (open >= SMOKE_OPEN) cb.current.onDone();
       else raf = requestAnimationFrame(tick);
     };

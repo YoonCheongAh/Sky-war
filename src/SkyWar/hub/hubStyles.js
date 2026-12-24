@@ -81,6 +81,7 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
 .sw-ld-scene{opacity:0;}
 .sw-ld-scene.on{opacity:1;transition:opacity .4s ease-out;}
 .sw-ld-logo{position:absolute;left:56px;top:36px;}
+.sw-shell .sw-ld-go{align-self:center;margin:auto;min-width:280px;min-height:64px;font-size:29px;}
 .sw-ld-box{position:absolute;left:56px;right:56px;bottom:34px;height:122px;display:flex;flex-direction:column;justify-content:space-between;
   color:#fff;text-shadow:2px 2px 0 var(--ink),-2px 2px 0 var(--ink),2px -2px 0 var(--ink),-2px -2px 0 var(--ink);}
 .sw-ld-row{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;font-size:21px;}
