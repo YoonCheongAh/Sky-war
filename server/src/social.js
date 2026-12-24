@@ -137,6 +137,8 @@ export async function addFriend(uid, { name }) {
 
 export async function acceptFriend(uid, { id }) {
   const c = col(), other = oid(id), me = new ObjectId(uid);
+  const them = await getUser(String(other));
+  if ((them?.friends ?? []).length >= FRIEND_MAX) throw new AuthError(400, "Danh sách bạn của bạn ấy đã đầy.");
   const res = await c.findOneAndUpdate(
     { _id: me, freqIn: other, $expr: { $lt: [{ $size: { $ifNull: ["$friends", []] } }, FRIEND_MAX] } },
     { $pull: { freqIn: other, freqOut: other }, $addToSet: { friends: other } },

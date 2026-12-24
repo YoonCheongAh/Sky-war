@@ -60,6 +60,8 @@ export const joinQueue = () => request("queue").then(must("Chưa tìm trận đ�
 export const leaveQueue = () => request("unqueue");
 export const onParty = fn => on("party", fn);
 export const onQueue = fn => on("queue", fn);
+/** Vừa nối lại máy chủ: tổ bay cũ đã mất (máy chủ gỡ người rớt mạng khỏi tổ) */
+export const onReconnect = fn => on("hi", fn);
 export const onMatched = fn => on("matched", fn);
 
 /* Chat tổ / phòng, nhắn riêng bạn bè, mời bạn (máy chủ kiểm là bạn bè) */

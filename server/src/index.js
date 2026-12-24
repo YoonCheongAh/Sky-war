@@ -48,7 +48,7 @@ async function authConn(conn, token) {
       if (doc?.pilot) user = { id: uid, name: doc.pilot, avatar: doc.avatar || "", level: doc.level ?? 1, gear: gearOf(doc), cleared: doc.exped?.cleared ?? 0, rank: { r1: rankRec(doc.rank?.r1), r2: rankRec(doc.rank?.r2) }, friends: (doc.friends ?? []).map(String) };
     } catch { /* cơ sở dữ liệu lỗi: coi như chưa đăng nhập */ }
   }
-  if (seq !== conn.authSeq) return; // đã có lần đăng nhập mới hơn
+  if (seq !== conn.authSeq || conn.closed) return; // đã có lần đăng nhập mới hơn
   setUser(conn, user);
   conn.send({ t: "authed", user: user && { id: user.id, name: user.name } });
 }
@@ -95,7 +95,7 @@ wss.on("connection", ws => {
     }
     if (!conn.cid) return;
     if (m.t === "auth") { startAuth(conn, typeof m.token === "string" ? m.token : null); return; }
-    const run = () => { try { handle(conn, m); } catch (e) { logError(`ws ${m.t.slice(0, 20)}`, e); } };
+    const run = () => { if (conn.closed) return; try { handle(conn, m); } catch (e) { logError(`ws ${m.t.slice(0, 20)}`, e); } };
     // đang đọc vé (vd. vừa tạo phi công) → chờ xong mới xử lý, giữ đúng thứ tự tin
     if (conn.authing) conn.authing.then(run); else run();
   });

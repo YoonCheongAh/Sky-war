@@ -107,7 +107,7 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
     const chunks = [];
     req.on("data", c => {
       size += c.length;
-      if (size > BODY_MAX) { reject(new AuthError(413, "Dữ liệu quá lớn.")); req.destroy(); return; }
+      if (size > BODY_MAX) { reject(new AuthError(413, "Dữ liệu quá lớn.")); req.removeAllListeners("data"); req.resume(); return; }
       chunks.push(c);
     });
     req.on("end", () => {
@@ -135,7 +135,10 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
   /** Như session nhưng kèm mã khôi phục vừa tạo (chỉ trả về đúng một lần) */
   const withCode = async ({ doc, recovery }) => ({ ...(await session(doc)), recovery });
 
-  const ipOf = req => String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() || req.socket.remoteAddress || "?";
+  // Đầu x-forwarded-for do người gọi tự ghi được (đổi mỗi lần là né giới hạn). Render đứng sau Cloudflare:
+  // cf-connecting-ip do Cloudflare ghi đè nên tin được; không có thì lấy mục cuối (do máy chủ đứng ngay trước mình thêm)
+  const ipOf = req => String(req.headers["cf-connecting-ip"] ?? "").trim()
+    || String(req.headers["x-forwarded-for"] ?? "").split(",").pop().trim() || req.socket.remoteAddress || "?";
 
   /** Trả true nếu đã xử lý yêu cầu */
   return async function api(req, res) {
@@ -247,7 +250,9 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
         return send(res, 200, await top(mode, uid)), true;
       }
       if (path.startsWith("/pilots/") && method === "GET") {
-        return send(res, 200, { pilot: await profile(decodeURIComponent(path.slice(8))) }), true;
+        let id = "";
+        try { id = decodeURIComponent(path.slice(8)); } catch { /* đường dẫn hỏng: báo không tìm thấy, không phải lỗi máy chủ */ }
+        return send(res, 200, { pilot: await profile(id) }), true;
       }
       if (path === "/friends" && method === "GET") return send(res, 200, await friends(await needUid(req))), true;
       if (path === "/dm" && method === "GET") {

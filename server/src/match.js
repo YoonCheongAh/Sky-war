@@ -67,7 +67,10 @@ export function freshSky(players, round, wins, cfg, prevMap, now, mid = newMatch
 
 /** Bắt đầu trận mới từ phòng chờ */
 const ENTER_MS = 1500; // ván đầu: thêm thời gian chuyển từ phòng chờ sang màn trận, để vẫn thấy đủ 3, 2, 1
+/** Ai vào trận này (ghế → tài khoản), chốt lúc bắt đầu để người thoát / đăng xuất giữa trận vẫn bị tính rank */
+const rosterOf = players => Object.fromEntries(onlineRoles(players).map(r => [r, players[r].uid ?? null]));
 export function startMatch(room, now) {
+  room.roster = rosterOf(room.players);
   if (room.exped) { // ải viễn chinh đánh cùng nhau
     room.sky = coopSky(room, now);
     room.stats = {};
@@ -108,6 +111,7 @@ function rematch(room, now) {
     room.metaDirty = true;
     return;
   }
+  room.roster = rosterOf(players);
   const next = freshSky(players, (sky.round ?? 0) + 1, undefined, sky.cfg, sky.map, now);
   room.sky = { ...next, was: sky.wins ?? null, startAt: next.startAt + RESTART_MS };
   room.stats = {};
@@ -243,7 +247,10 @@ export function onState(room, role, m, now, conn) {
   if (x === null || y === null || a === null) return;
   const dt = Math.min(0.5, Math.max(0, (now - (p.stateAt || now)) / 1000));
   const gust = windMax(getMap(room.sky.map)); // luồng gió đẩy thêm
-  const max = (p.cfg.speed * SPEED_SLACK + gust + (now < p.pushUntil ? 450 : 0)) * dt + 25;
+  // Quãng đường được phép là một hũ đầy dần theo thời gian (tối đa nửa giây bay): gói tin đến dồn cục không bị kéo lại,
+  // mà gửi thật nhiều tin mỗi giây cũng không bay nhanh hơn (trước cộng dư 25px cho MỖI tin nên gửi dồn là bay rất nhanh)
+  const rate = p.cfg.speed * SPEED_SLACK + gust + (now < p.pushUntil ? 450 : 0);
+  const max = Math.min(rate * 0.5 + 25, (p.room ?? 25) + rate * dt);
   let nx = Math.max(PLANE_R, Math.min(W - PLANE_R, x));
   let ny = Math.max(PLANE_R, Math.min(H - PLANE_R, y));
   const d = Math.hypot(nx - p.x, ny - p.y);
@@ -254,6 +261,7 @@ export function onState(room, role, m, now, conn) {
     fixed = true;
   }
   if (terrainHit(getMap(room.sky.map), nx, ny, 0)) { nx = p.x; ny = p.y; fixed = true; } // tâm máy bay nằm trong núi
+  p.room = max - Math.hypot(nx - p.x, ny - p.y);
   p.x = nx; p.y = ny; p.a = a;
   const sp = Math.hypot(num(m.vx) ?? 0, num(m.vy) ?? 0);
   const cap = p.cfg.speed * SPEED_SLACK + gust + (now < p.pushUntil ? 450 : 0);

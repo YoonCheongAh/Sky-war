@@ -137,7 +137,8 @@ function revive(room, now) {
     const p = room.planes[role];
     if (!p || p.alive) continue;
     const s = spawnOf(sky, role);
-    Object.assign(p, { alive: true, hp: Math.max(1, Math.round(p.cfg.hp / 2)), x: s.x, y: s.y, a: s.a, vx: 0, vy: 0, hist: [], stateAt: now, shieldHp: 0, shieldUntil: 0 });
+    Object.assign(p, { alive: true, hp: Math.max(1, Math.round(p.cfg.hp / 2)), x: s.x, y: s.y, a: s.a, vx: 0, vy: 0, hist: [], stateAt: now, shieldHp: 0, shieldUntil: 0,
+      zoneTick: now + 1000, lavaTick: now + 150, laserTick: now }); // nhịp mất máu tính lại từ đầu, không trừ bù cho lúc đang bị hạ
     sky.alive[role] = true;
     room.broadcast({ t: "revive", r: role, x: s.x, y: s.y, a: s.a, hp: p.hp, rd: sky.round });
     room.feed(`${room.players[role]?.name ?? role} hồi sinh`);

@@ -10,7 +10,8 @@ import { users, matches } from "./db.js";
 /** Gọi một lần khi trận chuyển sang matchEnd */
 export async function recordMatch(room) {
   const sky = room.sky;
-  const roles = Object.keys(sky?.alive ?? {});
+  const last = Object.keys(sky?.alive ?? {});
+  const roles = [...new Set([...Object.keys(room.roster ?? {}).filter(r => room.players[r]), ...last])]; // kể cả người thoát từ ván trước
   const team = sky?.cfg?.mode === "team";
   const sideOf = role => (team ? (sky.teams?.[role] ?? teamOf(room.players, role)) : role);
   const rows = summarize(room.stats, sky.mid, roles);
@@ -19,7 +20,7 @@ export async function recordMatch(room) {
     return {
       ...(p?.uid ? { uid: new ObjectId(p.uid) } : {}),
       name: p?.name ?? r.role, ship: sky.ships?.[r.role] ?? p?.ship ?? null, side: sideOf(r.role),
-      won: !!sky.matchWinner && sideOf(r.role) === sky.matchWinner,
+      won: !!sky.matchWinner && last.includes(r.role) && sideOf(r.role) === sky.matchWinner,
       kills: r.kills, deaths: r.deaths, assists: r.assists, dmg: r.dmg, acc: r.acc, title: r.title,
     };
   });

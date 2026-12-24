@@ -55,6 +55,8 @@ export default function SkyWarApp({ onExit, joinCode = "", practice = false, tut
 
   /* ── Vào là tạo phòng (hoặc vào bằng mã) ngay, chỉ một lần ── */
   const started = useRef(false);
+  const gone = useRef(false); // đã bấm về sảnh trong lúc chờ tạo phòng
+  useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
   useEffect(() => {
     if (practice || started.current) return;
     started.current = true;
@@ -63,7 +65,7 @@ export default function SkyWarApp({ onExit, joinCode = "", practice = false, tut
     const go = joinCode
       ? joinSkyRoom(joinCode, displayName, opts).then(role => [joinCode, role])
       : createSkyRoom(displayName, { ...opts, cfg: loadSavedCfg() }).then(id => [id, "player1"]);
-    go.then(([id, role]) => { setMeta(null); setRoomId(id); setMyRole(role); })
+    go.then(([id, role]) => { if (gone.current) { leaveSkyRoom(id); return; } setMeta(null); setRoomId(id); setMyRole(role); })
       .catch(e => setError(e?.message || (joinCode ? "Không vào được phòng — thử lại." : "Không tạo được phòng — thử lại.")))
       .finally(() => setBusy(false));
   }, [practice, joinCode, displayName, avatar]);

@@ -79,15 +79,22 @@ export async function signToken(user) {
     .setExpirationTime(`${TOKEN_DAYS}d`)
     .sign(KEY);
 }
-/** → id tài khoản (string) hoặc null nếu vé sai / hết hạn */
+/** Mật khẩu vừa đổi → vé cấp trước mốc này hết dùng được (đổi mật khẩu là đá được kẻ đang giữ vé cũ). iat của JWT tính bằng giây */
+const passNow = () => ({ tokenFrom: Math.floor(Date.now() / 1000) });
+/** → id tài khoản (string) hoặc null nếu vé sai / hết hạn / cấp trước lần đổi mật khẩu gần nhất */
 export async function readToken(token) {
   if (typeof token !== "string" || token.length > 2000) return null;
+  let uid, iat;
   try {
     const { payload } = await jwtVerify(token, KEY, { algorithms: ["HS256"] });
-    return ObjectId.isValid(payload.sub) ? payload.sub : null;
+    if (!ObjectId.isValid(payload.sub)) return null;
+    uid = payload.sub;
+    iat = payload.iat ?? 0;
   } catch {
     return null;
   }
+  const u = await users()?.findOne({ _id: new ObjectId(uid) }, { projection: { tokenFrom: 1 } });
+  return u?.tokenFrom && iat < u.tokenFrom ? null : uid;
 }
 
 /* ── Google ── */
@@ -186,8 +193,10 @@ export async function loginGoogle({ credential }, uid = null) {
   }
   if (owner) {
     const pic = cleanAvatar(g.picture) || null;
-    await c.updateOne({ _id: owner._id }, { $set: { lastLoginAt: new Date(), googlePicture: pic } });
-    return { ...owner, googlePicture: pic };
+    // đang dùng ảnh Google làm ảnh đại diện thì đổi theo, không thì đường dẫn cũ chết là mất ảnh
+    const swap = pic && owner.avatar && owner.avatar === owner.googlePicture ? { avatar: pic } : {};
+    await c.updateOne({ _id: owner._id }, { $set: { lastLoginAt: new Date(), googlePicture: pic, ...swap } });
+    return { ...owner, googlePicture: pic, ...swap };
   }
   const doc = newUser({ googleSub: g.sub, email: g.email ?? null, name: cleanName(g.name) || "Phi công", googlePicture: cleanAvatar(g.picture) || null });
   try {
@@ -224,7 +233,7 @@ export async function recover({ username, code, password }) {
   const recovery = newRecovery();
   const doc = await col().findOneAndUpdate(
     { username: u, recHash: hash }, // dùng một lần: bấm hai lần cùng lúc thì chỉ lần đầu khớp
-    { $set: { passHash: await hashPassword(password), recHash: recoveryHash(recovery), lastLoginAt: new Date() } },
+    { $set: { passHash: await hashPassword(password), recHash: recoveryHash(recovery), lastLoginAt: new Date(), ...passNow() } },
     { returnDocument: "after" },
   );
   if (!doc) throw new AuthError(401, "Sai tên đăng nhập hoặc mã khôi phục.");
@@ -249,7 +258,7 @@ export async function setPassword(uid, { username, password, current, credential
   await proveOwner(doc, { current, credential });
   const u = checkCredentials(doc.username ?? username, password);
   try {
-    return await col().findOneAndUpdate({ _id: doc._id }, { $set: { username: u, passHash: await hashPassword(password) } }, { returnDocument: "after" });
+    return await col().findOneAndUpdate({ _id: doc._id }, { $set: { username: u, passHash: await hashPassword(password), ...passNow() } }, { returnDocument: "after" });
   } catch (e) {
     if (isDup(e)) throw new AuthError(409, "Tên đăng nhập này đã có người dùng.");
     throw e;

@@ -112,3 +112,15 @@ test("hai phi công vào cùng một phòng qua WebSocket", { skip }, async () =
     assert.deepEqual(Object.values(meta.players).map(p => p.name).sort(), ["Lái hocvien", "Lái phi"]);
   } finally { a.ws.close(); b.ws.close(); }
 });
+
+test("đổi mật khẩu thì vé cũ hết dùng được; đường dẫn hồ sơ hỏng không tính là lỗi máy chủ", { skip }, async () => {
+  const a = await call("POST", "/auth/register", { username: "doimk", password: "matkhau-1" });
+  await new Promise(r => setTimeout(r, 1100)); // vé tính theo giây
+  const b = await call("POST", "/auth/password", { password: "matkhau-2", current: "matkhau-1" }, a.token);
+  assert.equal(b.status, 200, b.error);
+  assert.equal((await call("GET", "/me", null, a.token)).status, 401);
+  assert.equal((await call("GET", "/me", null, b.token)).status, 200);
+  assert.equal((await call("GET", "/pilots/%E0%A4%A")).status, 400);
+  const big = await call("POST", "/auth/login", { username: "x".repeat(20000) });
+  assert.equal(big.status, 413);
+});

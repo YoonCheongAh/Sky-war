@@ -15,7 +15,7 @@ import PixelSprite from "../PixelSprite";
 import { CrownIcon } from "../SkyWarArt";
 import { loadShipLocal } from "../skyWarConfig";
 import { playMusic } from "../skyWarMusic";
-import { partyOpen, partyJoin, partyLeave, partyMode, joinQueue, leaveQueue, onParty, onQueue, onMatched } from "../skyWarService";
+import { partyOpen, partyJoin, partyLeave, partyMode, joinQueue, leaveQueue, onParty, onQueue, onMatched, onReconnect } from "../skyWarService";
 import { MM_FULL, MM_WAIT_MS, MM_WINS, PARTY_MAX, PARTY_BONUS, PVP_CAP, pvpReward, modeLock } from "../skyWarArena";
 import { RANK_MODES, RANK_NAME, RANK_WINS, RANK_PLACEMENT, rankLock, rankRec, rankAcc, tierOf } from "../skyWarRank";
 import { useSocial } from "../social/SocialContext";
@@ -52,8 +52,10 @@ export default function QueueScreen({ onExit, onMatched: matched, ranked = false
     const offP = onParty(m => { setParty(m.party); if (!m.party?.queued) setQ(null); });
     const offQ = onQueue(m => setQ(m));
     const offM = onMatched(m => { done.current = true; matchedRef.current(m.room); });
+    // rớt mạng rồi nối lại: lập tổ mới, không thì màn vẫn hiện tổ cũ mà bấm gì cũng báo lỗi
+    const offR = onReconnect(m => { if (!done.current && !m.room) partyOpen().catch(() => {}); });
     (partyCode ? partyJoin(partyCode).catch(e => { setErr(e.message); return partyOpen(); }) : partyOpen()).catch(e => setErr(e.message));
-    return () => { offP(); offQ(); offM(); if (!done.current) partyLeave(); };
+    return () => { offP(); offQ(); offM(); offR(); if (!done.current) partyLeave(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // chủ tổ vào màn rank / màn thường thì đổi sẵn chế độ cho khớp màn (một lần, lúc có tổ)
   const want = useRef(ranked ? "r1" : "team");

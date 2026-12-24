@@ -208,9 +208,17 @@ export function AuthProvider({ children }) {
   /** Ải viễn chinh: xin vé lúc vào ải, báo thắng để nhận thưởng */
   const startExpedition = useCallback(async (stage, ship) => (await apiCall("POST", "/exped/start", { stage, ship }, token)).run, [token]);
   const finishExpedition = useCallback(async (run, stage) => {
-    const d = await apiCall("POST", "/exped/finish", { run, stage }, token);
-    setUser(d.user);
-    return d.reward;
+    // mất mạng / máy chủ lỗi lúc nhận thưởng: vé vẫn còn hiệu lực nên thử lại vài lần, đừng để mất công qua ải
+    for (let k = 0; ; k++) {
+      try {
+        const d = await apiCall("POST", "/exped/finish", { run, stage }, token);
+        setUser(d.user);
+        return d.reward;
+      } catch (e) {
+        if (k >= 4 || (e.status !== 0 && e.status < 500)) throw e;
+        await new Promise(r => setTimeout(r, 1500 * (k + 1)));
+      }
+    }
   }, [token]);
 
   /** Nhiệm vụ ngày: nhận thưởng nhiệm vụ i / mở rương / đổi nhiệm vụ i → { user, reward } */

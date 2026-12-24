@@ -24,7 +24,7 @@ import HelperBay from "../shop/HelperBay";
 import Modal from "../hub/Modal";
 import CosmeticBay from "../shop/CosmeticBay";
 import { FoeLibrary, WaveInfo, BookIcon, InfoIcon } from "./FoeBook";
-import { createExpRoom, joinSkyRoom } from "../skyWarService";
+import { createExpRoom, joinSkyRoom, leaveSkyRoom } from "../skyWarService";
 import CoopRoom from "./CoopRoom";
 import SocialLayer from "../social/SocialLayer";
 import { QuestGain } from "../MatchMvp";
@@ -347,12 +347,15 @@ export default function ExpeditionApp({ onExit, coopCode = null }) {
       .catch(e => setResult({ ...r, error: e?.message || "Không nhận được thưởng, nhưng ải vẫn tính là đã qua lần sau." }));
   }, [battle, finishExpedition]);
 
+  const gone = useRef(false); // đã về sảnh trong lúc chờ tạo / vào phòng ải: nhả ghế, đừng để phòng ma
+  useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
   const openCoop = async (code) => {
     setBusy(true);
     setErr("");
     try {
-      if (code) setCoop({ roomId: code, role: await joinSkyRoom(code, displayName, { avatar, ship, exped: true }) });
-      else setCoop({ roomId: await createExpRoom(sel, { ship }), role: "player1" });
+      const got = code ? { roomId: code, role: await joinSkyRoom(code, displayName, { avatar, ship, exped: true }) }
+        : { roomId: await createExpRoom(sel, { ship }), role: "player1" };
+      if (gone.current) leaveSkyRoom(got.roomId); else setCoop(got);
     } catch (e) {
       setErr(e?.message || "Chưa vào được phòng ải, thử lại nhé.");
     } finally { setBusy(false); }

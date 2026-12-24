@@ -214,6 +214,12 @@ export function handle(conn, m) {
       const cap = r.exped ? COOP_MAX : MAX_PLAYERS;
       const slot = SLOTS.slice(0, cap).find(s => !r.players[s]);
       if (!slot) return fail(`Phòng đã đầy (${cap}/${cap}).`);
+      // một tài khoản ngồi hai ghế ở phòng ải thì nhận thưởng hai lần: ghế cũ đã mất kết nối thì thay, đang mở ở tab khác thì chặn
+      if (r.exped) for (const s of SLOTS) {
+        if (r.players[s]?.uid !== conn.user.id) continue;
+        if (r.players[s].online) return fail("Tài khoản này đã ở trong phòng (tab khác).");
+        r.removeSeat(s);
+      }
       if (room) room.leave(conn);
       r.players[slot] = { ...identity(conn), online: true, ship: cleanShip(m.ship), team: smallerTeam(r.players), cid: conn.cid };
       r.status = "ready";
@@ -254,6 +260,7 @@ export function handle(conn, m) {
       room.metaDirty = true;
       return reply({ ok: true });
     case "cfgAll":
+      if (room.exped) return fail("Phòng ải không chỉnh chỉ số.");
       if (!isHost() || room.status === "playing") return fail("Chỉ chủ phòng đổi được.");
       room.cfg = normCfg(m.cfg);
       room.metaDirty = true;
@@ -269,7 +276,7 @@ export function handle(conn, m) {
       room.metaDirty = true;
       return reply({ ok: true });
     case "teamColor": {
-      if (room.status === "playing" || !["left", "right"].includes(m.team) || !Number.isInteger(m.color)) return fail("Không đổi màu được.");
+      if (room.exped || room.status === "playing" || !["left", "right"].includes(m.team) || !Number.isInteger(m.color)) return fail("Không đổi màu được.");
       const [mineKey, other] = m.team === "left" ? ["colorL", "colorR"] : ["colorR", "colorL"];
       if (room.cfg[other] === m.color) return fail("Phe kia đang dùng màu này.");
       room.cfg = normCfg({ ...room.cfg, [mineKey]: m.color });
@@ -297,6 +304,8 @@ export function handle(conn, m) {
       match.voteRematch(room, role, !!m.yes);
       return reply({ ok: true });
     case "lobby":
+      // trận ghép / rank phải đánh tới cùng: về phòng chờ giữa trận là trốn thua, đổi luật rồi đánh lại vẫn có thưởng
+      if (room.mm) return fail("Trận ghép không có phòng chờ.");
       if (!isHost() || room.status !== "playing") return fail("Chỉ chủ phòng làm được.");
       room.status = "ready";
       room.sky = null;
@@ -428,6 +437,9 @@ function partyCmd(conn, m, reply, fail, now) {
       if (lock) return fail(lock), true;
       const busy = party.members.find(c => c.room);
       if (busy) return fail(`${busy.user?.name ?? "Một người"} đang ở trong phòng khác.`), true;
+      // cùng tài khoản tìm trận hoặc đang đánh trận ghép ở tab khác: không để tự ghép với chính mình
+      const twin = party.members.find(c => connsOf(c.user?.id).some(o => o !== c && o.cid !== c.cid && (o.party?.ticket || o.room?.mm)));
+      if (twin) return fail(`${twin.user.name} đang tìm trận hoặc đánh ở tab khác.`), true;
       const rt = ranked ? party.members.reduce((a, c) => a + rankRec(c.user?.rank?.[party.mode]).rt, 0) / party.members.length : 0;
       party.ticket = { party, mode: party.mode, at: now, size: party.members.length, rt };
       queue.push(party.ticket);
@@ -574,7 +586,9 @@ function payPvp(room) {
 function payRank(room) {
   const sky = room.sky, mode = room.ranked, mid = sky.mid;
   if (!sky.matchWinner) return;
-  const roles = Object.keys(sky.alive ?? {}).filter(r => room.players[r]?.uid);
+  // đội hình lúc vào trận, không lấy sky.alive: người thoát từ ván trước không còn trong sky.alive nên từng thoát rank 2 đấu 2 mà không mất điểm
+  const roster = room.roster ?? {};
+  const roles = Object.keys(roster).filter(r => room.players[r] && roster[r]);
   const team = sky.cfg?.mode === "team";
   const sideOf = role => (team ? (sky.teams?.[role] ?? teamOf(room.players, role)) : role);
   const rtOf = r => room.players[r].rank?.rt ?? 1000;
@@ -588,9 +602,10 @@ function payRank(room) {
     const delta = eloDelta(avg(mine), avg(theirs), won, p.rank?.n ?? 0);
     const shots = of(role)?.shots ?? 0;
     const hits = roles.reduce((n, r) => n + (r === role ? 0 : of(r)?.hits?.[role] ?? 0), 0);
-    grantRank(p.uid, mode, { delta, won, shots, hits })
+    grantRank(roster[role], mode, { delta, won, shots, hits })
       .then(rec => {
-        for (const c of connsOf(p.uid)) if (c.user) c.user.rank = { ...c.user.rank, [mode]: rec };
+        p.rank = { rt: rec.rt, n: rec.n }; // đánh lại thì tính theo điểm mới
+        for (const c of connsOf(roster[role])) if (c.user) c.user.rank = { ...c.user.rank, [mode]: rec };
         if (room.sky?.mid !== mid) return;
         room.sky.rank = { mode, res: { ...room.sky.rank?.res, [role]: { delta, rt: rec.rt, tier: tierOf(rec.rt, rec.n).label, acc: shots ? Math.round((hits / shots) * 100) : 0 } } };
         room.metaDirty = true;
@@ -639,6 +654,7 @@ export function setUser(conn, user) {
   const room = conn.room;
   const p = room?.players[conn.role];
   if (!p) return;
+  if (room.exped && user && Object.values(room.players).some(q => q !== p && q.uid === user.id)) return; // tài khoản này đã có ghế khác trong phòng ải
   p.uid = user?.id ?? null;
   if (user && room.status !== "playing") {
     p.name = user.name;
