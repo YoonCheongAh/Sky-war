@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import PilotPortrait, { PORTRAIT_COUNT, portraitId } from "../components/PilotPortrait";
 import { MAPS } from "./skyWarMaps";
+import { RecoveryCode } from "./hub/RecoveryScreen";
 
 
 const fmtDate = s => {
@@ -48,7 +49,7 @@ function GoogleG() {
 
 /* đổi: nút Google vẽ lại theo kiểu pixel của game. Nút thật của Google (iframe, bo tròn, chữ Arial)
    nằm đè lên, trong suốt và kéo giãn phủ kín mặt nút, nên bấm vẫn là bấm vào Google. */
-function GoogleButton({ clientId, onCredential, text = "signin_with" }) {
+function GoogleButton({ clientId, onCredential, text = "signin_with", label = "" }) {
   const wrap = useRef(null);
   const box = useRef(null);
   const [state, setState] = useState("loading"); // loading | ready | failed
@@ -87,7 +88,7 @@ function GoogleButton({ clientId, onCredential, text = "signin_with" }) {
   if (state === "failed") return <div className="sw-hint">Không tải được nút Google (mạng chặn?). Dùng tên đăng nhập + mật khẩu nhé.</div>;
   return (
     <div className={`sw-gbtn${state === "ready" ? "" : " wait"}`} ref={wrap}>
-      <div className="sw-btn sw-btn-block sw-gbtn-face" aria-hidden="true"><GoogleG />{G_LABEL[text] || G_LABEL.signin_with}</div>
+      <div className="sw-btn sw-btn-block sw-gbtn-face" aria-hidden="true"><GoogleG />{label || G_LABEL[text] || G_LABEL.signin_with}</div>
       <div className="sw-gbtn-real" ref={box} />
     </div>
   );
@@ -155,6 +156,44 @@ export function AccountModal({ mode, onMode, onClose }) {
   );
 }
 
+/* Quên mật khẩu: tên đăng nhập + mã khôi phục + mật khẩu mới */
+function ForgotForm({ onBack }) {
+  const { recover, googleClientId } = useAuth();
+  const [f, setF] = useState({ username: "", code: "", password: "", password2: "" });
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = k => e => { setErr(""); setF(v => ({ ...v, [k]: k === "username" ? e.target.value.toLowerCase() : k === "code" ? e.target.value.toUpperCase() : e.target.value })); };
+  const submit = async e => {
+    e.preventDefault();
+    if (busy) return;
+    if (f.password !== f.password2) { setErr("Hai lần nhập mật khẩu không khớp."); return; }
+    setBusy(true); setErr("");
+    try { await recover(f); } catch (x) { setErr(x.message); setBusy(false); }
+  };
+  return (
+    <form onSubmit={submit}>
+      <label className="sw-label" htmlFor="sw-fu">Tên đăng nhập</label>
+      <input id="sw-fu" className="sw-input" value={f.username} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} onChange={set("username")} autoFocus />
+      <label className="sw-label" htmlFor="sw-fc">Mã khôi phục (nhận lúc đăng ký)</label>
+      <input id="sw-fc" className="sw-input code" value={f.code} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} placeholder="XXXX-XXXX-XXXX" onChange={set("code")} />
+      <div className="sw-pw-row">
+        <div>
+          <label className="sw-label" htmlFor="sw-fp">Mật khẩu mới</label>
+          <input id="sw-fp" className="sw-input" type="password" value={f.password} maxLength={100} autoComplete="new-password" onChange={set("password")} />
+        </div>
+        <div>
+          <label className="sw-label" htmlFor="sw-fp2">Nhập lại</label>
+          <input id="sw-fp2" className="sw-input" type="password" value={f.password2} maxLength={100} autoComplete="new-password" onChange={set("password2")} />
+        </div>
+      </div>
+      {err && <div className="sw-errpop"><div className="sw-form-err" role="alert">{err}</div></div>}
+      <button className="sw-btn sw-btn-primary sw-btn-block" type="submit" disabled={busy || !f.username || !f.code || !f.password}>{busy ? "Đang xử lý…" : "Đặt mật khẩu mới"}</button>
+      {googleClientId && <p className="sw-forgot-tip">Đã gắn Gmail thì cứ đăng nhập bằng Google.</p>}
+      <button type="button" className="sw-link" onClick={onBack}>Quay lại đăng nhập</button>
+    </form>
+  );
+}
+
 export function SignIn({ mode, onMode }) {
   const { login, register, loginGoogle, googleClientId } = useAuth();
   const [username, setUsername] = useState("");
@@ -179,6 +218,7 @@ export function SignIn({ mode, onMode }) {
     try { await loginGoogle(credential); } catch (x) { setErr(x.message); setBusy(false); }
   };
 
+  if (mode === "forgot") return <ForgotForm onBack={() => { setErr(""); onMode("login"); }} />;
   return (
     <>
       <div className="sw-tabs" role="tablist">
@@ -208,6 +248,7 @@ export function SignIn({ mode, onMode }) {
         <button className="sw-btn sw-btn-primary sw-btn-block" type="submit" disabled={busy || !username || !password}>
           {busy ? "Đang xử lý…" : isReg ? "Tạo tài khoản" : "Đăng nhập"}
         </button>
+        {!isReg && <button type="button" className="sw-link sw-forgot" onClick={() => { setErr(""); onMode("forgot"); }}>Quên mật khẩu?</button>}
       </form>
       {googleClientId && (
         <>
@@ -219,8 +260,43 @@ export function SignIn({ mode, onMode }) {
   );
 }
 
+/* Chỉ admin: lỗi gần đây của trang và máy chủ */
+function ErrorLog() {
+  const { listErrors } = useAuth();
+  const [list, setList] = useState(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    setBusy(true); setErr("");
+    try { setList(await listErrors()); } catch (x) { setErr(x.message); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <h3>Lỗi gần đây (admin)</h3>
+      <button type="button" className="sw-btn sw-btn-sm" disabled={busy} onClick={load}>{busy ? "Đang tải…" : list ? "Tải lại" : "Xem lỗi"}</button>
+      {err && <span className="sw-acc-note bad" role="alert">{err}</span>}
+      {list && !list.length && <p className="sw-errlog-none">Chưa ghi nhận lỗi nào trong 30 ngày qua.</p>}
+      {list?.length > 0 && (
+        <ul className="sw-errlog">
+          {list.map(e => (
+            <li key={e.id}>
+              <details>
+                <summary><b>{e.msg}</b><small>{e.side === "server" ? "Máy chủ" : "Trang web"} · {e.n} lần · {fmtDate(e.last)} · bản {e.ver || "?"}</small></summary>
+                <pre>{[e.where, e.stack, e.ua].filter(Boolean).join("\n\n")}</pre>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 function AccountView() {
-  const { user, setPassword, loginGoogle, googleClientId, listMatches, changeAvatar } = useAuth();
+  const { user, setPassword, loginGoogle, googleClientId, listMatches, changeAvatar, renewRecovery } = useAuth();
+  const [recPw, setRecPw] = useState("");
+  const [recCode, setRecCode] = useState("");
   const [matches, setMatches] = useState(null);
   const [histErr, setHistErr] = useState("");
   const [username, setUsername] = useState("");
@@ -291,8 +367,28 @@ function AccountView() {
         <label className="sw-label" htmlFor="sw-ap">Mật khẩu mới</label>
         <input id="sw-ap" className="sw-input" type="password" value={pw} autoComplete="new-password" maxLength={100} onChange={e => setPw(e.target.value)} />
         <button className="sw-btn sw-btn-block" type="submit" disabled={busy || !pw || (!user.username && !username)}>Lưu mật khẩu</button>
+        {user.hasPassword && user.google && googleClientId && (<>
+          <p className="sw-forgot-tip">Quên mật khẩu hiện tại? Nhập mật khẩu mới ở trên rồi xác nhận bằng Google.</p>
+          <GoogleButton clientId={googleClientId} text="continue_with" label="Đổi bằng Google"
+            onCredential={credential => run("pw", async () => { await setPassword({ username: user.username, password: pw, credential }); setPw(""); setCurrent(""); }, "Đã đổi mật khẩu.")} />
+        </>)}
         {note("pw")}
       </form>
+
+      {user.hasPassword && !user.google && (<>
+        <h3>Mã khôi phục</h3>
+        <div className="sw-hint" style={{ marginTop: 0 }}>
+          {recCode ? "Mã chỉ hiện lần này, lưu lại trước khi đóng." : user.hasRecovery ? "Bạn đã có mã. Làm mất thì tạo mã mới, mã cũ sẽ hết dùng được." : "Tài khoản chưa có mã: quên mật khẩu là mất tài khoản. Tạo ngay nhé."}
+        </div>
+        {recCode ? <RecoveryCode code={recCode} username={user.username} /> : (
+          <form onSubmit={e => { e.preventDefault(); run("rec", async () => { setRecCode(await renewRecovery(recPw)); setRecPw(""); }, "Đã tạo mã mới."); }}>
+            <label className="sw-label" htmlFor="sw-rp">Mật khẩu hiện tại</label>
+            <input id="sw-rp" className="sw-input" type="password" value={recPw} autoComplete="current-password" onChange={e => setRecPw(e.target.value)} />
+            <button className="sw-btn sw-btn-block" type="submit" disabled={busy || !recPw}>{user.hasRecovery ? "Tạo mã mới" : "Tạo mã khôi phục"}</button>
+            {note("rec")}
+          </form>
+        )}
+      </>)}
 
       {!user.google && googleClientId && (<>
         <h3>Gắn Gmail</h3>
@@ -301,6 +397,8 @@ function AccountView() {
           onCredential={c => run("google", () => loginGoogle(c), "Đã gắn Gmail vào tài khoản.")} />
         {note("google")}
       </>)}
+
+      {user.admin && <ErrorLog />}
 
       <h3>Trận gần đây</h3>
       {histErr ? <div className="sw-hint">{histErr}</div>

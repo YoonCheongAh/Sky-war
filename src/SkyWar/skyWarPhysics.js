@@ -220,7 +220,7 @@ export function activeItems(sky, now) {
   const map = getMap(sky.map);
   const every = (sky.cfg?.itemEvery ?? ITEM_EVERY_MS / 1000) * 1000;
   const out = [];
-  for (let i = 0; i <= 500; i++) {
+  if (!sky.noItems) for (let i = 0; i <= 500; i++) { // noItems: bài học bay chỉ có đồ do bài học thả
     const it = itemAt(map, sky.seed ?? 1, sky.startAt, i, every, sky.cfg?.ammoStart === 0);
     if (it.spawnAt > now) break;
     if (now < it.despawnAt && !sky.taken?.[it.key]) out.push(it);

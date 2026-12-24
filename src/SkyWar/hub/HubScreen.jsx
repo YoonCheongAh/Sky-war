@@ -10,6 +10,7 @@ import MusicButton from "../MusicButton";
 import { levelBar } from "../skyWarProgress";
 import { BitIcon } from "../SkyWarArt";
 import HubIsland from "./HubIsland";
+import HubTour, { TOUR } from "./HubTour";
 import { Edges } from "./Stage";
 import RoomList from "../arena/RoomList";
 import { useSocial } from "../social/SocialContext";
@@ -17,6 +18,7 @@ import SocialLayer from "../social/SocialLayer";
 import QuestPanel from "../quests/QuestPanel";
 import { questReady } from "../skyWarQuests";
 import { boostLeft } from "../skyWarItems";
+import { TUT_GOLD } from "../skyWarTutorial";
 
 const hm = (ms) => { const m = Math.ceil(ms / 60000); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
 import { FramedAvatar, TierIcon } from "../social/SocialArt";
@@ -24,6 +26,7 @@ import { RANK_MODES, rankRec, tierOf } from "../skyWarRank";
 
 const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
 const PRACTICED_KEY = "skywar_practiced";
+const TOUR_KEY = "skywar_tour_"; // + mã tài khoản: đã xem giới thiệu các khu
 const CoinIcon = () => <BitIcon rows={COIN} size={5} colors={{ "#": "#b07a0c", y: "#ffbd20", w: "#fff3c4" }} />;
 
 /** Hộp chọn khi bấm Đấu thường */
@@ -55,6 +58,31 @@ function ArenaMenu({ onClose, onCustom, onQueue, onList }) {
   );
 }
 
+/** Bấm Phòng tập mà chưa xong bài học bay: học hay tập tự do */
+function TutorialMenu({ onClose, onLearn, onFree }) {
+  useEffect(() => {
+    const k = e => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return (
+    <div className="sw-modal-bg" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="sw-modal sw-card-box sw-menu" role="dialog" aria-modal="true" aria-labelledby="sw-tutm-h">
+        <button className="sw-btn sw-modal-x" onClick={onClose} aria-label="Đóng">✕</button>
+        <h2 id="sw-tutm-h">Phòng tập</h2>
+        <button className="sw-menu-item" onClick={onLearn} autoFocus>
+          <b>Bài học bay · +{TUT_GOLD} vàng</b>
+          <span>Khoảng hai phút: bay, bắn, thử các món đồ, né và phóng tên lửa.</span>
+        </button>
+        <button className="sw-menu-item" onClick={onFree}>
+          <b>Tập tự do</b>
+          <span>Bay một mình, bắn mục tiêu, thử máy bay và trợ thủ.</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function HubScreen({ onGo }) {
   const { user, logout } = useAuth();
   const social = useSocial();
@@ -76,8 +104,21 @@ export default function HubScreen({ onGo }) {
   // mới: người chưa đánh trận nào và chưa vào phòng tập thì được chỉ tới Phòng tập
   const [practiced] = useState(() => { try { return localStorage.getItem(PRACTICED_KEY) === "1"; } catch { return true; } });
   const newbie = !practiced && !(user?.stats?.matches > 0);
+  const goPractice = screen => { try { localStorage.setItem(PRACTICED_KEY, "1"); } catch { /* ignore */ } onGo({ screen }); };
+  const [tutMenu, setTutMenu] = useState(false);
+  // người mới tinh: giới thiệu các khu một lần. null = không hiện
+  const tourKey = TOUR_KEY + user?.id;
+  const [tour, setTour] = useState(() => {
+    if (user?.stats?.matches > 0 || user?.exped?.cleared > 0) return null;
+    try { return localStorage.getItem(tourKey) === "1" ? null : 0; } catch { return null; }
+  });
+  const closeTour = useCallback(() => { try { localStorage.setItem(tourKey, "1"); } catch { /* ignore */ } setTour(null); }, [tourKey]);
+  const closeTut = useCallback(() => setTutMenu(false), []);
+  const canRent = !Object.keys(user?.helpers ?? {}).length && user?.gold >= TUT_GOLD;
+  // có mật khẩu nhưng chưa gắn Gmail, chưa có mã khôi phục: quên mật khẩu là mất tài khoản → chấm nhắc ở nút Tài khoản
+  const atRisk = !!user?.hasPassword && !user.google && !user.hasRecovery;
   const pick = b => {
-    if (b.id === "hangar") { try { localStorage.setItem(PRACTICED_KEY, "1"); } catch { /* ignore */ } }
+    if (b.id === "hangar") { if (user?.tut) goPractice("practice"); else setTutMenu(true); return; }
     if (b.locked) { say(`${b.name}: sắp ra mắt!`); return; }
     if (b.id === "arena") setArena(true);
     else if (b.id === "podium") social.openTop();
@@ -98,7 +139,10 @@ export default function HubScreen({ onGo }) {
   const rankName = tier.label;
   return (
     <div className="sw-hubscreen">
-      <HubIsland onPick={pick} hintId={newbie ? "hangar" : null} badges={{ quests: questReady(user?.quests) }} />
+      <HubIsland onPick={pick} hintId={newbie && tour === null ? "hangar" : null} focusId={tour === null ? null : TOUR[tour].id} badges={{ quests: questReady(user?.quests), hangar: !user?.tut }} />
+
+      {tour !== null && <HubTour step={tour} onStep={setTour} onClose={closeTour} finalLabel={canRent ? "Thuê trợ thủ" : "Vào ải đầu tiên"}
+        onFinal={() => { closeTour(); onGo({ screen: canRent ? "shop" : "expedition" }); }} />}
 
       {/* đổi: thanh trên/dưới, thông báo và hộp thoại bám mép cửa sổ thay vì mép khung 16:9 */}
       <Edges>
@@ -141,7 +185,9 @@ export default function HubScreen({ onGo }) {
           <button className="sw-btn sw-btn-sm sw-btn-friends" onClick={() => social.openFriends()}>
             Bạn bè{social.incoming.length + social.unreadTotal > 0 && <em className="sw-badge sw-num">{social.incoming.length + social.unreadTotal}</em>}
           </button>
-          <button className="sw-btn sw-btn-sm" onClick={() => setAcc(true)}>Tài khoản</button>
+          <button className="sw-btn sw-btn-sm" onClick={() => setAcc(true)} title={atRisk ? "Chưa có mã khôi phục: quên mật khẩu là mất tài khoản" : undefined}>
+            Tài khoản{atRisk && <em className="sw-badge" aria-label="cần tạo mã khôi phục">!</em>}
+          </button>
           <MusicButton />
           <button className="sw-btn sw-btn-sm" onClick={logout}>Đăng xuất</button>
         </div>
@@ -152,6 +198,7 @@ export default function HubScreen({ onGo }) {
         onQueue={() => { setArena(false); onGo({ screen: "queue" }); }} onList={() => { setArena(false); setList(true); }} />}
       {list && <RoomList onClose={() => setList(false)} onJoin={id => { setList(false); onGo({ screen: "custom", joinCode: id }); }} />}
       {quests && <QuestPanel onClose={() => setQuests(false)} />}
+      {tutMenu && <TutorialMenu onClose={closeTut} onLearn={() => goPractice("tutorial")} onFree={() => goPractice("practice")} />}
       {acc && <AccountModal mode="account" onMode={() => {}} onClose={() => setAcc(false)} />}
       </Edges>
       <SocialLayer />

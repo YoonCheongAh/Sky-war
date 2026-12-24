@@ -9,7 +9,8 @@ import HubIsland from "./HubIsland";
 
 const clean = v => v.normalize("NFC").replace(/\s+/g, " ").trim();
 
-export default function PilotSetup() {
+/** onCreate: gọi ngay trước khi tạo (SkyWarShell đặt sẵn màn kế tiếp là bài học bay, khỏi nháy qua sảnh) */
+export default function PilotSetup({ onCreate }) {
   const { user, createPilot, logout } = useAuth();
   const [name, setName] = useState("");
   // đăng nhập Gmail thì mặc định dùng ảnh Gmail, đổi sang chân dung pixel được
@@ -38,7 +39,7 @@ export default function PilotSetup() {
     e.preventDefault();
     if (busy || !status?.ok) return;
     setBusy(true); setErr("");
-    try { await createPilot({ name: n, avatar }); } catch (x) { setErr(x.message); setBusy(false); }
+    try { onCreate?.(); await createPilot({ name: n, avatar }); } catch (x) { setErr(x.message); setBusy(false); }
   };
 
   const shown = avatar === "google" ? user?.googlePhoto : avatar;

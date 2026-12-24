@@ -25,6 +25,7 @@ import { goOnline, goOffline, connsOf, sendTo } from "./presence.js";
 import { cleanText, saveDm } from "./social.js";
 import { guildSay } from "./guild.js";
 import { coopCfg, coopProblem, COOP_MAX } from "./coop.js";
+import { logError } from "./errors.js";
 import { stageOf, canPlay } from "../../src/SkyWar/skyWarExpedition.js";
 
 export const MAX_PLAYERS = SLOTS.length;
@@ -605,16 +606,16 @@ export function tickAll() {
   const now = Date.now();
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  try { queueTick(now); } catch (e) { console.error("[queue]", e); }
+  try { queueTick(now); } catch (e) { logError("queue", e); }
   for (const room of rooms.values()) {
     if (room.status === "playing") {
-      try { match.tick(room, now, dt); } catch (e) { console.error(`[room ${room.id}] tick`, e); }
+      try { match.tick(room, now, dt); } catch (e) { logError("room tick", e); }
       const sky = room.sky;
       if (sky?.phase === "matchEnd" && room.savedMid !== sky.mid && !room.exped) {
         room.savedMid = sky.mid;
         recordMatch(room).catch(e => console.error("[history]", e.message));
-        if (room.mm) { try { payPvp(room); } catch (e) { console.error(`[room ${room.id}] pvp`, e); } }
-        if (room.ranked) { try { payRank(room); } catch (e) { console.error(`[room ${room.id}] rank`, e); } }
+        if (room.mm) { try { payPvp(room); } catch (e) { logError("pvp reward", e); } }
+        if (room.ranked) { try { payRank(room); } catch (e) { logError("rank reward", e); } }
       }
     }
     room.flush(now);

@@ -39,6 +39,24 @@ export const ACCOUNT_STYLES = `
 .sw-h3-row{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;}
 .sw-h3-row .sw-acc-note{display:inline-block;margin:0;line-height:1.2;}
 .sw-hint{color:var(--dim);font-size:16px;margin:-8px 0 12px;}
+/* quên mật khẩu, mã khôi phục */
+.sw-shell .sw-link{display:block;margin:10px auto 0;padding:4px 8px;font:inherit;font-size:var(--fs-s);color:var(--acc);background:none;border:0;text-decoration:underline;text-underline-offset:4px;cursor:pointer;}
+.sw-shell .sw-link:hover{color:var(--text);}
+.sw-forgot-tip{margin:12px 0;font-size:var(--fs-s);line-height:1.25;color:var(--dim);}
+.sw-rec{padding:14px;background:var(--well);border:4px solid var(--ink);text-align:center;}
+.sw-rec-code{display:block;font-family:var(--font-code);font-size:44px;line-height:1.1;letter-spacing:2px;color:var(--acc);white-space:nowrap;user-select:all;}
+.sw-modal .sw-rec-code{font-size:36px;letter-spacing:1px;}
+.sw-rec-btns{display:flex;justify-content:center;gap:10px;margin-top:12px;}
+.sw-rec-said{min-height:24px;margin-top:8px;font-size:var(--fs-s);color:var(--text);}
+.sw-shell .sw-rec-tip{margin:12px 0;}
+/* admin: nhật ký lỗi */
+.sw-errlog-none{margin:10px 0 0;font-size:var(--fs-s);color:var(--dim);}
+.sw-errlog{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;}
+.sw-errlog li{padding:6px 10px;background:var(--well);border:4px solid var(--ink);font-size:var(--fs-s);}
+.sw-errlog summary{cursor:pointer;}
+.sw-errlog summary b{font-weight:400;color:var(--text);overflow-wrap:anywhere;}
+.sw-errlog small{display:block;font-size:var(--fs-s);color:var(--dim);}
+.sw-errlog pre{margin:8px 0 0;font-family:monospace;font-size:14px;line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;color:var(--dim);}
 .sw-hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;}
 .sw-hist li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:6px 10px;background:var(--well);border:4px solid var(--ink);font-size:16px;}
 .sw-hist .win{color:#7be08a;}

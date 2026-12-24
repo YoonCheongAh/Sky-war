@@ -84,7 +84,7 @@ export default function HubIsland({ onPick, interactive = true, focusId = null, 
           })}
         </nav>
       )}
-      {interactive && lit && (() => {
+      {interactive && lit && !focusId && (() => {
         const b = art.find(a => a.id === lit);
         const box = buildingBox(b);
         const below = box.y + box.h + 8 < STAGE_H - 140;

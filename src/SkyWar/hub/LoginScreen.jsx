@@ -18,7 +18,7 @@ export default function LoginScreen() {
         <div className="sw-login-col">
           <h1 className="sw-logo sw-logo-sm">SKY WAR</h1>
           <section className="sw-login-panel sw-card-box" aria-labelledby="sw-login-h">
-            <h2 id="sw-login-h">{mode === "register" ? "Tạo tài khoản" : "Vào game"}</h2>
+            <h2 id="sw-login-h">{{ register: "Tạo tài khoản", forgot: "Quên mật khẩu" }[mode] ?? "Vào game"}</h2>
             <SignIn mode={mode} onMode={setMode} />
           </section>
           <p className="sw-login-foot">

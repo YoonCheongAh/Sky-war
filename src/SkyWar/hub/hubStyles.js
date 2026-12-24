@@ -125,6 +125,17 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
 .sw-plaque.on{background:var(--acc);color:var(--ink);box-shadow:inset 0 -3px 0 var(--acc-dk),0 4px 0 rgba(26,30,46,.45);z-index:2;}
 .sw-plaque.locked.on{background:#dfe3ee;}
 /* mới: gợi ý cho người mới — nhãn vàng nảy nhẹ phía trên biển tên */
+/* giới thiệu các khu: tối cả đảo, chừa vùng sáng quanh toà nhà */
+.sw-tour-dim{position:absolute;inset:0;z-index:4;background:radial-gradient(circle at var(--tx) var(--ty),transparent 128px,rgba(26,30,46,.4) 129px,rgba(26,30,46,.4) 144px,rgba(26,30,46,.72) 145px);}
+
+.sw-tour-back{position:absolute;inset:0;background:rgba(26,30,46,.72);}
+.sw-tour{position:absolute;inset:0;pointer-events:auto;z-index:5;}
+.sw-tour .sw-tour-card{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);box-sizing:border-box;width:600px;height:200px;padding:20px 22px 18px;display:flex;flex-direction:column;}
+.sw-tour .sw-tour-card.top{bottom:auto;top:90px;}
+.sw-shell .sw-tour-card h2{margin:0 0 8px;font-size:28px;line-height:1;}
+.sw-tour-card p{flex:1;font-size:var(--fs-m);line-height:1.3;}
+.sw-tour-row{display:flex;align-items:center;justify-content:space-between;}
+.sw-tour-row .sw-btn{min-width:130px;}
 .sw-plaque-hint{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);padding:2px 10px;white-space:nowrap;
   background:var(--acc);color:var(--ink);border:3px solid var(--ink);font-size:var(--fs-s);animation:swHint 1s steps(2) infinite;pointer-events:none;}
 .sw-plaque-hint::after{content:"";position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:var(--ink);}

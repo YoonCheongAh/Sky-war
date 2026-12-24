@@ -16,6 +16,7 @@ import http from "node:http";
 import { WebSocketServer } from "ws";
 import { handle, closed, tickAll, roomOfCid, roomCount, setUser } from "./rooms.js";
 import { connectDb } from "./db.js";
+import { logError } from "./errors.js";
 import { makeApi } from "./api.js";
 import { readToken, getUser } from "./auth.js";
 import { gearOf } from "../../src/SkyWar/skyWarHangar.js";
@@ -94,7 +95,7 @@ wss.on("connection", ws => {
     }
     if (!conn.cid) return;
     if (m.t === "auth") { startAuth(conn, typeof m.token === "string" ? m.token : null); return; }
-    const run = () => { try { handle(conn, m); } catch (e) { console.error("handle", m.t, e); } };
+    const run = () => { try { handle(conn, m); } catch (e) { logError(`ws ${m.t.slice(0, 20)}`, e); } };
     // đang đọc vé (vd. vừa tạo phi công) → chờ xong mới xử lý, giữ đúng thứ tự tin
     if (conn.authing) conn.authing.then(run); else run();
   });
@@ -112,7 +113,11 @@ setInterval(() => {
 }, HEARTBEAT_MS);
 wss.on("connection", ws => ws.on("pong", () => { ws.isDead = false; }));
 
-setInterval(tickAll, TICK_MS);
+// một nhịp lỗi không được làm sập máy chủ (và mọi trận đang đánh)
+setInterval(() => { try { tickAll(); } catch (e) { logError("tick", e); } }, TICK_MS);
+process.on("unhandledRejection", e => logError("promise", e));
+// lỗi không ai bắt: trạng thái có thể đã hỏng → ghi lại rồi thoát, Render tự chạy lại
+process.on("uncaughtException", e => { Promise.race([logError("crash", e), new Promise(r => setTimeout(r, 3000))]).finally(() => process.exit(1)); });
 connectDb();
 
 server.listen(PORT, () => console.log(`Sky War server: http://localhost:${PORT} (ws /ws)`));

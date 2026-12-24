@@ -4,9 +4,11 @@
    users   — { username?, passHash?, googleSub?, email?, googlePicture?, pilot?, pilotKey?, name, avatar, gold, level, exp, stats, createdAt, lastLoginAt }
              pilot: tên phi công hiện trong game, đặt một lần, không trùng (pilotKey = chữ thường để so)
              username: chữ thường, duy nhất (tài khoản đăng nhập bằng mật khẩu)
+             recHash: mã khôi phục đã băm (quên mật khẩu, xem auth.js)
              googleSub: mã tài khoản Google, duy nhất (đăng nhập bằng Gmail)
              Một tài khoản có thể có cả hai: đăng nhập cách nào cũng vào cùng một chỗ.
    guilds  — bang hội (xem guild.js)
+   errors  — nhật ký lỗi, tự xoá sau 30 ngày (xem errors.js)
    matches — mỗi trận đã xong { mid, room, at, mode, rounds, winner, players: [{ uid?, name, side, won, kills, deaths, assists }] }
 
    Không có MONGODB_URI (lúc phát triển) hoặc mất kết nối: máy chủ vẫn chạy nhưng không đăng nhập được,
@@ -23,6 +25,7 @@ export const dbReady = () => !!db;
 export const users = () => db?.collection("users") ?? null;
 export const matches = () => db?.collection("matches") ?? null;
 export const dms = () => db?.collection("dms") ?? null;
+export const errors = () => db?.collection("errors") ?? null;
 export const guilds = () => db?.collection("guilds") ?? null;
 
 async function ensureIndexes() {
@@ -42,6 +45,7 @@ async function ensureIndexes() {
   await g.createIndex({ key: 1 }, { unique: true });
   await g.createIndex({ "pts.wk": 1, "pts.n": -1 });
   await g.createIndex({ apps: 1 });
+  await db.collection("errors").createIndex({ last: 1 }, { expireAfterSeconds: 30 * 86400 });
 }
 
 /** Kết nối (thử lại sau 30 giây nếu lỗi). Không chặn máy chủ game khởi động */

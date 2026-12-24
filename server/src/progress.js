@@ -35,6 +35,7 @@ import { RANK_MODES, RANK_START, rankRec } from "../../src/SkyWar/skyWarRank.js"
 import { questsFor, questEvent, questDef, swapQuest, stageEvent, allGot, rollChest } from "../../src/SkyWar/skyWarQuests.js";
 import { GUILD_PTS } from "../../src/SkyWar/skyWarGuild.js";
 import { addGuildPts } from "./guild.js";
+import { TUT_GOLD } from "../../src/SkyWar/skyWarTutorial.js";
 import { itemOf, nextBoost, expMul, boughtToday, boughtWeek, vnWeek } from "../../src/SkyWar/skyWarItems.js";
 import { pilotProblem, pilotKey } from "./auth.js";
 import { connsOf } from "./presence.js";
@@ -166,6 +167,15 @@ export async function setCos(uid, { cos } = {}) {
   const want = cleanCos(cos);
   if (JSON.stringify(next) !== JSON.stringify(want)) throw new AuthError(400, "Chưa mua món này: mua ở Cửa hàng hoặc Xưởng trước nhé.");
   return (await col().findOneAndUpdate({ _id: u._id }, { $set: { cos: next } }, { returnDocument: "after" })) ?? u;
+}
+
+/* ── Bài học bay ── */
+
+/** Xong bài học: thưởng vàng đúng một lần, học lại thì không thưởng nữa */
+export async function finishTutorial(uid) {
+  const u = await mustUser(uid);
+  const user = await col().findOneAndUpdate({ _id: u._id, tut: { $ne: true } }, { $set: { tut: true }, $inc: { gold: TUT_GOLD } }, { returnDocument: "after" });
+  return user ? { user, gold: TUT_GOLD } : { user: u, gold: 0 };
 }
 
 /* ── Ải viễn chinh ── */

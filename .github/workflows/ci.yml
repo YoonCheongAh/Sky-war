@@ -1,0 +1,44 @@
+# Kiểm tra mỗi lần push / pull request: cú pháp, luật chơi, máy chủ chạy thật với MongoDB thử, build trang web.
+# Render chỉ triển khai máy chủ khi file này chạy qua (autoDeployTrigger trong render.yaml).
+# Vercel tự chạy lại npm test trước khi build (buildCommand trong vercel.json).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix server
+      - name: Kiểm tra cú pháp
+        run: npx eslint src server/src tests
+      - name: Chạy test
+        run: npm test
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017/
+      - name: Build trang web
+        run: npm run build

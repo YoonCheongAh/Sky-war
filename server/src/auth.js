@@ -7,9 +7,13 @@
        của Google (khoá công khai của Google, đúng client id của mình) rồi mới tin.
    Đăng nhập xong máy chủ cấp "vé" JWT (30 ngày) để gọi API và vào phòng chơi.
 
+   Quên mật khẩu: lúc đăng ký máy chủ đưa một "mã khôi phục" (chỉ hiện một lần, máy chủ chỉ giữ bản băm).
+   Có mã thì đặt được mật khẩu mới, dùng xong nhận mã khác. Tài khoản đã gắn Gmail thì xác nhận bằng Google.
+   (Game không gửi email nên không có cách "gửi link đặt lại".)
+
    Biến môi trường: JWT_SECRET (bắt buộc khi chạy thật), GOOGLE_CLIENT_ID.
 ───────────────────────────────────────────── */
-import { scrypt as scryptCb, randomBytes, timingSafeEqual } from "node:crypto";
+import { scrypt as scryptCb, createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { SignJWT, jwtVerify, createRemoteJWKSet } from "jose";
 import { ObjectId } from "mongodb";
@@ -57,6 +61,15 @@ export async function checkPassword(pw, stored) {
   return timingSafeEqual(want, got);
 }
 
+/* ── Mã khôi phục: 12 ký tự ngẫu nhiên (~57 bit) nên băm nhanh là đủ. Bỏ 0 O 1 I L B S Z cho khỏi đọc nhầm (chữ pixel B giống 8, S giống 5, Z giống 2) ── */
+const REC_ABC = "23456789ACDEFGHJKMNPQRTUVWXY";
+export const newRecovery = () => Array.from({ length: 12 }, () => REC_ABC[randomInt(REC_ABC.length)]).join("").replace(/(.{4})(?=.)/g, "$1-");
+export function recoveryHash(code) {
+  if (typeof code !== "string") return null;
+  const c = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return c.length === 12 ? createHash("sha256").update(c).digest("hex") : null;
+}
+
 /* ── Vé đăng nhập ── */
 export async function signToken(user) {
   return new SignJWT({ name: user.name })
@@ -96,7 +109,7 @@ const cleanAvatar = v => (typeof v === "string" && v.startsWith("https://") && v
 export function publicUser(u) {
   return {
     id: String(u._id), username: u.username ?? null, pilot: u.pilot ?? null, name: u.pilot ?? u.name, avatar: u.avatar || "",
-    google: !!u.googleSub, googlePhoto: u.googlePicture || "", email: u.email ?? null, hasPassword: !!u.passHash,
+    google: !!u.googleSub, googlePhoto: u.googlePicture || "", email: u.email ?? null, hasPassword: !!u.passHash, hasRecovery: !!u.recHash, tut: !!u.tut,
     level: u.level ?? 1, exp: u.exp ?? 0, gold: u.gold ?? 0, stats: { matches: 0, wins: 0, kills: 0, deaths: 0, ...u.stats }, createdAt: u.createdAt,
     // trợ thủ đã thuê { id: cấp }, đang mang theo [id], cấp 3 kiểu máy bay, mảnh sắt / mảnh trợ thủ,
     // ải viễn chinh đã qua + lượt thưởng lặp lại còn lại hôm nay
@@ -130,7 +143,8 @@ function checkCredentials(username, password) {
 
 export async function register({ username, password }) {
   const u = checkCredentials(username, password);
-  const doc = newUser({ username: u, passHash: await hashPassword(password), name: u });
+  const recovery = newRecovery();
+  const doc = newUser({ username: u, passHash: await hashPassword(password), recHash: recoveryHash(recovery), name: u });
   try {
     const { insertedId } = await col().insertOne(doc);
     doc._id = insertedId;
@@ -138,7 +152,7 @@ export async function register({ username, password }) {
     if (isDup(e)) throw new AuthError(409, "Tên đăng nhập này đã có người dùng.");
     throw e;
   }
-  return doc;
+  return { doc, recovery };
 }
 
 export async function login({ username, password }) {
@@ -151,14 +165,17 @@ export async function login({ username, password }) {
   return doc;
 }
 
-/** Đăng nhập Gmail. Đang đăng nhập sẵn (uid) thì gắn Gmail vào tài khoản đó */
-export async function loginGoogle({ credential }, uid = null) {
+async function verifyGoogle(credential) {
   if (typeof credential !== "string" || credential.length > 5000) throw new AuthError(400, "Thiếu thông tin Google.");
-  let g;
-  try { g = await googleVerifier(credential); } catch (e) {
+  try { return await googleVerifier(credential); } catch (e) {
     if (e instanceof AuthError) throw e;
     throw new AuthError(401, "Không xác thực được tài khoản Google.");
   }
+}
+
+/** Đăng nhập Gmail. Đang đăng nhập sẵn (uid) thì gắn Gmail vào tài khoản đó */
+export async function loginGoogle({ credential }, uid = null) {
+  const g = await verifyGoogle(credential);
   const c = col();
   const owner = await c.findOne({ googleSub: g.sub });
   if (uid) {
@@ -187,11 +204,49 @@ export async function getUser(uid) {
   return users()?.findOne({ _id: new ObjectId(uid) }) ?? null;
 }
 
-/** Tài khoản Gmail đặt thêm tên đăng nhập + mật khẩu (hoặc đổi mật khẩu) */
-export async function setPassword(uid, { username, password, current }) {
+/** Chính chủ mới được đổi: đúng mật khẩu hiện tại, hoặc vừa xác nhận bằng đúng tài khoản Google đã gắn */
+async function proveOwner(doc, { current, credential }) {
+  if (!doc.passHash) return;
+  if (credential) {
+    const g = await verifyGoogle(credential);
+    if (!doc.googleSub || g.sub !== doc.googleSub) throw new AuthError(401, "Tài khoản Google này không phải tài khoản đã gắn.");
+    return;
+  }
+  if (!(await checkPassword(String(current ?? ""), doc.passHash))) throw new AuthError(401, "Mật khẩu hiện tại không đúng.");
+}
+
+/** Quên mật khẩu: đúng tên + mã khôi phục thì đặt mật khẩu mới. Mã dùng một lần, trả mã mới */
+export async function recover({ username, code, password }) {
+  const u = String(username ?? "").trim().toLowerCase();
+  const hash = recoveryHash(code);
+  if (!USERNAME_RE.test(u) || !hash) throw new AuthError(401, "Sai tên đăng nhập hoặc mã khôi phục.");
+  checkCredentials(u, password);
+  const recovery = newRecovery();
+  const doc = await col().findOneAndUpdate(
+    { username: u, recHash: hash }, // dùng một lần: bấm hai lần cùng lúc thì chỉ lần đầu khớp
+    { $set: { passHash: await hashPassword(password), recHash: recoveryHash(recovery), lastLoginAt: new Date() } },
+    { returnDocument: "after" },
+  );
+  if (!doc) throw new AuthError(401, "Sai tên đăng nhập hoặc mã khôi phục.");
+  return { doc, recovery };
+}
+
+/** Lấy mã khôi phục mới (mã cũ hết dùng được) */
+export async function renewRecovery(uid, body) {
   const doc = await getUser(uid);
   if (!doc) throw new AuthError(401, "Phiên đăng nhập đã hết, đăng nhập lại nhé.");
-  if (doc.passHash && !(await checkPassword(String(current ?? ""), doc.passHash))) throw new AuthError(401, "Mật khẩu hiện tại không đúng.");
+  if (!doc.username || !doc.passHash) throw new AuthError(400, "Tài khoản này chưa có mật khẩu nên chưa cần mã khôi phục.");
+  await proveOwner(doc, body);
+  const recovery = newRecovery();
+  const saved = await col().findOneAndUpdate({ _id: doc._id }, { $set: { recHash: recoveryHash(recovery) } }, { returnDocument: "after" });
+  return { doc: saved, recovery };
+}
+
+/** Tài khoản Gmail đặt thêm tên đăng nhập + mật khẩu (hoặc đổi mật khẩu) */
+export async function setPassword(uid, { username, password, current, credential }) {
+  const doc = await getUser(uid);
+  if (!doc) throw new AuthError(401, "Phiên đăng nhập đã hết, đăng nhập lại nhé.");
+  await proveOwner(doc, { current, credential });
   const u = checkCredentials(doc.username ?? username, password);
   try {
     return await col().findOneAndUpdate({ _id: doc._id }, { $set: { username: u, passHash: await hashPassword(password) } }, { returnDocument: "after" });

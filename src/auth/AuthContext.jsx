@@ -89,10 +89,36 @@ export function AuthProvider({ children }) {
     setTries(n => n + 1);
   }, []);
 
+  // mã khôi phục vừa nhận lúc đăng ký / lấy lại tài khoản: SkyWarShell hiện một lần rồi bỏ
+  const [newRecovery, setNewRecovery] = useState("");
+  const clearRecovery = useCallback(() => setNewRecovery(""), []);
+
   const signedIn = useCallback(d => { saveToken(d.token); setUser(d.user); return d.user; }, [saveToken]);
+  const signedInNew = useCallback(d => { setNewRecovery(d.recovery ?? ""); return signedIn(d); }, [signedIn]);
 
   const register = useCallback(async ({ username, password }) =>
-    signedIn(await apiCall("POST", "/auth/register", { username, password })), [signedIn]);
+    signedInNew(await apiCall("POST", "/auth/register", { username, password })), [signedInNew]);
+
+  /** Quên mật khẩu: tên + mã khôi phục → đặt mật khẩu mới và vào luôn */
+  const recover = useCallback(async ({ username, code, password }) =>
+    signedInNew(await apiCall("POST", "/auth/recover", { username, code, password })), [signedInNew]);
+
+  /** Tạo mã khôi phục mới (cần mật khẩu hiện tại) → mã, chỉ thấy lần này */
+  const renewRecovery = useCallback(async current => {
+    const d = await apiCall("POST", "/auth/recovery-code", { current }, token);
+    signedIn(d);
+    return d.recovery;
+  }, [signedIn, token]);
+
+  /** Xong bài học bay → số vàng thưởng (0 nếu đã nhận trước đó) */
+  const finishTutorial = useCallback(async () => {
+    const d = await apiCall("POST", "/me/tutorial", {}, token);
+    setUser(d.user);
+    return d.gold;
+  }, [token]);
+
+  /** Chỉ admin: lỗi gần đây của trang và máy chủ */
+  const listErrors = useCallback(async () => (await apiCall("GET", "/errors", null, token)).errors, [token]);
 
   const login = useCallback(async ({ username, password }) =>
     signedIn(await apiCall("POST", "/auth/login", { username, password })), [signedIn]);
@@ -101,12 +127,13 @@ export function AuthProvider({ children }) {
   const loginGoogle = useCallback(async credential =>
     signedIn(await apiCall("POST", "/auth/google", { credential }, user ? token : null)), [signedIn, user, token]);
 
-  const setPassword = useCallback(async ({ username, password, current }) =>
-    signedIn(await apiCall("POST", "/auth/password", { username, password, current }, token)), [signedIn, token]);
+  const setPassword = useCallback(async ({ username, password, current, credential }) =>
+    signedIn(await apiCall("POST", "/auth/password", { username, password, current, credential }, token)), [signedIn, token]);
 
   const logout = useCallback(() => {
     saveToken("");
     setUser(null);
+    setNewRecovery("");
     setMeError(false);
     window.google?.accounts?.id?.disableAutoSelect?.();
   }, [saveToken]);
@@ -243,8 +270,9 @@ export function AuthProvider({ children }) {
     displayName: user?.name ?? "",
     avatar: user?.avatar || DEFAULT_AVATAR,
     register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar, retry,
+    newRecovery, clearRecovery, recover, renewRecovery, finishTutorial, listErrors,
     levelHelper, equipHelpers, levelPlane, setPlaneAlloc, startExpedition, finishExpedition, social, setFrame, buyCos, wearCos, quest, guild, buyItem,
-  }), [buyItem, quest, guild, social, setFrame, setPlaneAlloc, buyCos, wearCos, user, initializing, config, meError, retry, register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar,
+  }), [newRecovery, clearRecovery, recover, renewRecovery, finishTutorial, listErrors, buyItem, quest, guild, social, setFrame, setPlaneAlloc, buyCos, wearCos, user, initializing, config, meError, retry, register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar,
     levelHelper, equipHelpers, levelPlane, startExpedition, finishExpedition]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

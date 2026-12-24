@@ -56,6 +56,8 @@ import { DEFAULT_CFG, normCfg, resetCfg, ammoCap, loadSavedCfg, saveCfgLocal, sa
 import SkyWarSettings from "./SkyWarSettings";
 import PlanePicker from "./PlanePicker";
 import { voteRematch, notAgreed, backToLobby, serverNow, COUNTDOWN_MS } from "./skyWarService";
+import { newTut, stepTut, tutTargets, tutSpot, tutMissileFrom, TARGET_HP } from "./skyWarTutorial.js";
+import TutorialCard from "./tutorial/TutorialCard";
 import { sfx, isMuted, setMuted } from "./skyWarSound";
 import { playMusic, tuneMusic, refreshMusic } from "./skyWarMusic";
 import MusicButton from "./MusicButton";
@@ -129,9 +131,13 @@ function expeditionSky(n) {
   return { ...practiceSky(1, expeditionCfg(n), null), map: stageOf(n).map, free: false, exped: n, spots: expSpots(n, ["player1"]) }; // xuất phát giữa màn
 }
 
+/** Bài học bay: bản đồ dễ, luật mặc định, không có đồ ngẫu nhiên */
+const tutorialSky = () => ({ ...practiceSky(1, normCfg({ ...DEFAULT_CFG, map: "hills" }), null), noItems: true });
+
 function practiceSky(round, cfg, prevMap) {
   return {
-    round, cfg, map: resolveMap(cfg.map, prevMap), phase: "fight", startAt: Date.now() + (round === 1 ? 3000 : 1000), // đổi: vào tập đếm 3, 2, 1; hồi sinh 1 giây seed: Math.floor(Math.random() * 1e9),
+    round, cfg, map: resolveMap(cfg.map, prevMap), phase: "fight", startAt: Date.now() + (round === 1 ? 3000 : 1000), // đổi: vào tập đếm 3, 2, 1; hồi sinh 1 giây
+    seed: Math.floor(Math.random() * 1e9), // mỗi lần vào đồ rơi khác nhau
     alive: { player1: true }, spawns: randomSpawns(["player1"]), wins: {}, free: true, // free: bo chỉ chạy khi bấm "Thử bo"
   };
 }
@@ -189,11 +195,15 @@ function Effect({ type, name, note, eff }) {
   );
 }
 
-export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, practice = false, expedition = null }) {
+export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, practice = false, expedition = null, tutorial = null, onTutorial = null }) {
   const exped = expedition?.stage ?? 0;
   const offline = practice || !!exped;
+  // bài học bay: phòng tập có thầy. tutorial = { onDone(): xong cả bài, end: bảng kết thúc }
+  const lesson = practice && !!tutorial;
+  const tutRef = useRef(tutorial);
+  useEffect(() => { tutRef.current = tutorial; });
   const [localMeta, setLocalMeta] = useState(() => (offline
-    ? { players: onlineMeta.players, sky: exped ? expeditionSky(exped) : practiceSky(1, loadSavedCfg(), null) } : null));
+    ? { players: onlineMeta.players, sky: exped ? expeditionSky(exped) : tutorial ? tutorialSky() : practiceSky(1, loadSavedCfg(), null) } : null));
   const meta = offline ? localMeta : onlineMeta;
   const resultRef = useRef(expedition?.onResult);
   const lootRef = useRef(expedition?.loot ?? []); // bảng rơi máy chủ gieo sẵn: mỗi quái một ô
@@ -306,7 +316,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         setLeaveAsk(false); setMenu("main");
       } return; } // mới
       if (menuRef.current) return; // mới: đang mở menu
-      const drop = practice && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && DROP_KEYS[e.code];
+      const drop = practice && !lesson && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && DROP_KEYS[e.code];
       if (drop && !(el?.tagName === "INPUT" && TYPING.has(el.type))) { dropRef.current?.(drop); return; }
       const typing = el?.tagName === "TEXTAREA" || (el?.tagName === "INPUT" && TYPING.has(el.type));
       if (EMOTE_KEYS[e.code] && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && !typing) { emoteRef.current?.(EMOTE_KEYS[e.code]); return; }
@@ -359,7 +369,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       window.removeEventListener("mouseup", pUp);
       canvas.removeEventListener("mousedown", pDown);
     };
-  }, [practice]);
+  }, [practice, lesson]);
 
   /* ── Âm báo kết thúc ván ── */
   const phase = sky?.phase;
@@ -393,7 +403,8 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
     const calm = prefersReducedMotion();
     // ải viễn chinh tạm dừng khi mở menu Esc: đồng hồ đứng yên, khung hình không chạy
     const pause = { ms: 0, at: 0 };
-    const clock = exped ? () => (pause.at || Date.now()) - pause.ms : clockOf(offline);
+    const canPause = !!exped || lesson; // bài học cũng dừng khi mở menu
+    const clock = canPause ? () => (pause.at || Date.now()) - pause.ms : clockOf(offline);
     const timers = [];
 
     /* Phòng tập chạy cục bộ. Online thì máy chủ quyết định chết, vật phẩm, thông báo → các hàm này không làm gì */
@@ -428,6 +439,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       // ải viễn chinh: đợt hiện tại (−1 = chưa vào), lúc đợt trước bị quét sạch, số quái đã hạ, mã quái kế tiếp
       // lootIdx: ô kế tiếp trong bảng rơi; scrap/shards: mảnh nhặt được (chỉ cộng khi qua ải); pops: chữ "+N" đang bay
       exp: { wave: -1, clearAt: null, kills: 0, foeId: 0, done: false, from: 0, lootIdx: 0, scrap: 0, shards: 0, pops: [] },
+      tut: lesson ? newTut() : null, tutHits: 0, // bài học bay: bước đang học, số lần trúng tên lửa
       drones: {}, // trợ thủ bay kèm từng máy bay: { role: [{ h, x, y, a }] }
     };
     const killFx = () => { s.killN += 1; s.killT = performance.now() / 1000; sfx.star(); };
@@ -492,7 +504,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       raf = requestAnimationFrame(frame);
       const dt = Math.min((tnow - last) / 1000, 0.05);
       last = tnow;
-      if (exped) {
+      if (canPause) {
         if (menuRef.current && !s.exp.done) { pause.at ||= Date.now(); return; } // giữ nguyên khung cuối
         if (pause.at) { pause.ms += Date.now() - pause.at; pause.at = 0; }
       }
@@ -504,7 +516,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       const map = getMap(sky?.map);
       if (s.mapId !== map.id) {
         s.mapId = map.id;
-        if (practice) s.targets = makeTargets(map);
+        if (practice) s.targets = lesson ? [] : makeTargets(map);
         if (exped || sky?.exp) s.targets = [];
       }
       const th = map.theme;
@@ -629,6 +641,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         const foe = isCrash ? by.slice(6) : by;
         if (!env && !sameTeam(sky, myRole, foe)) s.hurtBy.add(foe);
         me.hp = Math.max(0, me.hp - amt);
+        if (lesson && me.hp < cfg.hp * LOW_HP) me.hp = cfg.hp; // đang học thì không bị hạ: yếu máu là được bơm đầy lại
         me.flash = 1;
         if (!isCrash) sfx.hit();
         if (me.hp <= 0) {
@@ -830,9 +843,32 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         if (dropsItem(d.f)) dropAt(d.x, d.y, DROP_TYPES[Math.floor(Math.random() * DROP_TYPES.length)]);
       };
       if (practice) for (const d of s.targets) {
-        if (!d.alive && now >= d.respawnAt) { d.alive = true; d.hp = MAX_HP; }
+        if (!d.alive && now >= d.respawnAt) { d.alive = true; d.hp = d.maxHp ?? MAX_HP; }
         stepTarget(d, t, dt);
         if (d.alive) pushTrail(d, dt);
+      }
+      /* ── Bài học bay: đưa chuyện vừa xảy ra cho skyWarTutorial.js, làm theo việc nó giao ── */
+      if (lesson && fighting && me.alive) {
+        const todo = stepTut(s.tut, {
+          now, moved: Math.hypot(me.vx, me.vy) * dt, kills: s.killN, hits: s.tutHits, shield: hasShield(), held: now < me.missileUntil,
+          foeMissile: s.bullets.some(b => b.m && b.foe), myMissile: s.bullets.some(b => b.m && b.r === myRole), item: activeItems(sky, now).length > 0, picks: s.tally.items,
+        });
+        if (todo.enter) {
+          me.hp = cfg.hp;
+          s.targets = tutTargets(s.tut.step) ? makeTargets(map).filter(d => d.cy > 200).map(d => ({ ...d, hp: TARGET_HP, maxHp: TARGET_HP })) : [];
+        }
+        if (todo.drop) {
+          if (todo.drop === "heal") me.hp = Math.min(me.hp, Math.round(cfg.hp * 0.6)); // để thấy máu được hồi
+          const at = tutSpot(me, W, H, (x, y) => missileAvoids(map, x, y));
+          setLocal(m => ({ ...m, sky: { ...m.sky, drops: [{ key: `tut${now}`, ...at, type: todo.drop, spawnAt: now, despawnAt: now + 15000 }] } }));
+        }
+        if (todo.fire) {
+          const from = tutMissileFrom(me, W);
+          me.shieldUntil = 0; me.shieldHp = 0; me.stealthUntil = 0; // khiên của bước trước không đỡ hộ bước này
+          s.bullets.push({ ...from, a: from.x < me.x ? 0 : Math.PI, v: MISSILE_SPEED * 0.9, r: "coach", life: FOE_MISSILE_LIFE, m: 1, tg: myRole, foe: true, dmg: 8, id: `coach-${now}` });
+          sfx.missile(); sfx.locked();
+        }
+        if (todo.finish) { sfx.win(); freeMouse(); tutRef.current?.onDone?.(); }
       }
       const stage = exped ? stageOf(exped) : null;
       const makeOne = (code, summoned = false) => {
@@ -1202,6 +1238,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           if (b.foe && offline) { // ải một mình: đạn quái trúng mình, tự trừ máu (đánh cùng nhau thì máy chủ trừ)
             silent = false;
             hitSparks(s.parts, x1, y1);
+            if (lesson) s.tutHits += 1;
             damage(dmg, b.r, b.m ? "missile" : "gun");
           }
         }
@@ -1369,6 +1406,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           zone: fighting && zone ? { ...zone, out: inStorm } : null,
           lava: inLava ? "in" : inLaser ? "laser" : nearLava ? "near" : nearLaser ? "aim" : null,
           kills: s.kills, unlimited,
+          tut: s.tut && { step: s.tut.step, ok: !!s.tut.okAt, note: s.tut.note, done: s.tut.done, held: now < me.missileUntil, item: s.tut.item, read: !!s.tut.readAt },
           killN: s.killN, killPop: t - s.killT < 1.2,
           exp: stage || coop ? (() => {
             const boss = s.targets.find(d => d.f?.boss && d.alive);
@@ -1394,7 +1432,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       frame(performance.now());
     }, 1000);
     return () => { clearInterval(hiddenTick); cancelAnimationFrame(raf); timers.forEach(clearTimeout); canvas.style.transform = ""; };
-  }, [roomId, myRole, practice, offline, exped]);
+  }, [roomId, myRole, practice, offline, exped, lesson]);
 
   /* ════════ UI ════════ */
   const teams = coopN ? null : sky?.teams; // ải đánh cùng nhau: cả nhóm chung một phe, không hiện khối "Phe …"
@@ -1539,6 +1577,8 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           {/* đổi: gọn một dòng — ván (hoặc số mục tiêu đã hạ) + đồng hồ bo */}
           {expN
             ? <b className="sw-strip-round" role="status">Ải {stageLabel(expN)} · Đợt {hud.exp?.wave ?? 1}/{hud.exp?.waves ?? stageOf(expN).waves.length}</b>
+            : lesson
+            ? <b className="sw-strip-round">Bài học bay</b>
             : practice
             ? <b className="sw-strip-round" role="status">Tập · hạ {hud.kills}</b>
             : <b className="sw-strip-round" title={`Thắng ${winsNeed} ván là vô địch`}>Ván {roundNo}</b>}
@@ -1564,7 +1604,8 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         <div className="sw-strip-side right">
           {strip(teams ? TEAM_IDS.find(id => id !== homeSide) : null, ordered.slice(half))}
           {/* đổi: không có nút menu trên màn hình, bấm Esc để mở */}
-          {practice && <span className="sw-dock-hint" data-hud=""><kbd>4</kbd>–<kbd>0</kbd> thả đồ · <kbd>Esc</kbd> menu</span>}
+          {lesson && <span className="sw-dock-hint" data-hud=""><kbd>Esc</kbd> tạm dừng, bỏ qua</span>}
+          {practice && !lesson && <span className="sw-dock-hint" data-hud=""><kbd>4</kbd>–<kbd>0</kbd> thả đồ · <kbd>Esc</kbd> menu</span>}
           {expN > 0 && <span className="sw-dock-hint" data-hud=""><b className="sw-exp-time">{mmss(hud.exp?.elapsed ?? 0)}</b> · <kbd>Esc</kbd> menu</span>}
         </div>
       </header>
@@ -1609,7 +1650,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       {restarted && <RestartWipe key={sky.round} title={restarting} />}
       {countdown > 0 && !restarting && (
         <div className="sw-overlay sw-countdown" role="status">
-          <div className="sw-round-label">{expN ? `Ải ${stageLabel(expN)}` : practice ? (sky.round > 1 ? "Hồi sinh" : "Phòng tập") : `Ván ${roundNo}`}</div>
+          <div className="sw-round-label">{expN ? `Ải ${stageLabel(expN)}` : lesson ? "Bài học bay" : practice ? (sky.round > 1 ? "Hồi sinh" : "Phòng tập") : `Ván ${roundNo}`}</div>
           <div className="sw-map-label">{expN ? `${stageOf(expN).name} · ${getMap(sky.map).name}` : getMap(sky.map).name}</div>
           {expN > 0 && <div className="sw-team-label">{coopN ? `${sky.exp.waves} đợt địch · ${sky.exp.k} người · cả nhóm bị hạ mới thua` : `${stageOf(exped).waves.length} đợt địch · bị hạ là thua`}</div>}
           {teams?.[myRole] && (
@@ -1624,6 +1665,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
 
       {sky?.phase === "fight" && !countdown && (
         <div className="sw-top" data-hud="">
+          {hud.tut && !hud.tut.done && <TutorialCard {...hud.tut} />}
           {zoneNews && <div className="sw-banner sw-banner-zone" role="status" key={zone.phase}>{zoneNews}</div>}
           {zone?.out && !meDead && <div className="sw-banner sw-banner-warn" role="status">Ngoài bo! −{cfg.zoneDmg} máu/giây · bay vào vòng tím</div>}
           {!zone?.out && hud.lava && !meDead && (
@@ -1643,7 +1685,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
                 : liveMates.length ? `Bạn đã bị hạ, ${liveMates.join(", ")} vẫn đang chiến đấu` : "Bạn đã bị hạ, xem nốt ván này"}
             </div>
           )}
-          {hud.chased && <div className="sw-banner sw-banner-warn" role="status">Tên lửa đang bám bạn! Lượn sau núi để cắt đuôi</div>}
+          {hud.chased && !lesson && <div className="sw-banner sw-banner-warn" role="status">Tên lửa đang bám bạn! Lượn sau núi để cắt đuôi</div>}
           {outOfAmmo && <div className="sw-banner sw-banner-warn" role="status">Hết đạn · nhặt hộp đạn</div>}
         </div>
       )}
@@ -1717,17 +1759,20 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         <Modal title="Menu" onClose={() => setMenu(null)} wide={menu !== "main"} className={menu === "main" ? "sw-gmenu" : ""}>
           {menu === "main" ? (
             <>
-              <h2>{expN ? `Ải ${stageLabel(expN)}` : practice ? "Phòng tập" : "Menu"}</h2>
+              <h2>{expN ? `Ải ${stageLabel(expN)}` : lesson ? "Bài học bay" : practice ? "Phòng tập" : "Menu"}</h2>
               {!practice && !(exped && meDead) && <p className="sw-gmenu-note">{exped ? "Ải đang tạm dừng. Đóng menu (Esc) để bay tiếp." : coopN ? "Đánh cùng nhau không tạm dừng: quái vẫn bay và bắn trong lúc mở menu." : "Trận online không tạm dừng: máy bay của bạn vẫn ở trên trời trong lúc mở menu."}</p>}
               <button className="sw-btn sw-btn-primary sw-btn-block" autoFocus onClick={() => setMenu(null)}>Tiếp tục bay</button>
               <button className="sw-btn sw-btn-block" onClick={() => setMenu("help")}>Cách chơi & phím</button>
-              {practice && (
+              {practice && !lesson && (
                 <>
                   <div className="sw-gmenu-row">
                     <button className="sw-btn" onClick={() => setMenu("plane")}>Đổi máy bay</button>
                     <button className="sw-btn" onClick={() => setMenu("cfg")}>Chỉnh chỉ số</button>
                   </div>
-                  <button className="sw-btn sw-btn-block" onClick={() => setMenu("drone")}>Thử trợ thủ (drone)</button>
+                  <div className="sw-gmenu-row">
+                    <button className="sw-btn" onClick={() => setMenu("drone")}>Thử trợ thủ</button>
+                    <button className="sw-btn" onClick={onTutorial}>Học bay</button>
+                  </div>
                   <div className="sw-gmenu-row">
                     <button className="sw-btn" aria-pressed={infAmmo} onClick={() => setInfAmmo(v => !v)}>Đạn vô hạn: {infAmmo ? "Bật" : "Tắt"}</button>
                     <button className="sw-btn" disabled={!!sky.zoneAt}
@@ -1756,7 +1801,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
                 )}
               </div>
               {practice
-                ? <button className="sw-btn sw-btn-block sw-btn-danger" onClick={onLeave}>Rời phòng tập</button>
+                ? <button className="sw-btn sw-btn-block sw-btn-danger" onClick={onLeave}>{lesson ? "Bỏ qua bài học" : "Rời phòng tập"}</button>
                 : <button className="sw-btn sw-btn-block sw-btn-danger" onClick={() => (leaveAsk ? onLeave() : setLeaveAsk(true))}>
                   {leaveAsk ? (expN ? "Bấm lần nữa để bỏ ải (không có thưởng)" : "Bấm lần nữa để rời (trận vẫn tiếp tục)") : expN ? "Bỏ ải" : "Rời trận"}
                 </button>}
@@ -1802,6 +1847,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           )}
         </Modal>
       )}
+      {tutorial?.end}
       </div>
     </div>
   );

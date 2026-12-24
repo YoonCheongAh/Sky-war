@@ -9,13 +9,15 @@ import { gearOf } from "./skyWarHangar";
 import { SEA } from "./hub/hubMap";
 import RoomScreen from "./room/RoomScreen";
 import { playMusic } from "./skyWarMusic";
+import { TutorialEnd } from "./tutorial/TutorialCard";
 
 /**
  * Phòng tuỳ chọn (tạo mới hoặc vào bằng mã) và phòng tập.
  * Sảnh đảo (SkyWarShell) mở màn này; rời phòng thì gọi onExit để về sảnh.
  */
-export default function SkyWarApp({ onExit, joinCode = "", practice = false }) {
-  const { displayName, avatar, isLoggedIn, refresh, user } = useAuth();
+export default function SkyWarApp({ onExit, joinCode = "", practice = false, tutorial = false, onGo }) {
+  const { displayName, avatar, isLoggedIn, refresh, user, finishTutorial } = useAuth();
+  const [tutEnd, setTutEnd] = useState(null); // bài học bay xong: { res: null | { gold } | { error } }
   const [roomId, setRoomId] = useState("");
   const [myRole, setMyRole] = useState("");
   const [meta, setMeta] = useState(null);
@@ -72,13 +74,19 @@ export default function SkyWarApp({ onExit, joinCode = "", practice = false }) {
     onExit?.();
   };
 
+  const claimTutorial = () => {
+    setTutEnd({ res: null });
+    finishTutorial().then(gold => setTutEnd({ res: { gold } }), e => setTutEnd({ res: { error: e.message } }));
+  };
+
   /* ════════ Phòng tập (offline, không cần phòng) ════════ */
   if (practice) {
     const me = { name: displayName || "Bạn", avatar, online: true, ship: loadShipLocal(), gear: gearOf(user) };
     return (
       // đổi: trận đấu nằm trong khung 1280×720 như sảnh và phòng chờ (trước là trang cuộn, canvas co nhỏ)
-      <Stage bg="#12142a" label="Phòng tập" safe={MATCH_SAFE}>
-        <SkyWarGame practice myRole="player1" meta={{ players: { player1: me } }} onLeave={() => onExit?.()} />
+      <Stage bg="#12142a" label={tutorial ? "Bài học bay" : "Phòng tập"} safe={MATCH_SAFE}>
+        <SkyWarGame practice myRole="player1" meta={{ players: { player1: me } }} onLeave={() => onExit?.()} onTutorial={() => onGo?.({ screen: "tutorial" })}
+          tutorial={tutorial ? { onDone: claimTutorial, end: tutEnd && <TutorialEnd res={tutEnd.res} onRetry={claimTutorial} onGo={screen => onGo?.({ screen })} /> } : null} />
       </Stage>
     );
   }

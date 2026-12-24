@@ -106,6 +106,12 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 - **Tài khoản admin** (`server/src/admin.js`, test `tests/admin.test.js`): biến môi trường `ADMIN_USERS` trên máy chủ (tên đăng nhập / Gmail / mã tài khoản, ngăn bằng dấu phẩy; **không ghi vào code** vì repo công khai). Mỗi lần đăng nhập / `GET /me` (`syncAdmin` trong `session` của api.js) nạp lại: Lv tối đa, qua hết ải, mọi trợ thủ cấp 10, 3 kiểu máy bay Lv10, mọi trang phục, vàng / sắt / mảnh đầy kho (`$max`, tiêu thì lần sau nạp lại). Lưu cờ `admin: true`: mở mọi khung chân dung (`frameOpen`), không lên bảng xếp hạng (r1 / r2 / lv). Gỡ khỏi `ADMIN_USERS` thì cờ bị xoá, đồ vẫn giữ. Không bỏ giới hạn lượt thưởng ngày / tuần.
 - Tài khoản thêm `helpers`, `equip`, `planes`, `alloc`, `scrap`, `shards`, `exped`, `expRun`, `rank`, `quests` (mô tả đầu `server/src/progress.js`), `friends`, `freqIn`, `freqOut`, `frame` (`server/src/social.js`), `guild`, `gpts` (`server/src/guild.js`).
 
+## Bắt lỗi, quên mật khẩu, bài học bay, CI (24/12/2026)
+- **Bắt lỗi:** `src/shared/ErrorBoundary.jsx` (màn "Game gặp lỗi", CSS ở `index.css` vì CSS game có thể chưa chèn) + `reportError.js` (tối đa 5 lỗi mỗi lần mở trang) → `POST /client-error`. Máy chủ: `server/src/errors.js`, collection `errors` gộp lỗi giống nhau, tự xoá sau 30 ngày, không lưu tên / email / IP. Lỗi trong máy chủ gọi `logError(chỗ, e)` thay cho `console.error`. Admin xem ở hộp thoại Tài khoản ("Lỗi gần đây").
+- **Quên mật khẩu:** không có dịch vụ email. Mã khôi phục 12 ký tự (bỏ các chữ pixel dễ nhầm: B/8, S/5, Z/2, O/0…), máy chủ chỉ giữ bản băm `users.recHash`, dùng một lần rồi cấp mã mới. `/auth/recover`, `/auth/recovery-code`; đổi mật khẩu bằng Google: `/auth/password` nhận `credential`. Giao diện `hub/RecoveryScreen.jsx`, `ForgotForm` trong `AccountPanel.jsx`. Tài khoản có mật khẩu mà chưa gắn Gmail, chưa có mã thì nút Tài khoản ở sảnh có chấm "!".
+- **Bài học bay:** `skyWarTutorial.js` (thuần: bay → bắn → nhặt khiên → thử 4 món đồ khác `ITEM_TOUR` → né tên lửa → phóng tên lửa) + `tutorial/TutorialCard.jsx`. Chạy trong SkyWarGame với `practice` + `tutorial` (biến `lesson`): map `hills`, `sky.noItems`, không bị hạ, Esc tạm dừng. Thưởng `TUT_GOLD` = 300 vàng một lần (`users.tut`, `POST /me/tutorial`). **Tạo phi công xong vào thẳng bài học** (người dùng yêu cầu; `onCreate` của PilotSetup), rồi sảnh giới thiệu 6 khu một lần (`hub/HubTour.jsx`, `TOUR`, nhớ theo tài khoản trong localStorage). Bấm toà Phòng tập khi chưa học thì hỏi học hay tập tự do.
+- **CI:** `.github/workflows/ci.yml` (lint, test với MongoDB thử, build). `render.yaml` dùng `autoDeployTrigger: checksPass`; `vercel.json` chạy test trước khi build. `tests/server.test.js` cần `TEST_MONGODB_URI` (chỉ nhận địa chỉ máy này), không có thì bỏ qua.
+
 ## Trang phục (sơn + vệt bay)
 - Người dùng duyệt từ phác thảo (23/12/2026): sơn **Sa mạc, Băng tuyết, Hoàng kim, Rồng lửa, Bóng ma, Pha lê** và 5 vệt bay **Khói trắng, Vệt lửa, Tia điện, Cầu vồng, Bụi sao**. Đã loại: màu bạc / Thép xước (trùng tông máy bay xám của quái), Rằn ri rừng, Chiến hổ, Đêm neon, Kẹo dẻo, Cá mập, Máy bay giấy, Cướp biển. 4 chiến cơ mới phác lần 1 (Ưng Tỉa, Chuồn Chuồn, Dơi Đêm, Song Đuôi) bị chê: phải sáng tạo, tạo hình đẹp hơn.
 - Luật / giá: `skyWarCosmetics.js` (thuần, có test `tests/cosmetics.test.js`). Chỉ đổi hình, không đổi chỉ số. Giá vàng: thường 400–600, hiếm 1000–1500, sử thi 2500–4000. Mua một lần dùng cả 3 kiểu; mỗi kiểu nhớ bộ sơn riêng (`cos.s[kind]`), vệt bay chung (`cos.t`).
@@ -159,7 +165,7 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 - Server (`rooms.js`): lệnh `list` / `party` / `pjoin` / `pleave` / `pmode` / `queue` / `unqueue` không cần ở trong phòng (`partyCmd`, đặt trước chỗ chặn "phải ở trong phòng"); `open` (chủ phòng ẩn/hiện). Rớt mạng thì rời tổ. Hàng chờ chạy trong `tickAll` (`queueTick` → `makeMatch`), người chơi mang `party` để tính thưởng. Phòng ghép `room.mm = true`: vào thẳng trận, không vào bằng mã, không hiện trong danh sách, không có nút "Về phòng chờ".
 - Thưởng (người dùng hạ vàng): thắng 60 vàng/60 EXP, thua 20/30, +4/+4 mỗi mạng (tối đa 5), +15% khi có người cùng tổ trong trận. Chỉ trận ghép (`payPvp` → `progress.grantPvp`, đếm `users.pvp {day, n}`), khi có người thắng đủ ván; người đã thoát không nhận, người ở lại vẫn nhận (người dùng bỏ luật "trận bỏ dở không thưởng"). Phòng tuỳ chọn không thưởng (chống cày bằng tài khoản phụ). Tài khoản trả thêm `pvpLeft`.
 - Client: `arena/QueueScreen.jsx` (màn tổ bay: ghế, nhập mã tổ, chọn chế độ, bảng thưởng, radar; nhận tin `party` / `queue` / `matched` rồi mở `SkyWarApp` với mã phòng), `arena/RoomList.jsx` (hộp thoại từ "Đấu thường" ở sảnh). Thưởng hiện trong bảng hết trận (`PvpReward` trong SkyWarGame).
-- Phòng tập: menu Esc → "Thử trợ thủ (drone)" (`shop/DroneTester.jsx`), lắp drone bất kỳ cấp bất kỳ qua `testGear` (`skyWarHangar.js`, ép máy bay ≥ Lv5 để đủ 2 ô); "Về đồ của tôi" trả lại đồ thật.
+- Phòng tập: menu Esc → "Thử trợ thủ" (`shop/DroneTester.jsx`), lắp drone bất kỳ cấp bất kỳ qua `testGear` (`skyWarHangar.js`, ép máy bay ≥ Lv5 để đủ 2 ô); "Về đồ của tôi" trả lại đồ thật.
 - Mời bạn vào tổ / phòng ải: nút trong màn tổ bay và phòng ải (danh sách bạn online).
 
 ## Hiệu năng (đã tối ưu)
@@ -173,7 +179,7 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 3. Client: `VITE_SKYWAR_SERVER=ws://localhost:2599/ws npx vite --port 4319 --strictPort`
 4. Kiểm tra: `npm test`, `npx eslint src server/src tests` và `npx vite build`.
 
-- Test ở `tests/*.test.js` (`node --test`): luật chung, trợ thủ, xưởng, ải + bảng rơi, AI quái, đấu thường, rank + khung chân dung, cơ chế map + quái chương 2. Không cần server.
+- Test ở `tests/*.test.js` (`node --test`): bài học bay, mã khôi phục, máy chủ thật (cần `TEST_MONGODB_URI`), luật chung, trợ thủ, xưởng, ải + bảng rơi, AI quái, đấu thường, rank + khung chân dung, cơ chế map + quái chương 2. Trừ `server.test.js`, không cần server.
 - Các script thử tự động khác (Chrome headless, hai người chơi FFA/đồng đội, đo khung hình) nằm trong thư mục tạm của phiên cũ, có thể đã bị xoá: cần thì viết lại.
 
 ## Triển khai
@@ -199,5 +205,6 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 9. ✅ Nhiệm vụ ngày + rương, bang hội (điểm tuần, bảng xếp hạng bang, chat bang), tổng kết trận ghép.
 10. ✅ Quầy Vật phẩm (x2 EXP, sắt, mảnh trợ thủ, đổi tên) có giới hạn ngày / tuần.
 11. ✅ Chương 3 (map Căn Cứ Lõi: tháp pháo, laser, trùm Mắt Thần), vẽ lại Hoả Long, bộ lọc chương.
+12. ✅ Bắt lỗi + nhật ký lỗi, mã khôi phục, bài học bay, CI.
 
 Đang phác: chiến cơ loại mới (người dùng chưa ưng bản 1). Ý tưởng sau: quầy "Máy bay" trong cửa hàng (đang để "Sắp có", chờ chiến cơ mới); thêm map cơ chế riêng, chấm sao ải.

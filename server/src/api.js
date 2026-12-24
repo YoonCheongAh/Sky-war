@@ -6,6 +6,10 @@
      POST  /auth/register   { username, password }             → { token, user }
      POST  /auth/login      { username, password }             → { token, user }
      POST  /auth/google     { credential } (+ vé nếu muốn gắn Gmail vào tài khoản đang đăng nhập)
+     POST  /auth/recover         { username, code, password }  quên mật khẩu → { token, user, recovery }
+     POST  /auth/recovery-code   { current | credential }      lấy mã khôi phục mới (cần vé)
+     POST  /client-error         { msg, stack, where, ver, ua } trình duyệt báo lỗi;  GET /errors (chỉ admin)
+     POST  /me/tutorial                                        xong bài học bay, thưởng một lần
      POST  /auth/password   { username?, password, current? }  đặt / đổi mật khẩu (cần vé)
      GET   /me              thông tin tài khoản (cần vé)
      POST  /me/pilot        { name, avatar }                   tạo phi công: tên riêng, đặt một lần (cần vé)
@@ -37,16 +41,19 @@
    Vé gửi bằng header  Authorization: Bearer <token>
 ───────────────────────────────────────────── */
 import { dbReady, pingDb, matches, users } from "./db.js";
-import { syncAdmin } from "./admin.js";
-import { AuthError, register, login, loginGoogle, setPassword, setPilot, checkPilot, setAvatar, getUser, readToken, signToken, publicUser } from "./auth.js";
+import { syncAdmin, isAdmin } from "./admin.js";
+import { AuthError, register, login, loginGoogle, setPassword, recover, renewRecovery, setPilot, checkPilot, setAvatar, getUser, readToken, signToken, publicUser } from "./auth.js";
 import { ObjectId } from "mongodb";
 import { top, profile, setFrame, friends, addFriend, acceptFriend, dropFriend, history } from "./social.js";
-import { buyItem, levelHelper, setEquip, levelPlane, setAlloc, startRun, finishRun, buyCos, setCos, claimQuest, openQuestChest, swapDaily } from "./progress.js";
+import { cleanError, saveError, recentErrors, logError } from "./errors.js";
+import { finishTutorial, buyItem, levelHelper, setEquip, levelPlane, setAlloc, startRun, finishRun, buyCos, setCos, claimQuest, openQuestChest, swapDaily } from "./progress.js";
 import { guildView, listGuilds, topGuilds, createGuild, applyGuild, unapplyGuild, reviewApp, leaveGuild, kickMember, setGuildRole, editGuild } from "./guild.js";
 
 const BODY_MAX = 8 * 1024;
 const AUTH_PER_MIN = 20; // mỗi IP được thử đăng nhập / đăng ký chừng này lần mỗi phút
 const GAME_PER_MIN = 90;
+
+const ERR_PER_MIN = 10; // mỗi IP báo lỗi tối đa chừng này lần mỗi phút
 
 export function makeApi({ origins = [], stats = () => ({}) } = {}) {
   const hits = new Map(); // ip → { n, at }
@@ -57,6 +64,15 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
     const h = hits.get(ip);
     if (!h || now - h.at > 60_000) { hits.set(ip, { n: 1, at: now }); return false; }
     return ++h.n > AUTH_PER_MIN;
+  };
+
+  const errHits = new Map(); // ip → { n, at }
+  setInterval(() => { const now = Date.now(); for (const [k, h] of errHits) if (now - h.at > 60_000) errHits.delete(k); }, 60_000).unref();
+  const noisy = ip => {
+    const now = Date.now();
+    const h = errHits.get(ip);
+    if (!h || now - h.at > 60_000) { errHits.set(ip, { n: 1, at: now }); return false; }
+    return ++h.n > ERR_PER_MIN;
   };
 
   // cửa hàng / ải: mỗi tài khoản tối đa GAME_PER_MIN yêu cầu mỗi phút
@@ -116,6 +132,9 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
   // admin (ADMIN_USERS) được nạp lại đồ mỗi lần đăng nhập / tải tài khoản
   const session = async user => { user = await syncAdmin(users(), user); return { token: await signToken(user), user: publicUser(user) }; };
 
+  /** Như session nhưng kèm mã khôi phục vừa tạo (chỉ trả về đúng một lần) */
+  const withCode = async ({ doc, recovery }) => ({ ...(await session(doc)), recovery });
+
   const ipOf = req => String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() || req.socket.remoteAddress || "?";
 
   /** Trả true nếu đã xử lý yêu cầu */
@@ -140,8 +159,10 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
       if (path.startsWith("/auth/") && method === "POST") {
         if (limited(ipOf(req))) throw new AuthError(429, "Thử nhiều quá, đợi một phút rồi thử lại nhé.");
         const body = await readBody(req);
-        if (path === "/auth/register") return send(res, 200, await session(await register(body))), true;
+        if (path === "/auth/register") return send(res, 200, await withCode(await register(body))), true;
         if (path === "/auth/login") return send(res, 200, await session(await login(body))), true;
+        if (path === "/auth/recover") return send(res, 200, await withCode(await recover(body))), true;
+        if (path === "/auth/recovery-code") return send(res, 200, await withCode(await renewRecovery(await needUid(req), body))), true;
         if (path === "/auth/google") {
           const link = bearer(req) ? await needUid(req) : null;
           return send(res, 200, await session(await loginGoogle(body, link))), true;
@@ -149,6 +170,15 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
         if (path === "/auth/password") return send(res, 200, await session(await setPassword(await needUid(req), body))), true;
       }
 
+      // nhật ký lỗi: trình duyệt gửi lên không cần đăng nhập, chỉ admin đọc được
+      if (path === "/client-error" && method === "POST") {
+        if (noisy(ipOf(req))) return send(res, 200, { ok: false }), true;
+        return send(res, 200, { ok: await saveError(cleanError(await readBody(req))) }), true;
+      }
+      if (path === "/errors" && method === "GET") {
+        if (!isAdmin(await getUser(await needUid(req)))) throw new AuthError(403, "Chỉ admin xem được.");
+        return send(res, 200, { errors: await recentErrors() }), true;
+      }
       if (path === "/me" && method === "GET") {
         const user = await getUser(await needUid(req));
         if (!user) throw new AuthError(dbReady() ? 401 : 503, dbReady() ? "Tài khoản không còn tồn tại." : "Máy chủ tài khoản đang bận.");
@@ -162,6 +192,12 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
         const uid = await needUid(req);
         if (limited(ipOf(req))) throw new AuthError(429, "Thử nhiều quá, đợi một phút rồi thử lại nhé.");
         return send(res, 200, { user: publicUser(await setPilot(uid, await readBody(req))) }), true;
+      }
+      if (path === "/me/tutorial" && method === "POST") {
+        const uid = await needUid(req);
+        if (busy(uid)) throw new AuthError(429, "Bấm chậm lại một chút nhé.");
+        const done = await finishTutorial(uid);
+        return send(res, 200, { user: publicUser(done.user), gold: done.gold }), true;
       }
       if (path === "/pilot/check" && method === "GET") {
         return send(res, 200, await checkPilot(url.searchParams.get("name") ?? "")), true;
@@ -236,7 +272,7 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
       }
     } catch (e) {
       if (e instanceof AuthError) return send(res, e.status, { error: e.message }), true;
-      console.error("[api]", method, path, e);
+      logError(`api ${method} ${path.split("/").slice(0, 3).join("/")}`, e);
       return send(res, 500, { error: "Máy chủ gặp lỗi, thử lại sau." }), true;
     }
     return false;

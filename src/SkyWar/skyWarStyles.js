@@ -277,6 +277,21 @@ export const GAME_STYLES = `
 .sw-banner{background:var(--scrim);color:#fff;padding:4px 14px;pointer-events:none;}
 .sw-banner.sw-banner-zone{background:var(--zone);border:3px solid var(--zone-lt);font-size:var(--fs-l);animation:swIn .25s steps(4);}
 .sw-banner.sw-banner-warn{white-space:nowrap;padding:0 12px;font-size:var(--fs-m);background:var(--bad);border:3px solid var(--bad-hi);}
+/* Bài học bay: thẻ hướng dẫn cao cố định để đổi bước không nhảy chỗ */
+.sw-tut{box-sizing:border-box;width:540px;height:104px;margin-top:-52px;padding:10px 14px;display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--panel);border:4px solid var(--ink);color:var(--text);}
+.sw-tut-head{display:flex;align-items:center;gap:12px;height:28px;}
+.sw-tut-head b{font-weight:400;font-family:var(--font-title);font-size:26px;line-height:1;color:var(--acc);}
+.sw-tut-dots{display:flex;gap:5px;margin-left:auto;}
+.sw-tut-dots i{width:22px;height:10px;border:3px solid var(--ink);background:var(--well);}
+.sw-tut-dots i.on{background:var(--acc);}
+.sw-tut-dots i.done{background:var(--ok);}
+.sw-tut p{flex:1;font-size:var(--fs-m);line-height:1.2;}
+.sw-tut-item{display:inline-grid;place-items:center;width:34px;height:34px;margin-right:10px;vertical-align:middle;}
+.sw-tut.ok{border-color:var(--ok);}
+.sw-tut.ok p{font-size:var(--fs-l);color:var(--ok);}
+.sw-tut-end{width:620px;}
+.sw-tut-got{min-height:34px;font-size:var(--fs-l);}
+.sw-tut-got b{font-weight:400;font-size:28px;color:var(--acc);}
 .sw-lockhint{position:absolute;left:50%;bottom:var(--sp-3);transform:translateX(-50%);border:3px solid var(--acc);white-space:nowrap;z-index:1;}
 .sw-killpop{position:absolute;left:0;right:0;top:250px;text-align:center;pointer-events:none;font-family:var(--font-title);font-size:56px;line-height:1;color:var(--acc);
   text-shadow:4px 0 0 var(--ink),-4px 0 0 var(--ink),0 4px 0 var(--ink),0 -4px 0 var(--ink),4px 4px 0 var(--ink),0 8px 0 #de4b1e;animation:swKill 1.2s steps(12) both;}

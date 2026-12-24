@@ -26,7 +26,7 @@ export default defineConfig([
   },
   {
     // máy chủ game chạy trên Node.js
-    files: ['server/**/*.js'],
+    files: ['server/**/*.js', 'vite.config.js'],
     languageOptions: { globals: globals.node },
   },
 ])

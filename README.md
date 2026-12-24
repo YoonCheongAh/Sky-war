@@ -35,7 +35,8 @@ Vào game là tới sảnh đảo. Bấm vào từng toà nhà để vào khu t�
 - **Bang hội:** lập bang (Lv10 + 2.000 vàng, tối đa 20 người), xin vào / duyệt đơn, phó bang, chat bang. Thành viên đánh trận, qua ải, làm nhiệm vụ là bang có điểm tuần; có bảng xếp hạng bang.
 - **Tổng kết trận ghép:** người nổi bật nhất trận, thứ hạng của bạn, nhiệm vụ vừa tăng.
 - **Trang phục:** 6 bộ sơn (Sa mạc, Băng tuyết, Hoàng kim, Rồng lửa, Bóng ma, Pha lê) và 5 vệt bay kèm lửa động cơ (Khói trắng, Vệt lửa, Tia điện, Cầu vồng, Bụi sao). Chỉ đổi hình, không đổi chỉ số. Mua bằng vàng (400–4.000) ở Cửa hàng hoặc Xưởng, mua một lần dùng cho cả 3 kiểu máy bay; mỗi kiểu nhớ bộ sơn riêng, vệt bay dùng chung. Đổi nhanh trong phòng chờ, phòng ải và bảng chọn ải. Máy bay mặc đồ có viền màu phe để vẫn biết ai phe nào.
-- **Phòng tập:** bay một mình, bắn mục tiêu, thả vật phẩm để thử, chỉnh chỉ số tuỳ ý. Menu Esc có "Thử trợ thủ (drone)": lắp bất kỳ drone nào ở cấp bất kỳ để xem tác dụng, không tốn gì.
+- **Bài học bay** (Phòng tập): tạo phi công xong là vào luôn, khoảng hai phút: bay, bắn, thử các món đồ, né và phóng tên lửa. Xong lần đầu được 300 vàng, ra sảnh thì có phần giới thiệu các khu trên đảo. Muốn học lại thì vào menu Esc của Phòng tập.
+- **Phòng tập:** bay một mình, bắn mục tiêu, thả vật phẩm để thử, chỉnh chỉ số tuỳ ý. Menu Esc có "Thử trợ thủ": lắp bất kỳ drone nào ở cấp bất kỳ để xem tác dụng, không tốn gì.
 
 **Bản đồ** (7): Quần Đảo Xanh, Hẻm Núi Sa Mạc, Đảo Băng Đêm, Thành Phố Neon và ba bản đồ có cơ chế riêng:
 
@@ -82,6 +83,12 @@ Máy chủ cần MongoDB để có tài khoản. Không đặt `MONGODB_URI` th�
 | `npm run preview` | Xem thử bản đã build |
 | `npm run lint` | Kiểm tra code |
 | `npm test` | Chạy test (luật chung, trợ thủ, xưởng máy bay, trang phục, nhiệm vụ ngày, bang hội, ải viễn chinh, bảng rơi, AI quái, ghép trận) |
+
+Đặt thêm `TEST_MONGODB_URI=mongodb://127.0.0.1:<cổng>/` thì `npm test` chạy cả phần thử máy chủ thật (đăng ký, quên mật khẩu, vào phòng) trên một cơ sở dữ liệu tạm. Không trỏ biến này vào cơ sở dữ liệu thật.
+
+Mỗi lần push, GitHub Actions (`.github/workflows/ci.yml`) chạy lint, test và build. Render và Vercel chỉ triển khai khi test qua.
+
+**Quên mật khẩu:** game không gửi email. Lúc đăng ký, người chơi nhận một mã khôi phục dùng một lần để đặt lại mật khẩu; tài khoản đã gắn Google thì xác nhận bằng Google.
 
 ## Máy chủ game
 

@@ -10,7 +10,8 @@ services:
     buildCommand: npm ci --prefix server
     startCommand: node server/src/index.js
     healthCheckPath: /health
-    autoDeploy: true
+    # chỉ triển khai khi mọi bước kiểm tra trên GitHub (.github/workflows/ci.yml) đều qua
+    autoDeployTrigger: checksPass
     envVars:
       - key: NODE_VERSION
         value: "22"

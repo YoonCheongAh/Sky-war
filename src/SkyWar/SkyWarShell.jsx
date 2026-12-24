@@ -1,6 +1,6 @@
 /* ─────────────────────────────────────────────
    Khung chính của Sky War:
-     màn tải → đăng nhập → tạo phi công (lần đầu) → sảnh đảo → các khu (phòng, phòng tập)
+     màn tải → đăng nhập → tạo phi công + bài học bay (lần đầu) → sảnh đảo → các khu (phòng, phòng tập)
 ───────────────────────────────────────────── */
 import { useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
@@ -26,6 +26,7 @@ import Stage from "./hub/Stage";
 import LoadingScreen from "./hub/LoadingScreen";
 import LoginScreen from "./hub/LoginScreen";
 import PilotSetup from "./hub/PilotSetup";
+import RecoveryScreen from "./hub/RecoveryScreen";
 import HubScreen from "./hub/HubScreen";
 import ExpeditionApp from "./expedition/ExpeditionApp";
 import ShopScreen from "./shop/ShopScreen";
@@ -88,7 +89,7 @@ export default function SkyWarShell() {
   const [minDone, setMinDone] = useState(false);
   const [slow, setSlow] = useState(false);
   const [barFull, setBarFull] = useState(false); // thanh tải đã chạy tới 100%
-  const [place, setPlace] = useState({ screen: "hub" }); // { screen: "hub" | "custom" | "practice" | "expedition" | "shop" | "hangar", joinCode? }
+  const [place, setPlace] = useState({ screen: "hub" }); // { screen: "hub" | "custom" | "practice" | "tutorial" | "expedition" | "shop" | "hangar", joinCode? }
   useGameStyles("skywar-styles", STYLES);
 
   useEffect(() => {
@@ -134,7 +135,8 @@ export default function SkyWarShell() {
     }
     return <Stage bg="#43758c" label="Đăng nhập Sky War" safe={HUB_SAFE}><LoginScreen /></Stage>;
   }
-  if (auth.needsPilot) return <Stage bg={SEA} label="Tạo phi công" safe={HUB_SAFE}><PilotSetup /></Stage>;
+  if (auth.newRecovery) return <Stage bg="#43758c" label="Lưu mã khôi phục" safe={HUB_SAFE}><RecoveryScreen /></Stage>;
+  if (auth.needsPilot) return <Stage bg="#43758c" label="Tạo phi công" safe={HUB_SAFE}><PilotSetup onCreate={() => setPlace({ screen: "tutorial" })} /></Stage>;
 
   /* bấm "Vào" ở lời mời của bạn: sang màn ghép trận vào tổ của bạn, hoặc khu ải vào phòng ải */
   const accept = inv => setPlace(inv.kind === "party" ? { screen: "queue", partyCode: inv.code, n: Date.now() } : { screen: "expedition", coopCode: inv.code, n: Date.now() });
@@ -153,9 +155,9 @@ function screen(place, setPlace) {
         onMatched={room => setPlace({ screen: "custom", joinCode: room, back: place.screen })} />
     );
   }
-  if (place.screen === "custom" || place.screen === "practice") {
+  if (place.screen === "custom" || place.screen === "practice" || place.screen === "tutorial") {
     return (
-      <SkyWarApp key={`${place.screen}-${place.joinCode ?? ""}`} practice={place.screen === "practice"} joinCode={place.joinCode}
+      <SkyWarApp key={`${place.screen}-${place.joinCode ?? ""}`} practice={place.screen !== "custom"} tutorial={place.screen === "tutorial"} joinCode={place.joinCode} onGo={setPlace}
         onExit={() => setPlace({ screen: place.back ?? "hub" })} />
     );
   }
