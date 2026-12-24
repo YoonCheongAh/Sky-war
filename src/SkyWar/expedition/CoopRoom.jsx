@@ -26,7 +26,7 @@ import {
   STAGES, COOP_MAX, stageOf, stageLabel, stageReward, canPlay, coopWaves, lootPreview, REPLAY_CAP, hasBoss, trapText,
 } from "../skyWarExpedition";
 import {
-  listenSkyMeta, leaveSkyRoom, holdSkyRoom, setExpStage, pickShip, startCoop, voteRematch, backToLobby, notAgreed,
+  listenSkyMeta, leaveSkyRoom, holdSkyRoom, setExpStage, pickShip, startCoop, voteRematch, voteNext, backToLobby,
 } from "../skyWarService";
 import { HelperFace, Scrap, Shard, Wallet } from "../shop/HelperArt";
 import { BitIcon } from "../SkyWarArt";
@@ -76,9 +76,16 @@ function Seat({ p, ship, me, host, roomId }) {
 function CoopResult({ sky, players, myRole, isHost, onLeave, roomId }) {
   const r = sky.exp.result;
   const mine = r.rewards?.[myRole];
-  const waiting = notAgreed(sky, players);
-  const voters = onlineRoles(players).length;
-  const agreed = !!sky.again?.[myRole];
+  const online = onlineRoles(players);
+  const pick = sky.again?.[myRole];          // mình chọn gì: true = đánh lại, "next" = ải tiếp theo
+  const again = online.filter(x => sky.again?.[x] === true), onward = online.filter(x => sky.again?.[x] === "next");
+  const next = r.won ? stageOf(sky.exp.stage + 1) : null;
+  const ready = !!next && online.every(x => canPlay(players[x]?.cl ?? 0, next.n)); // thưởng của cả nhóm đã cộng xong
+  const names = list => list.map(x => (x === myRole ? "Bạn" : players[x]?.name)).join(", ");
+  const waiting = online.filter(x => !sky.again?.[x]);
+  const note = again.length && onward.length ? `${names(onward)} muốn sang ải tiếp theo, ${names(again)} muốn chơi lại. Chọn giống nhau mới vào được`
+    : again.length || onward.length ? (waiting.length ? `${names(again.length ? again : onward)} đã chọn ${again.length ? "chơi lại" : "ải tiếp theo"}, chờ ${names(waiting).replace(/^Bạn/, "bạn")}` : "Đủ người, bắt đầu!")
+      : next ? "Cả nhóm cùng chọn một nút thì vào luôn" : "Cả nhóm cùng bấm chơi lại thì vào lại ải này";
   const [busy, setBusy] = useState(false);
   const act = fn => { setBusy(true); Promise.resolve(fn()).finally(() => setBusy(false)); };
   return (
@@ -104,13 +111,16 @@ function CoopResult({ sky, players, myRole, isHost, onLeave, roomId }) {
             <QuestGain q={mine?.q} />
           </div>
         )}
-        <p className="sw-card-sub" role="status">
-          {waiting.length === voters ? "Cả nhóm cùng bấm chơi lại thì vào lại ải này"
-            : waiting.length ? `Chờ ${waiting.map(x => (x === myRole ? "bạn" : players[x]?.name)).join(", ")} xác nhận chơi lại` : "Đủ người, bắt đầu!"}
+        <p className="sw-card-sub sw-exvote" role="status">
+          {note}
         </p>
         <div className="sw-card-actions">
-          <button className={`sw-btn${agreed ? "" : " sw-btn-primary"}`} disabled={busy} aria-pressed={agreed} autoFocus
-            onClick={() => act(() => voteRematch(roomId, myRole, !agreed))}>{agreed ? "Huỷ chơi lại" : "Chơi lại"} ({voters - waiting.length}/{voters})</button>
+          {next && (
+            <button className={`sw-btn${pick === "next" ? "" : " sw-btn-primary"}`} disabled={busy || !ready} aria-pressed={pick === "next"}
+              onClick={() => act(() => voteNext(pick !== "next"))}>{pick === "next" ? "Huỷ ải tiếp theo" : "Ải tiếp theo"} ({onward.length}/{online.length})</button>
+          )}
+          <button className={`sw-btn${next || pick === true ? "" : " sw-btn-primary"}`} disabled={busy} aria-pressed={pick === true} autoFocus={!next}
+            onClick={() => act(() => voteRematch(roomId, myRole, pick !== true))}>{pick === true ? "Huỷ chơi lại" : "Chơi lại"} ({again.length}/{online.length})</button>
           {isHost && <button className="sw-btn" disabled={busy} onClick={() => act(() => backToLobby())}>Về phòng chờ</button>}
           <button className="sw-btn sw-btn-ghost" onClick={onLeave}>Rời phòng</button>
         </div>

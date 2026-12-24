@@ -9,6 +9,7 @@
      { status, players: { role: { name, avatar, online, ship, team } }, sky, skycfg }
      sky = { round, first, was, mid, phase: "fight"|"roundEnd"|"matchEnd", startAt, endAt, seed,
              alive, spawns, taken, teams, wins, roundWinner, matchWinner, again }
+             again: { role: true = chơi lại, "next" = ải tiếp theo (phòng ải) }
 ───────────────────────────────────────────── */
 import { request, on, serverNow } from "./skyWarNet";
 import { onlineRoles } from "./skyWarTeams";
@@ -102,6 +103,8 @@ export const startMatch = () => tryAsk("start");
 export const notAgreed = (sky, players) => onlineRoles(players).filter(r => !sky?.again?.[r]);
 /** Hết trận: xác nhận hoặc rút lại việc chơi lại. Đủ người thì máy chủ tự vào trận mới */
 export const voteRematch = (roomId, role, yes) => tryAsk("vote", { yes });
+/** Phòng ải vừa thắng: chọn / rút lại việc sang ải tiếp theo. Cả nhóm cùng chọn thì vào luôn */
+export const voteNext = yes => tryAsk("vote", { yes, next: true });
 /** Về phòng chờ (chủ phòng): cho người mới vào, dọn ghế của người đã thoát */
 export const backToLobby = () => tryAsk("lobby");
 

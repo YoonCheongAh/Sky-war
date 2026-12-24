@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import process from "node:process";
 import { createRequire } from "node:module";
 import { handle, setUser, tickAll, closed } from "../server/src/rooms.js";
-import { onState } from "../server/src/match.js";
+import { onState, tick } from "../server/src/match.js";
 import { terrainHit } from "../src/SkyWar/skyWarPhysics.js";
 import { getMap } from "../src/SkyWar/skyWarMaps.js";
 import { connectDb, closeDb, users } from "../server/src/db.js";
@@ -61,6 +61,50 @@ test("một tài khoản không ngồi hai ghế trong phòng ải; ghế cũ r�
   closed(b1);
   assert.equal(ask(b2, "join", { room, exped: true }).ok, true);
   assert.equal(Object.keys(a.room.players).length, 2);
+});
+
+test("phòng ải: thắng rồi cả nhóm cùng chọn ải tiếp theo thì vào luôn, không phải về phòng", () => {
+  const a = player(undefined, { cleared: 1 }), b = player(undefined, { cleared: 0 });
+  const room = ask(a, "create", { exped: 1 }).room;
+  ask(b, "join", { room, exped: true });
+  assert.equal(ask(a, "start").ok, true);
+  const r = a.room, vote = (c, next, yes = true) => ask(c, "vote", { yes, next }).ok;
+  const end = won => { r.sky = { ...r.sky, phase: "matchEnd", endAt: Date.now(), exp: { ...r.sky.exp, result: { won, ms: 1, kills: 1, rewards: {} } } }; r.co.done = true; };
+  run(100);
+  end(false);
+  assert.equal(vote(a, true), false, "thua thì không được sang ải tiếp theo");
+  end(true);
+  assert.equal(vote(a, true), false, "thưởng của b chưa cộng nên b chưa mở ải 2");
+  r.players[b.role].cleared = 1;
+  assert.equal(vote(a, true), true);
+  assert.equal(vote(b, false), true);
+  run(100);
+  assert.equal(r.sky.phase, "matchEnd", "mỗi người chọn một kiểu thì chờ");
+  assert.equal(vote(b, true), true);
+  run(100);
+  assert.equal(r.sky.phase, "fight");
+  assert.equal(r.exped, 2);
+  assert.equal(r.sky.exp.stage, 2);
+  end(true);
+  for (const c of [a, b]) assert.equal(vote(c, false), true);
+  run(100);
+  assert.equal(r.sky.exp.stage, 2, "chơi lại thì giữ nguyên ải");
+  assert.equal(r.sky.phase, "fight");
+});
+
+test("phòng ải: đạn quái hạ người cuối cùng thì vòng xử lý đạn không vỡ, đạn người chơi còn nguyên", () => {
+  const a = player();
+  ask(a, "create", { exped: 1 });
+  assert.equal(ask(a, "start").ok, true);
+  run(6000);
+  const r = a.room, p = r.planes[a.role];
+  Object.assign(p, { alive: true, hp: 1, x: 640, y: 40, shieldUntil: 0 });
+  r.co.foes = [];
+  const shot = (who, x, y, foe) => ({ id: ++r.bid, r: who, x, y, a: 0, v: 1, life: 5, dmg: 5, lag: 0, foe });
+  r.bullets = [shot("f1", 100, 40, 1), shot("f1", 120, 40, 1), shot(a.role, 200, 40, 0), shot("f1", 640, 40, 1)];
+  tick(r, Date.now(), 0.03);
+  assert.equal(r.sky.phase, "matchEnd");
+  assert.deepEqual(r.bullets.map(b => b.r), [a.role]);
 });
 
 test("trận rank: không tự ghép với chính mình, không huỷ trận về phòng chờ", () => {

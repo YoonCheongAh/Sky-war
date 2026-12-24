@@ -229,6 +229,7 @@ button.sw-slot-box{border-style:solid;border-color:var(--ink);background:var(--w
 
 /* ── Kết quả ải ── */
 .sw-exresult{z-index:30;}
+.sw-exresult .sw-exvote{display:grid;place-items:center;width:520px;max-width:100%;min-height:2.6em;margin:0 auto;} /* chừa sẵn 2 dòng: ai chọn gì thay đổi thì nút không nhảy chỗ */
 .sw-exgot{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 18px;margin:6px 0 12px;padding:10px 14px;background:var(--ink);min-height:52px;}
 .sw-exgot em{font-style:normal;padding:0 8px;background:var(--acc);color:var(--ink);font-size:var(--fs-xs);}
 .sw-exgot strong{font-weight:400;color:var(--ok-lt);font-family:var(--font-title-num);font-size:26px;}

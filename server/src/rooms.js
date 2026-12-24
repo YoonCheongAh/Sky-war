@@ -300,9 +300,10 @@ export function handle(conn, m) {
       return reply({ ok: true });
     }
     /* hết trận */
-    case "vote":
-      match.voteRematch(room, role, !!m.yes);
-      return reply({ ok: true });
+    case "vote": {
+      const problem = match.voteRematch(room, role, !!m.yes, !!m.next);
+      return problem ? fail(problem) : reply({ ok: true });
+    }
     case "lobby":
       // trận ghép / rank phải đánh tới cùng: về phòng chờ giữa trận là trốn thua, đổi luật rồi đánh lại vẫn có thưởng
       if (room.mm) return fail("Trận ghép không có phòng chờ.");

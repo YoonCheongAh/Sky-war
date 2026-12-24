@@ -27,7 +27,7 @@ import { MISSILE_SPEED, MISSILE_R, pickLock, closerTarget, steerMissile } from "
 import { makeCrashBook } from "../../src/SkyWar/skyWarCrash.js";
 import { newTally, bump, recordDeath } from "../../src/SkyWar/skyWarStats.js";
 import { EMOTES, EMOTE_GAP_MS } from "../../src/SkyWar/skyWarEmotes.js";
-import { coopSky, coopStart, coopPrep, coopTick, coopDeath, coopProblem, hitFoe, foeOf, foeHull, isFoeKey, nameIn, foesSnap } from "./coop.js";
+import { coopSky, coopStart, coopPrep, coopTick, coopDeath, coopProblem, hitFoe, foeOf, foeHull, isFoeKey, nameIn, foesSnap, coopCfg } from "./coop.js";
 import { foeHidden, boomKids } from "../../src/SkyWar/skyWarBots.js";
 
 export { COUNTDOWN_MS, RESTART_MS, ROUND_END_MS };
@@ -119,14 +119,32 @@ function rematch(room, now) {
   room.statsDirty = true;
 }
 
-/** Xác nhận / rút lại việc chơi lại (chỉ khi hết trận) */
-export function voteRematch(room, role, yes) {
+/** Xác nhận / rút lại việc chơi lại (chỉ khi hết trận). next: phòng ải vừa thắng, muốn sang ải tiếp theo.
+ *  Trả về lời báo lỗi, hoặc null */
+export function voteRematch(room, role, yes, next = false) {
   const sky = room.sky;
-  if (sky?.phase !== "matchEnd") return;
+  if (sky?.phase !== "matchEnd") return null;
+  if (yes && next) {
+    if (!room.exped || !sky.exp?.result?.won) return "Qua ải này rồi mới sang ải tiếp theo được.";
+    const problem = coopProblem(room.players, room.exped + 1); // cũng chặn lúc thưởng của ai đó chưa kịp cộng
+    if (problem) return problem;
+  }
   const again = { ...sky.again };
-  if (yes) again[role] = true; else delete again[role];
+  if (yes) again[role] = next ? "next" : true; else delete again[role];
   room.sky = { ...sky, again };
   room.metaDirty = true;
+  return null;
+}
+
+/** Phòng ải hết trận: mọi người còn trong phòng cùng chọn một việc (đánh lại / ải tiếp theo) thì vào luôn */
+function coopAgain(room, now) {
+  const picks = new Set(onlineRoles(room.players).map(r => room.sky.again?.[r]));
+  if (picks.size !== 1 || picks.has(undefined)) return;
+  const n = room.exped + (picks.has("next") ? 1 : 0);
+  if (coopProblem(room.players, n)) return;
+  room.exped = n;
+  room.cfg = coopCfg(n);
+  rematch(room, now);
 }
 
 /* ── Máy bay ── */
@@ -372,8 +390,8 @@ export function tick(room, now, dt) {
   } else if (sky.phase === "roundEnd") {
     if (now >= (sky.endAt ?? 0) + ROUND_END_MS) nextRound(room, now);
   } else if (sky.phase === "matchEnd") {
-    const problem = room.exped ? coopProblem(room.players, room.exped) : startProblem(room.players, sky.cfg);
-    if (!problem && !notAgreed(sky, room.players).length) rematch(room, now);
+    if (room.exped) coopAgain(room, now);
+    else if (!startProblem(room.players, sky.cfg) && !notAgreed(sky, room.players).length) rematch(room, now);
   }
 }
 
@@ -438,6 +456,7 @@ function fight(room, now, dt) {
   const avoid = (x, y) => missileAvoids(map, x, y);
   for (let i = room.bullets.length - 1; i >= 0; i--) {
     const b = room.bullets[i];
+    if (!b) continue; // viên trước vừa hạ người cuối cùng của phòng ải: đạn quái đã bị dọn giữa vòng lặp
     const x0 = b.px ?? b.x, y0 = b.py ?? b.y;
     b.px = b.py = undefined;
     if (b.m) {
@@ -500,7 +519,8 @@ function fight(room, now, dt) {
       }
     }
     if (wall || b.life <= 0) gone = true; // hết giờ bay thì biến mất luôn, tên lửa cũng không nổ
-    if (gone) room.bullets.splice(i, 1);
+    const at = gone ? room.bullets.indexOf(b) : -1;
+    if (at >= 0) room.bullets.splice(at, 1);
   }
 }
 
