@@ -171,7 +171,7 @@ function ForgotForm({ onBack }) {
     try { await recover(f); } catch (x) { setErr(x.message); setBusy(false); }
   };
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} onFocus={e => { if (e.target.tagName === "INPUT") setErr(""); }}>
       <label className="sw-label" htmlFor="sw-fu">Tên đăng nhập</label>
       <input id="sw-fu" className="sw-input" value={f.username} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} onChange={set("username")} autoFocus />
       <label className="sw-label" htmlFor="sw-fc">Mã khôi phục (nhận lúc đăng ký)</label>
@@ -225,8 +225,7 @@ export function SignIn({ mode, onMode }) {
         <button className="sw-btn" role="tab" aria-selected={!isReg} onClick={() => { setErr(""); onMode("login"); }}>Đăng nhập</button>
         <button className="sw-btn" role="tab" aria-selected={isReg} onClick={() => { setErr(""); onMode("register"); }}>Đăng ký</button>
       </div>
-      {err && <div className="sw-form-err" role="alert">{err}</div>}
-      <form onSubmit={submit}>
+      <form className="sw-signin" onSubmit={submit} onChange={() => setErr("")} onFocus={e => { if (e.target.tagName === "INPUT") setErr(""); }}>
         <label className="sw-label" htmlFor="sw-u">Tên đăng nhập</label>
         <input id="sw-u" className="sw-input" value={username} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20}
           onChange={e => setUsername(e.target.value.toLowerCase())} autoFocus />
@@ -245,6 +244,8 @@ export function SignIn({ mode, onMode }) {
             </div>
           )}
         </div>
+        {/* lỗi nổi phía trên nút, không đẩy bảng cao lên */}
+        {err && <div className="sw-errpop"><div className="sw-form-err" role="alert">{err}</div></div>}
         <button className="sw-btn sw-btn-primary sw-btn-block" type="submit" disabled={busy || !username || !password}>
           {busy ? "Đang xử lý…" : isReg ? "Tạo tài khoản" : "Đăng nhập"}
         </button>

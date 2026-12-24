@@ -89,7 +89,12 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
   pointer-events:none;animation:swFadeIn .35s ease-out both;}
 .sw-login-col > *{pointer-events:auto;}
 .sw-login-col .sw-logo-sm{position:static;flex:none;font-size:62px;line-height:1.15;padding-bottom:14px;}
-.sw-shell .sw-login-panel{flex:0 1 auto;min-height:0;margin:auto 0;width:520px;padding:20px 22px 16px;overflow:auto;}
+.sw-shell .sw-login-panel{flex:0 1 auto;min-height:0;margin:auto 0;width:520px;min-height:480px;padding:18px 22px 12px;overflow:auto;}
+/* đăng nhập và đăng ký cao bằng nhau, vừa khít khung: đổi tab không nhảy chỗ, không hiện thanh cuộn */
+.sw-login-panel .sw-signin{min-height:258px;}
+.sw-shell .sw-login-panel .sw-hint{margin:-6px 0 8px;line-height:20px;}
+.sw-login-panel .sw-errpop{pointer-events:none;} /* bấm xuyên qua để vào ô nhập, lỗi tự tắt */
+.sw-shell .sw-login-panel .sw-link{margin-top:6px;}
 .sw-shell .sw-login-panel h2{margin-bottom:10px;}
 .sw-login-panel .sw-tabs{margin-bottom:12px;}
 .sw-login-panel .sw-input{margin-bottom:10px;}
