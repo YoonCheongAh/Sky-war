@@ -28,6 +28,8 @@ export const ACCOUNT_STYLES = `
 .sw-shell .sw-gbtn:active .sw-gbtn-face{transform:translateY(4px);box-shadow:inset 0 4px 0 rgba(0,0,0,.3);}
 .sw-gbtn.wait .sw-gbtn-face{opacity:.5;}
 /* nút thật của Google: trong suốt, phủ kín mặt nút (JS kéo giãn bằng scale) */
+/* Google có lúc phình to khi đổi sang nút có tên tài khoản: cắt gọn trong mặt nút, không làm bảng hiện thanh cuộn */
+.sw-gbtn-clip{position:absolute;inset:0;overflow:hidden;}
 .sw-gbtn-real{position:absolute;left:0;top:0;transform-origin:0 0;opacity:.01;overflow:hidden;}
 .sw-gbtn-real iframe{margin:0!important;}
 .sw-form-err{background:#a5321a;color:#fff;border:4px solid var(--ink);padding:6px 10px;margin:0 0 12px;font-size:16px;}

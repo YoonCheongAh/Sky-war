@@ -68,11 +68,11 @@ function GoogleButton({ clientId, onCredential, text = "signin_with", label = ""
       box.current.innerHTML = "";
       // offsetWidth: bề rộng chưa nhân tỉ lệ khung (khung co giãn bằng transform)
       const w = wrap.current?.offsetWidth || 360;
-      id.renderButton(box.current, { theme: "filled_black", size: "large", shape: "rectangular", text, locale: "vi", width: Math.max(200, Math.min(400, w)) });
+      id.renderButton(box.current, { theme: "filled_black", size: "large", shape: "rectangular", text: "continue_with", locale: "vi", width: Math.max(200, Math.min(400, w)) });
       setState("ready");
     }).catch(() => { if (alive) setState("failed"); });
     return () => { alive = false; };
-  }, [clientId, text]);
+  }, [clientId]); // chữ trên mặt nút do game vẽ: đổi tab không vẽ lại nút Google
   // nút Google tối đa 400px, cao 40px: kéo giãn cho phủ kín mặt nút của mình
   useEffect(() => {
     if (state !== "ready") return;
@@ -89,7 +89,7 @@ function GoogleButton({ clientId, onCredential, text = "signin_with", label = ""
   return (
     <div className={`sw-gbtn${state === "ready" ? "" : " wait"}`} ref={wrap}>
       <div className="sw-btn sw-btn-block sw-gbtn-face" aria-hidden="true"><GoogleG />{label || G_LABEL[text] || G_LABEL.signin_with}</div>
-      <div className="sw-gbtn-real" ref={box} />
+      <div className="sw-gbtn-clip"><div className="sw-gbtn-real" ref={box} /></div>
     </div>
   );
 }

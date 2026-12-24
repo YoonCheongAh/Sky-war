@@ -110,7 +110,7 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
   pointer-events:none;animation:swFadeIn .7s ease-out .25s both;}
 .sw-login-col > *{pointer-events:auto;}
 .sw-login-col .sw-logo-sm{flex:none;line-height:1.1;padding-bottom:14px;}
-.sw-shell .sw-login-panel{flex:0 1 auto;min-height:0;margin:auto 0;width:520px;min-height:480px;padding:18px 22px 12px;overflow:auto;}
+.sw-shell .sw-login-panel{flex:0 1 auto;min-height:0;margin:auto 0;width:520px;min-height:480px;padding:18px 22px 12px;overflow:auto;scrollbar-width:none;} /* vẫn cuộn được nếu cần, nhưng không bao giờ chớp thanh cuộn */
 /* đăng nhập và đăng ký cao bằng nhau, vừa khít khung: đổi tab không nhảy chỗ, không hiện thanh cuộn */
 .sw-login-panel .sw-signin{min-height:258px;}
 .sw-shell .sw-login-panel .sw-hint{margin:-6px 0 8px;line-height:20px;}
