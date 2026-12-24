@@ -103,7 +103,7 @@ export default function HubScreen({ onGo }) {
 
   // mới: người chưa đánh trận nào và chưa vào phòng tập thì được chỉ tới Phòng tập
   const [practiced] = useState(() => { try { return localStorage.getItem(PRACTICED_KEY) === "1"; } catch { return true; } });
-  const newbie = !practiced && !(user?.stats?.matches > 0);
+  const newbie = !practiced && !user?.tut && !(user?.stats?.matches > 0);
   const goPractice = screen => { try { localStorage.setItem(PRACTICED_KEY, "1"); } catch { /* ignore */ } onGo({ screen }); };
   const [tutMenu, setTutMenu] = useState(false);
   // người mới tinh: giới thiệu các khu một lần. null = không hiện

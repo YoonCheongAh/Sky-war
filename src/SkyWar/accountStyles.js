@@ -1,15 +1,9 @@
 /* CSS của thanh + hộp thoại tài khoản (AccountPanel). Gộp vào CSS chung của SkyWarApp
    để không bị gỡ mất khi hộp thoại đóng. */
 export const ACCOUNT_STYLES = `
-.sw-acc{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:10px 14px;}
-.sw-acc-av{width:44px;height:44px;flex:none;border:4px solid var(--ink);background:var(--well);display:grid;place-items:center;font-size:21px;}
-.sw-acc-who{display:flex;flex-direction:column;min-width:0;flex:1 1 180px;}
-.sw-acc-who b{font-weight:400;font-size:21px;color:var(--acc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.sw-acc-who span{color:var(--dim);font-size:16px;}
 .sw-acc-stats{display:flex;gap:6px;flex-wrap:wrap;}
 .sw-acc-stat{padding:2px 10px;background:var(--well);border:4px solid var(--ink);font-size:16px;color:var(--dim);}
 .sw-acc-stat b{font-weight:400;color:#fff;margin-left:4px;}
-.sw-acc-btns{display:flex;gap:8px;flex-wrap:wrap;}
 .sw-modal-bg{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(26,30,46,.75);}
 .sw-modal{width:min(460px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:20px;position:relative;}
 .sw-modal h2{font-size:24px;font-weight:400;line-height:1;margin:0 0 14px;color:var(--acc);padding-right:40px;}
@@ -33,7 +27,6 @@ export const ACCOUNT_STYLES = `
 .sw-gbtn-real{position:absolute;left:0;top:0;transform-origin:0 0;opacity:.01;overflow:hidden;}
 .sw-gbtn-real iframe{margin:0!important;}
 .sw-form-err{background:#a5321a;color:#fff;border:4px solid var(--ink);padding:6px 10px;margin:0 0 12px;font-size:16px;}
-.sw-form-ok{background:#2f7a3a;color:#fff;border:4px solid var(--ink);padding:6px 10px;margin:0 0 12px;font-size:16px;}
 /* mới: thông báo nhỏ ngay tại chỗ vừa thao tác (cạnh tiêu đề "Ảnh đại diện", dưới nút lưu…) */
 .sw-acc-note{display:block;margin-top:var(--sp-2);padding:2px 10px;border:3px solid var(--ink);font-size:var(--fs-s);color:var(--text);}
 .sw-acc-note.ok{background:var(--ok-dk);color:var(--ink);}

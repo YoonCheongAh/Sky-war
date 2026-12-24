@@ -9,7 +9,8 @@ import { BitIcon } from "../SkyWarArt";
 import { HelperFace, StatIcon, Shard } from "./HelperArt";
 
 const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
-export const Coin = ({ size = 4 }) => <BitIcon rows={COIN} size={size} colors={{ "#": "#b07a0c", y: "#ffbd20", w: "#fff3c4" }} />;
+/** dark: nằm trên nút vàng thì viền tối, không thì đồng vàng chìm vào nền nút */
+export const Coin = ({ size = 4, dark = false }) => <BitIcon rows={COIN} size={size} colors={dark ? { "#": "#4a3000", y: "#ffe066", w: "#ffffff" } : { "#": "#b07a0c", y: "#ffbd20", w: "#fff3c4" }} />;
 const vn = n => n.toLocaleString("vi-VN");
 
 /** Các ô cấp: ■■■□□□□□□□ */
@@ -60,7 +61,7 @@ export default function HelperUpgrade({ id, busy, run, compact = false, headingI
       <div className="sw-hdetail-act">
         {cost !== null
           ? <button type="button" className="sw-btn sw-btn-primary sw-btn-shine" disabled={busy || !!short} onClick={buy} title={short || undefined}>
-            {lv ? `Nâng lên cấp ${lv + 1}` : "Thuê"} · <Coin size={3} /> <span className="sw-num">{vn(cost.gold)}</span>
+            {lv ? `Nâng lên cấp ${lv + 1}` : "Thuê"} · <Coin size={3} dark /> <span className="sw-num">{vn(cost.gold)}</span>
             {cost.shards > 0 && <span className="sw-cost-shard"> <Shard size={2} /> <span className="sw-num">{cost.shards}</span></span>}
           </button>
           : <span className="sw-maxed">Đã đạt cấp tối đa</span>}

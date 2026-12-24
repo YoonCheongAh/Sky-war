@@ -17,7 +17,10 @@ export const SHARD_COLORS = { o: INK, w: "#f3e6ff", v: "#b06bff", p: "#6b3fb8" }
 const LIFE = { scrap: 1200, shard: 2600 };
 export function drawLootPops(g, pops, now) {
   if (!pops.length) return;
+  g.save(); // tên máy bay vẽ sau dùng chung canvas: canh chữ ở đây không được để sót lại
   g.textBaseline = "middle";
+  g.textAlign = "left";
+  g.lineJoin = "round";
   for (let i = pops.length - 1; i >= 0; i--) {
     const p = pops[i];
     const shard = p.kind === "shard";
@@ -44,5 +47,5 @@ export function drawLootPops(g, pops, now) {
     g.fillStyle = shard ? "#e9c8ff" : "#dce1e7";
     g.fillText(text, x + size + 6, y);
   }
-  g.globalAlpha = 1;
+  g.restore();
 }

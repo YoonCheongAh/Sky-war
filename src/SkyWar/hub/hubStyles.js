@@ -130,7 +130,7 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
 .sw-pilot-panel{position:absolute;left:50%;top:50%;width:640px;transform:translate(-50%,-50%);padding:28px 24px 22px;}
 .sw-pilot-row{display:flex;gap:18px;align-items:flex-start;margin:6px 0 4px;}
 .sw-pilot-big{width:112px;height:112px;flex:none;border:4px solid var(--ink);background:var(--well);display:grid;place-items:center;font-size:48px;}
-.sw-pilot-big svg,.sw-me-av svg,.sw-acc-av svg,.sw-bay-av svg{width:100%;height:100%;display:block;}
+.sw-pilot-big svg,.sw-bay-av svg{width:100%;height:100%;display:block;}
 .sw-pname-st{margin:-8px 0 10px;font-size:16px;color:var(--dim);min-height:24px;}
 .sw-pname-st.ok{color:#9be07a;}
 .sw-pname-st.bad{color:var(--bad-lt);}
@@ -184,7 +184,6 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
 .sw-hud-bot > :first-child{transform-origin:0 100%;}
 .sw-hud-bot > :last-child{transform-origin:100% 100%;}
 .sw-me{display:flex;align-items:center;gap:12px;padding:8px 14px 8px 8px;width:360px;}
-.sw-me-av{width:60px;height:60px;flex:none;border:4px solid var(--ink);background:var(--well);display:grid;place-items:center;font-size:26px;}
 .sw-me-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;}
 .sw-me-name{display:flex;align-items:center;gap:8px;min-width:0;}
 .sw-me-name b{flex:0 1 auto;min-width:0;font-weight:400;font-size:22px;line-height:1;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -193,7 +192,7 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
 .sw-lv{flex:none;font-style:normal;padding:0 6px;background:var(--acc);color:var(--ink);font-size:16px;line-height:1.2;border:2px solid var(--ink);}
 .sw-exp{position:relative;height:20px;border:3px solid var(--ink);background:var(--well);}
 .sw-exp i{display:block;height:100%;background:var(--exp);box-shadow:inset 0 3px 0 #c4ecff;}
-.sw-exp span{position:absolute;inset:0;display:grid;place-items:center;font-size:16px;line-height:1;color:#fff;text-shadow:2px 2px 0 var(--ink);}
+.sw-exp span{position:absolute;inset:0;display:grid;place-items:center;font-size:16px;line-height:1;color:#fff;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 2px 0 var(--ink);}
 .sw-res{display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 18px 6px 14px;font-size:22px;}
 .sw-res b{font-weight:400;color:#fff;font-family:var(--font-title);font-size:28px;line-height:1;}
 .sw-res svg{flex:none;}

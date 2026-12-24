@@ -116,6 +116,20 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
   - Tiếng màn tải (`sfx.load*` trong `skyWarSound.js`): `loadScene` báo `onSound` đúng lúc bắn / phun lửa / trúng đạn, luồng chính phát. Luôn hỏi `soundOn()` trước: trình duyệt chặn tiếng tới khi bấm vào trang, phát lúc bị chặn thì mọi tiếng dồn lại nổ cùng lúc. Người dùng yêu cầu màn tải bắt buộc có tiếng, không hiện dòng nhắc: bị chặn thì hiện nút "Chơi ngay" (`gate` trong `LoadingScreen.jsx`), bấm mới đánh rồng, game vẫn tải ngầm.
 - **CI:** `.github/workflows/ci.yml` (lint, test với MongoDB thử, build). `render.yaml` dùng `autoDeployTrigger: checksPass`; `vercel.json` chạy test trước khi build. `tests/server.test.js` cần `TEST_MONGODB_URI` (chỉ nhận địa chỉ máy này), không có thì bỏ qua.
 
+## Chống gian lận và mất thưởng (quét lỗi 24/12/2026)
+- Test ở `tests/rooms.test.js` (gọi thẳng `rooms.js` bằng kết nối giả, giờ giả), viết để trượt trên code cũ.
+- **Cộng thưởng có EXP** (`progress.js`) phải đi qua `retry(uid, fn)` + `lvCond(u)`: cấp / EXP ghi đè theo bản vừa đọc, thiếu điều kiện thì hai phần thưởng cùng lúc nuốt EXP của nhau.
+- **Rank** tính theo `room.roster` (ghế → tài khoản, chốt lúc bắt đầu trận), không theo `sky.alive`: người thoát từ ván trước không còn trong `sky.alive`. Đánh lại thì Elo dùng điểm mới (`p.rank`).
+- Phòng ghép / rank (`room.mm`) không nhận lệnh `lobby`. Phòng ải không nhận `cfg` / `cfgAll`. Một tài khoản không ngồi hai ghế trong phòng ải, không tìm trận ở hai tab.
+- Tốc độ bay (`onState`): quãng đường được phép là hũ `p.room` đầy dần theo thời gian, đừng cộng dư cho từng tin.
+- Đổi / khôi phục mật khẩu ghi `users.tokenFrom`: vé cấp trước mốc đó hết dùng được. Giới hạn đăng nhập theo `cf-connecting-ip` (Render đứng sau Cloudflare), không tin đầu `x-forwarded-for`.
+
+## Hình và CSS (quét lỗi 24/12/2026)
+- CSS mọi file ghép chung một thẻ `<style>`: tên `@keyframes` / class phải không trùng giữa các file (`tests/styles.test.js` giữ tên hiệu ứng).
+- Hàm vẽ canvas đổi `textAlign` / `textBaseline` / `lineJoin` thì bọc `save` / `restore`, nếu không tên máy bay vẽ sau bị lệch.
+- Xoá vệt sau máy bay dùng `clearTrail(p)` (cả `trail` lẫn `tail`), vẽ vệt người chơi dùng `drawPlaneTrail`. Thêm thứ gì vào cảnh trận thì thêm cả vào `skyWarReplay.js` (đoạn phát lại vẽ riêng).
+- `Coin dark` khi đặt trên nút vàng. Thẻ người chơi trên HUD tự rộng 222–280px theo tên.
+
 ## Trang phục (sơn + vệt bay)
 - Người dùng duyệt từ phác thảo (23/12/2026): sơn **Sa mạc, Băng tuyết, Hoàng kim, Rồng lửa, Bóng ma, Pha lê** và 5 vệt bay **Khói trắng, Vệt lửa, Tia điện, Cầu vồng, Bụi sao**. Đã loại: màu bạc / Thép xước (trùng tông máy bay xám của quái), Rằn ri rừng, Chiến hổ, Đêm neon, Kẹo dẻo, Cá mập, Máy bay giấy, Cướp biển. 4 chiến cơ mới phác lần 1 (Ưng Tỉa, Chuồn Chuồn, Dơi Đêm, Song Đuôi) bị chê: phải sáng tạo, tạo hình đẹp hơn.
 - Luật / giá: `skyWarCosmetics.js` (thuần, có test `tests/cosmetics.test.js`). Chỉ đổi hình, không đổi chỉ số. Giá vàng: thường 400–600, hiếm 1000–1500, sử thi 2500–4000. Mua một lần dùng cả 3 kiểu; mỗi kiểu nhớ bộ sơn riêng (`cos.s[kind]`), vệt bay chung (`cos.t`).

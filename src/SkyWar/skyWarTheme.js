@@ -8,7 +8,7 @@
      --zone* tím    = bo (vùng an toàn)
 ───────────────────────────────────────────── */
 export const THEME_STYLES = `
-.sw-shell,.sw-root{
+.sw-shell{
   /* nền & khung */
   --ink:#1a1e2e;--bg:#262c42;--bg-check:#2b324b;--panel:#3a4261;--panel2:#4a5377;--panel-hi:#5d6892;
   --well:#252b40;--well2:#30374f;--line:#5a6488;

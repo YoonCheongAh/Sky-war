@@ -1,31 +1,18 @@
 /* CSS chung của Sky War (phòng chờ, trận đấu). SkyWarShell chèn một lần cho cả game. */
 export const GAME_STYLES = `
-.sw-root{width:100%;min-height:100%;color:var(--text);padding:24px 16px 40px;box-sizing:border-box;
-  font-family:var(--font-ui);font-size:17px;line-height:1.25;
-  background:var(--bg) conic-gradient(var(--bg-check) 25%,transparent 0 50%,var(--bg-check) 0 75%,transparent 0) 0 0/32px 32px;}
-.sw-root *{box-sizing:border-box;}
-.sw-root :focus-visible{outline:4px solid #fff;outline-offset:2px;}
-.sw-wrap{max-width:900px;margin:0 auto;}
 
 /* Khung nổi kiểu pixel: viền đậm, mép trên sáng, mép dưới tối, không bo góc */
-.sw-card-box,.sw-slot,.sw-pcard,.sw-chip,.sw-card,.sw-settings,.sw-rules div,.sw-btn,.sw-icon-btn,.sw-code{
+.sw-card-box,.sw-pcard,.sw-card,.sw-settings,.sw-rules div,.sw-btn,.sw-icon-btn,.sw-code{
   border:4px solid var(--ink);border-radius:0;background:var(--panel);
   box-shadow:inset 0 4px 0 rgba(255,255,255,.13),inset 0 -4px 0 rgba(0,0,0,.22);}
 
 /* Đầu trang: ảnh bản đồ thật với đội máy bay */
-.sw-hero{position:relative;height:200px;margin:0 0 20px;border:4px solid var(--ink);overflow:hidden;display:grid;place-items:center;align-content:center;gap:10px;}
-.sw-hero-map{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated;}
-.sw-hero .px-sprite{position:absolute;filter:drop-shadow(10px 14px 0 rgba(20,24,48,.28));}
-.sw-hero-fly{animation:swFly 2.4s steps(4) infinite alternate;}
 /* Tiêu đề màn: Pixelify (dấu tiếng Việt rõ, chữ "i" không lẫn "l" như Handjet), viền mực 3px + khối nổi mực, gạch chân vàng */
 .sw-title{position:relative;font-family:var(--font-ui);font-weight:400;text-align:center;line-height:1.15;
   font-size:clamp(26px,5vw,38px);margin:0 auto;width:fit-content;padding-bottom:12px;color:#fff;
   text-shadow:3px 0 0 var(--ink),-3px 0 0 var(--ink),0 3px 0 var(--ink),0 -3px 0 var(--ink),3px 3px 0 var(--ink),-3px 3px 0 var(--ink),3px -3px 0 var(--ink),-3px -3px 0 var(--ink),0 6px 0 var(--ink),3px 6px 0 var(--ink),-3px 6px 0 var(--ink);}
 .sw-title::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--acc);box-shadow:0 0 0 3px var(--ink);}
-.sw-sub{text-align:center;color:var(--dim);font-size:17px;margin:0 0 20px;}
-.sw-hero .sw-sub{position:relative;margin:8px 12px 0;padding:2px 12px;background:var(--ink);color:#fff;}
 
-.sw-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;}
 .sw-card-box{padding:20px;display:flex;flex-direction:column;align-items:stretch;}
 .sw-card-box .sw-btn{margin-top:auto;}
 .sw-card-box h2{font-size:24px;font-weight:400;line-height:1;margin:0 0 14px;color:var(--acc);}
@@ -59,42 +46,21 @@ export const GAME_STYLES = `
 @keyframes swPulse{50%{box-shadow:inset 0 4px 0 var(--acc-lt),inset 0 -4px 0 var(--acc-dk),0 6px 0 var(--ink),0 0 0 6px color-mix(in srgb,var(--acc) 45%,transparent);}}
 .sw-btn-block{width:100%;}
 .sw-btn-sm{min-height:44px;padding:4px 12px;font-size:17px;}
-.sw-error,.sw-note{margin:16px auto 0;max-width:900px;padding:10px 14px;border:4px solid var(--ink);font-size:17px;}
-.sw-error{background:var(--err);color:#fff;}
-.sw-note{background:var(--acc-lt);color:var(--ink);}
 
 .sw-rules{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;font-size:16px;color:var(--dim);}
 .sw-rules div{padding:12px 14px;background:var(--well2);}
 .sw-rules b{color:var(--acc);font-weight:400;font-size:19px;}
 .sw-rules ul{list-style:none;margin:4px 0 0;padding:0;}
 .sw-rules li{display:flex;align-items:center;gap:8px;}
-.sw-shell kbd,.sw-root kbd{display:inline-block;min-width:26px;padding:0 6px 2px;margin:0 1px;border:3px solid var(--ink);border-radius:0;
+.sw-shell kbd{display:inline-block;min-width:26px;padding:0 6px 2px;margin:0 1px;border:3px solid var(--ink);border-radius:0;
   background:#e8ebf5;color:var(--ink);font:400 15px/1.1 var(--font-ui);text-align:center;box-shadow:inset 0 -3px 0 #afb3c5;}
 
 /* Phòng chờ */
-.sw-roomhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;}
 .sw-code{display:flex;align-items:center;gap:14px;min-height:52px;padding:8px 16px;color:var(--text);font:inherit;cursor:pointer;}
 .sw-code strong{font-family:var(--font-title);font-weight:400;font-size:28px;letter-spacing:.1em;color:var(--acc);}
 .sw-code span{color:var(--dim);}
-.sw-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;list-style:none;padding:0;margin:0;}
-.sw-slot{position:relative;display:flex;align-items:center;gap:12px;padding:8px 12px;height:92px;border-bottom-color:var(--pc);border-bottom-width:8px;}
-.sw-slot.me,.sw-kind.on{background:var(--panel2);outline:4px solid var(--acc);outline-offset:0;}
-.sw-slot-ship{flex:none;width:64px;height:64px;display:grid;place-items:center;}
-.sw-slot-text{flex:1;min-width:0;}
-.sw-slot-host{position:absolute;top:8px;right:8px;line-height:0;}
-.sw-slot.empty{background:var(--well);box-shadow:none;}
-.sw-slot.empty{justify-content:center;border-bottom-color:var(--ink);color:var(--dim);}
+.sw-kind.on{background:var(--panel2);outline:4px solid var(--acc);outline-offset:0;}
 /* Chế độ chơi + hai cột phe */
-.sw-modes{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:12px;}
-.sw-modes [role=radiogroup]{display:flex;}
-.sw-modes [role=radio]{box-shadow:none;background:var(--well);}
-.sw-modes [role=radio] + [role=radio]{margin-left:-4px;}
-.sw-modes [role=radio][aria-checked=true]{background:var(--acc);color:var(--ink);opacity:1;}
-.sw-teamcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;}
-.sw-teamcol{border:4px solid var(--ink);border-top:12px solid var(--tc);background:var(--well2);padding:12px;}
-.sw-teamcol-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;margin-bottom:10px;}
-.sw-teamcol-head h2{font-size:22px;font-weight:400;line-height:1;margin:0;}
-.sw-teamcol-head small{font-size:16px;color:var(--dim);margin-left:8px;}
 /* Chọn máy bay */
 .sw-planes{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;}
 .sw-plane{display:grid;place-items:center;min-height:68px;padding:0;overflow:hidden;border:4px solid var(--ink);border-bottom:8px solid var(--pc);background:var(--well);cursor:pointer;}
@@ -114,15 +80,10 @@ export const GAME_STYLES = `
 .sw-check.mod{border-color:var(--acc);}
 .sw-check input{width:26px;height:26px;margin:0;flex:none;accent-color:var(--acc);}
 .sw-check small{display:block;font-size:16px;color:var(--dim);}
-.sw-slot-name,.sw-pname,.sw-stats-name{display:flex;align-items:center;gap:8px;}
-.sw-slot-name svg,.sw-pname svg,.sw-stats-name svg,.sw-team-head svg{flex:none;}
-.sw-slot-name span,.sw-pname > span:not(.sw-off){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.sw-slot-name{font-size:19px;line-height:1.1;}
-.sw-slot-name span{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;}
-.sw-slot:has(.sw-slot-host) .sw-slot-name{padding-right:24px;}
+.sw-pname,.sw-stats-name{display:flex;align-items:center;gap:8px;}
+.sw-pname svg,.sw-stats-name svg,.sw-team-head svg{flex:none;}
+.sw-pname > span:not(.sw-off){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .sw-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
-.sw-slot-meta{font-size:16px;color:var(--dim);white-space:nowrap;}
-.sw-slot-meta.off{color:var(--bad-lt);}
 /* So sánh 3 kiểu máy bay */
 .sw-kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:16px;}
 .sw-kind{padding:10px 12px 12px;background:var(--well2);border:4px solid var(--ink);}
@@ -162,8 +123,6 @@ export const GAME_STYLES = `
 .sw-num{position:relative;display:inline-block;}
 .sw-num-up{display:inline-block;font-weight:400;color:var(--acc);animation:swPop .3s steps(4);}
 .sw-gain{position:absolute;left:100%;bottom:45%;font-size:16px;line-height:1;color:var(--acc);animation:swGain 1.3s steps(26) both;}
-.sw-roomactions{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px;align-items:center;}
-.sw-wait{color:var(--dim);}
 
 /* ── Màn chơi ──
    Đổi: trận nằm trong khung 1280×720 (Stage) như sảnh, canvas phủ kín, HUD nổi trên canvas.
@@ -256,7 +215,8 @@ export const GAME_STYLES = `
 .sw-dock-hint{align-self:flex-start;padding:0 8px;background:var(--scrim);font-size:var(--fs-xs);color:var(--dim);white-space:nowrap;}
 .sw-dock-hint kbd{font-size:14px;min-width:18px;padding:0 3px;}
 .sw-team .sw-pcard,.sw-strip-cards .sw-pcard{min-width:120px;}
-.sw-strip-cards .sw-pcard{width:222px;flex-basis:auto;}
+.sw-strip-cards .sw-pcard{width:max-content;min-width:222px;max-width:280px;flex-basis:auto;} /* tên dài thì thẻ rộng thêm cho đủ tên */
+.sw-strip-cards:has(> :nth-child(3)) .sw-pcard{width:222px;min-width:120px;}
 .sw-team .sw-pcard{width:210px;flex-basis:auto;}
 .sw-pname .long{font-size:var(--fs-xs);}
 /* ải 3 người: ba thẻ chung một bên nên hẹp, tên dài thì xuống dòng (thẻ ải không có ô đếm ván) */
@@ -304,17 +264,14 @@ export const GAME_STYLES = `
 .sw-restart-title{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px;color:#fff;font-size:22px;line-height:1;animation:swPop .3s steps(4),swGone .15s steps(3) 1.05s forwards;}
 .sw-restart-title strong{font-weight:400;font-size:65px;color:var(--acc);}
 .sw-restart-title svg{animation:swSpin .8s steps(8);}
-.sw-hero-music{position:absolute;top:10px;right:10px;z-index:2;}
 .sw-icon-btn{width:52px;min-height:48px;color:var(--text);display:grid;place-items:center;cursor:pointer;}
-.sw-chip{display:flex;align-items:center;gap:8px;padding:8px 14px;font-size:19px;}
-.sw-chip strong{color:var(--acc);font-weight:400;font-size:22px;}
 .sw-overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(26,30,46,.6);}
 .sw-replay{position:absolute;inset:0 0 auto;height:44px;padding:0 10px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;color:#fff;background:#12142a;}
 .sw-replay strong{font-weight:400;font-size:26px;color:var(--acc);line-height:1;}
 .sw-replay-tag{color:#ff8a5c;font-size:21px;line-height:1;animation:swBlink 1s steps(2) infinite;}
 .sw-replay-side{justify-self:end;}
 .sw-replay-side .sw-btn{min-height:0;padding:0 12px;}
-.sw-game.replay .sw-strip,.sw-game.replay .sw-mine,.sw-game.replay .sw-feed,.sw-game.replay .sw-dock{display:none;}
+.sw-game.replay .sw-strip,.sw-game.replay .sw-mine,.sw-game.replay .sw-feed{display:none;}
 .sw-emote{display:inline-flex;align-items:center;gap:5px;}
 .sw-countdown{background:rgba(26,30,46,.3);pointer-events:none;text-align:center;align-content:center;gap:6px;}
 .sw-round-label,.sw-map-label{color:#fff;background:var(--ink);padding:0 14px;}
@@ -382,7 +339,6 @@ export const GAME_STYLES = `
 
 .sw-drops{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;}
 .sw-drops .sw-btn{display:inline-flex;align-items:center;gap:4px;padding:4px 6px;}
-.sw-help{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:12px;font-size:16px;color:var(--dim);}
 .sw-legend{display:flex;flex-wrap:wrap;gap:6px 14px;}
 .sw-legend i{font-style:normal;display:inline-flex;align-items:center;gap:6px;}
 @keyframes swIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
@@ -396,7 +352,5 @@ export const GAME_STYLES = `
 @keyframes swGone{to{opacity:0;}}
 @keyframes swOpen{to{transform:scale(0);}}
 @keyframes swSpin{from{transform:rotate(360deg);}to{transform:none;}}
-@keyframes swFly{from{translate:0 0;}to{translate:0 -8px;}}
-@media (prefers-reduced-motion:reduce){.sw-restart-tiles{display:none;}.sw-lowhp,.sw-restart-title,.sw-restart-title svg,.sw-replay-tag,.sw-gain,.sw-num-up,.sw-pips span.new,.sw-count,.sw-card,.sw-feed-row,.sw-banner-zone,.sw-hero-fly{animation:none;}.sw-killpop{animation:swGone .2s steps(2) 1s both;}.sw-hp-fill{transition:none;}}
-@media (max-width:640px){.sw-root{padding:16px 8px 32px;}.sw-hero{height:170px;}}
+@media (prefers-reduced-motion:reduce){.sw-restart-tiles{display:none;}.sw-lowhp,.sw-restart-title,.sw-restart-title svg,.sw-replay-tag,.sw-gain,.sw-num-up,.sw-pips span.new,.sw-count,.sw-card,.sw-feed-row,.sw-banner-zone{animation:none;}.sw-killpop{animation:swGone .2s steps(2) 1s both;}.sw-hp-fill{transition:none;}}
 `;

@@ -141,7 +141,7 @@ export default function CosmeticBay({ quick = false, ship: ship0 = null }) {
             <div className="sw-wear-info"><b>{shown.name}</b><span>{shown.note}</span></div>
             {own.includes(shown.id)
               ? <button type="button" className="sw-btn sw-btn-primary" disabled={busy || worn === shown.id} onClick={() => wear(shown)}>{worn === shown.id ? "Đang mặc" : "Mặc"}</button>
-              : !quick && <button type="button" className="sw-btn sw-btn-primary sw-btn-shine" disabled={busy} onClick={() => buy(shown)}>Mua · <Coin size={3} /> <span className="sw-num">{vn(shown.gold)}</span></button>}
+              : !quick && <button type="button" className="sw-btn sw-btn-primary sw-btn-shine" disabled={busy} onClick={() => buy(shown)}>Mua · <Coin size={3} dark /> <span className="sw-num">{vn(shown.gold)}</span></button>}
           </> : focusId === noneId && worn
             ? <><div className="sw-wear-info"><b>Mặc định</b><span>{tab === "skin" ? "Về màu phe gốc." : "Về vệt khí trắng gốc."}</span></div>
               <button type="button" className="sw-btn" disabled={busy} onClick={() => wear(null)}>Về mặc định</button></>

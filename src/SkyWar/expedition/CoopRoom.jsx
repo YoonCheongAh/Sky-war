@@ -202,7 +202,7 @@ export default function CoopRoom({ roomId, myRole, onExit }) {
           <button className="sw-btn sw-btn-sm" onClick={onExit}>← Rời phòng</button>
           <h1 className="sw-title">Đánh ải cùng nhau</h1>
           <button className="sw-room-code sw-panel" onClick={copy} aria-label={`Mã phòng ${roomId.split("").join(" ")}. Bấm để sao chép`}>
-            <span>MÃ</span><strong>{roomId}</strong><small aria-live="polite">{copied ? "Đã chép!" : "Bấm để chép"}</small>
+            <span>MÃ</span><strong>{roomId}</strong><small aria-live="polite">{copied ? "Đã chép" : "Chép"}</small>
           </button>
           <button className="sw-btn sw-btn-sm sw-btn-primary" disabled={online.length >= COOP_MAX} onClick={() => social?.openFriends()}>Mời bạn</button>
           <Wallet user={user} />

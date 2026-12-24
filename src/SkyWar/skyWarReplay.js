@@ -4,9 +4,12 @@
    Thời gian tính bằng giây theo đồng hồ của trình duyệt (performance.now).
 ───────────────────────────────────────────── */
 import {
-  W, H, drawMap, drawClouds, drawWeather, drawZone, drawItem, drawShadow, drawTrail, drawBullet, drawMissile,
+  W, H, drawMap, drawClouds, drawWeather, drawZone, drawItem, drawShadow, drawPlaneTrail, drawBullet, drawMissile,
   drawPlane, drawPlaneLabel, drawParticles, drawEmote,
 } from "./skyWarEngine";
+import { drawHazards } from "./skyWarHazardArt";
+import { drawMounts } from "./skyWarFoeArt";
+import { drawDrones, drawDroneShadows } from "./skyWarDroneArt";
 
 const LEAD = 1.5;         // chiếu từ chừng này trước lúc nổ
 const SLOW_FROM = 0.4;    // còn chừng này thì chuyển sang quay thật chậm
@@ -30,16 +33,18 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const ease = k => k * k * (3 - 2 * k);
 
-/** view: { planes: [{ key, p, col, name, isMe, team, alpha }], bullets: [{ b, col }], parts, zone, items, now } */
+/** view: { planes: [{ key, p, col, name, isMe, team, alpha }], bullets: [{ b, col }], parts, zone, items, now,
+ *  hz: ms từ đầu ván (nhịp núi lửa, laser), lasers: số máy laser, drones: { chủ: [drone] } } */
 export function record(r, t, view) {
   const { frames, clip } = r;
   if (clip ? t > clip.kill + TAIL + 0.1 : frames.length && t - frames[frames.length - 1].t < STEP) return;
   while (frames.length && frames[0].t < t - LEAD - REPLAY_WAIT - 1) frames.shift();
   frames.push({
-    t, now: view.now, zone: view.zone, items: view.items, parts: view.parts.slice(-MAX_PARTS).map(p => ({ ...p })),
+    t, now: view.now, hz: view.hz, lasers: view.lasers, zone: view.zone, items: view.items, parts: view.parts.slice(-MAX_PARTS).map(p => ({ ...p })),
     planes: view.planes.map(({ p, ...rest }) => ({
-      ...rest, x: p.x, y: p.y, a: p.a, hp: p.hp, maxHp: p.maxHp, sh: p.sh, flash: p.flash, em: p.em, trail: p.trail?.slice(),
+      ...rest, x: p.x, y: p.y, a: p.a, hp: p.hp, maxHp: p.maxHp, sh: p.sh, flash: p.flash, em: p.em, trail: p.trail?.slice(), tail: p.tail?.slice(),
     })),
+    drones: Object.entries(view.drones).flatMap(([own, list]) => list.map((d, i) => ({ key: `${own}/${i}`, own, h: d.h, x: d.x, y: d.y, a: d.a }))),
     bullets: view.bullets.map(({ b, col }) => ({ key: b.rid ??= ++r.bulletId, x: b.x, y: b.y, a: b.a, m: b.m, life: b.life, col })),
   });
 }
@@ -74,7 +79,7 @@ function frameAt(frames, t) {
       return n ? { ...o, x: lerp(o.x, n.x, k), y: lerp(o.y, n.y, k), a: turn(o.a, n.a, k) } : o;
     });
   };
-  return { ...a, planes: blend(a.planes, b.planes), bullets: blend(a.bullets, b.bullets) };
+  return { ...a, hz: lerp(a.hz, b.hz, k), planes: blend(a.planes, b.planes), bullets: blend(a.bullets, b.bullets), drones: blend(a.drones, b.drones) };
 }
 
 /** Vẽ một khung phát lại. onBoom gọi một lần đúng lúc nổ */
@@ -96,11 +101,18 @@ export function drawReplay(g, r, map, tnow, calm, onBoom) {
   drawMap(g, map, t, calm);
   drawClouds(g, map, t);
   drawZone(g, f.zone, t, calm);
+  drawMounts(g, map);
+  drawHazards(g, map, f.hz, t, calm, f.lasers);
   const alpha = p => Math.max(GHOST, p.alpha);
+  const drones = {};
+  for (const d of f.drones) (drones[d.own] ??= []).push(d);
+  const droneAlpha = key => { const p = f.planes.find(q => q.key === key); return p ? alpha(p) : 0; };
   for (const p of f.planes) drawShadow(g, p, p.col, alpha(p));
+  drawDroneShadows(g, drones, droneAlpha);
   for (const it of f.items) drawItem(g, it, t, f.now);
-  for (const p of f.planes) drawTrail(g, p, map.theme.trail);
+  for (const p of f.planes) drawPlaneTrail(g, p, p.col, map.theme.trail, t, alpha(p));
   for (const b of f.bullets) if (b.m) drawMissile(g, b); else drawBullet(g, b, b.col);
+  drawDrones(g, drones, droneAlpha);
   for (const p of f.planes) drawPlane(g, p, p.col, t, alpha(p));
   drawParticles(g, f.parts);
   drawWeather(g, map, t, calm);

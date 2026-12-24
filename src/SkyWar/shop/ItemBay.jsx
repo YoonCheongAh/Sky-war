@@ -86,7 +86,7 @@ export default function ItemBay() {
               <Limits item={item} day={day} week={week} />
               <button className="sw-btn sw-btn-primary sw-btn-shine sw-item-buy" disabled={busy || !!why || (item.id === "rename" && !name.trim())}
                 onClick={() => buy(item, item.id === "rename" ? `Đã đổi tên thành ${name.trim()}!` : `Đã mua ${item.name.toLowerCase()}.`)}>
-                <Coin size={2} /> <span className="sw-num">{vn(item.gold)}</span>
+                <Coin size={3} dark /> <span className="sw-num">{vn(item.gold)}</span>
               </button>
               <small className="sw-item-why">{why}</small>
             </article>

@@ -11,7 +11,7 @@ import { EMOTE_COLORS, emoteOf } from "./skyWarEmotes";
 import { paintCity } from "./skyWarCity";
 import { drawScene } from "./skyWarAmbient";
 import { W, H, MAX_HP, SHIELD_R, ITEM_TYPES } from "./skyWarPhysics.js";
-import { skinImg, skinAlpha, auraImg, AURA_SIZE, pushTail, drawCosBullet } from "./skyWarCosArt";
+import { skinImg, skinAlpha, auraImg, AURA_SIZE, pushTail, drawCosTrail, drawCosBullet } from "./skyWarCosArt";
 
 // luật vật lý nằm ở skyWarPhysics.js (máy chủ dùng chung); xuất lại để chỗ cũ vẫn import từ đây
 export * from "./skyWarPhysics.js";
@@ -186,6 +186,15 @@ export function pushTrail(p, dt) {
   p.trail.push([p.x - c * 10 - s * 26, p.y - s * 10 + c * 26, p.x - c * 10 + s * 26, p.y - s * 10 - c * 26]);
   if (p.trail.length > 14) p.trail.shift();
   pushTail(p, p.x - c * 26, p.y - s * 26); // đuôi máy bay: vệt bay của trang phục
+}
+
+/** Xoá vệt khí lẫn vệt bay trang phục: lúc nổ, hồi sinh, tàng hình (không thì vệt đứng khựng ở chỗ cũ) */
+export function clearTrail(p) { p.trail = []; p.tail = []; }
+
+/** Vệt của người chơi: vệt bay trang phục thay vệt khí mặc định; Rồng lửa / Bóng ma còn tàn lửa, khói ma */
+export function drawPlaneTrail(g, p, col, rgb, t, alpha = 1) {
+  if (col.trail || col.skin === "dragon" || col.skin === "ghost") drawCosTrail(g, p, col, t, alpha);
+  if (!col.trail) drawTrail(g, p, rgb);
 }
 
 export function drawTrail(g, p, rgb) {
