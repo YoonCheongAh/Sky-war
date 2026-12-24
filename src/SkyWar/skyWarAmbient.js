@@ -14,7 +14,7 @@ const FOAM_FRAMES = 6;
 const AURORA_FPS = 8;
 
 /** Sóng vỗ bờ: vài khung hình dựng sẵn, vạch bọt dịch dần vào bờ */
-function foamFrames(map, { land, dist }) {
+export function foamFrames(map, { land, dist }) {
   return cached(`foam-${map.id}`, () => {
     const n = parseInt(map.theme.foam.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255];
     return Array.from({ length: FOAM_FRAMES }, (_, f) => paintMask((x, y, i) => {

@@ -22,21 +22,31 @@ let loading = null;
 let ready = false;
 export const spritesReady = () => ready;
 
-export function loadSprites() {
-  loading ??= Promise.all(Object.entries(SHEETS).map(([key, s]) => new Promise((resolve, reject) => {
+/** Trong Worker (cảnh màn tải) không có Image: tự giải mã ảnh nhúng base64 */
+const loadImage = url => (typeof Image === "undefined"
+  ? createImageBitmap(new Blob([Uint8Array.from(atob(url.split(",")[1]), c => c.charCodeAt(0))], { type: "image/png" }))
+  : new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => { images[key] = img; resolve(); };
+    img.onload = () => resolve(img);
     img.onerror = reject;
-    img.src = s.url;
-  }))).then(() => { ready = true; });
+    img.src = url;
+  }));
+
+export function loadSprites() {
+  loading ??= Promise.all(Object.entries(SHEETS).map(([key, s]) => loadImage(s.url).then(img => { images[key] = img; })))
+    .then(() => { ready = true; });
   return loading;
 }
 
+/** Luồng dựng hình (buildWorker) vẽ từng điểm ảnh rồi đọc lại: để CPU làm, qua card đồ hoạ thì chậm và tranh chỗ với cảnh đang chạy */
+let onCpu = false;
+export const paintOnCpu = () => { onCpu = true; };
+
 export function makeCanvas(w, h) {
-  const c = document.createElement("canvas");
+  const c = typeof document === "undefined" ? new OffscreenCanvas(w, h) : document.createElement("canvas");
   c.width = w;
   c.height = h;
-  const g = c.getContext("2d");
+  const g = c.getContext("2d", { willReadFrequently: onCpu });
   g.imageSmoothingEnabled = false;
   return [c, g];
 }

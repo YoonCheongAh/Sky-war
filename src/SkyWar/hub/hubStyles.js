@@ -1,6 +1,12 @@
 /* CSS của khung co giãn, màn tải, đăng nhập, tạo phi công, sảnh đảo và phòng chờ.
    Khung 1280×720 luôn được phóng theo cửa sổ nên kích thước ở đây là pixel cố định.
    Pixel dễ thương, thêm chút chất hàng không: đinh tán ở góc bảng, dải sọc vàng mảnh. */
+/* Logo: chữ trắng, viền mực, khối nổi cam liền một mảng. Đơn vị là 1 điểm ảnh của font Jersey 20 (1/34 em),
+   cỡ chữ của logo phải chia hết cho 34 thì điểm ảnh mới sắc */
+const LU = 1 / 34;
+const ring = (r, dy, color) => [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]].map(([x, y]) => `${(x * r * LU).toFixed(4)}em ${((y * r + dy) * LU).toFixed(4)}em 0 ${color}`);
+const LOGO_BLOCK = [ring(2, 0, "var(--ink)"), ...[2, 3, 4, 5].map(y => ring(1, y, "#de4b1e")), ...[2, 4, 6].map(y => ring(2, y, "var(--ink)"))].flat().join(",");
+
 export const HUB_STYLES = `
 html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
 .sw-shell{position:fixed;inset:0;overflow:hidden;color:var(--text);font-family:var(--font-ui);font-size:17px;line-height:1.25;}
@@ -59,26 +65,41 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
 .sw-shell .sw-tabs .sw-btn[aria-selected="true"]{background:var(--acc);color:var(--ink);}
 
 /* Logo */
-.sw-brand{position:absolute;left:0;right:0;top:96px;display:flex;flex-direction:column;align-items:center;gap:14px;}
-.sw-logo{margin:0;text-align:center;font-family:var(--font-title);font-weight:400;font-size:118px;line-height:1.15;color:#fff;letter-spacing:4px;
-  text-shadow:6px 0 0 var(--ink),-6px 0 0 var(--ink),0 6px 0 var(--ink),0 -6px 0 var(--ink),6px 6px 0 var(--ink),-6px 6px 0 var(--ink),6px -6px 0 var(--ink),-6px -6px 0 var(--ink),0 16px 0 #de4b1e,6px 16px 0 var(--ink),-6px 16px 0 var(--ink),0 22px 0 var(--ink);}
-.sw-logo-sm{position:absolute;left:0;right:0;top:34px;font-size:73px;text-shadow:4px 0 0 var(--ink),-4px 0 0 var(--ink),0 4px 0 var(--ink),0 -4px 0 var(--ink),4px 4px 0 var(--ink),-4px 4px 0 var(--ink),4px -4px 0 var(--ink),-4px -4px 0 var(--ink),0 10px 0 #de4b1e,0 14px 0 var(--ink);}
+.sw-logo{margin:0;text-align:center;font-family:var(--font-title);font-weight:400;font-size:102px;line-height:1.15;color:#fff;letter-spacing:${LU * 2}em;text-shadow:${LOGO_BLOCK};}
+.sw-logo-sm{font-size:68px;}
 
 /* Màn tải */
 .sw-load,.sw-login,.sw-hubscreen,.sw-hub,.sw-room{position:absolute;inset:0;}
 /* mới: màn sau màn tải hiện dần lên, không chớp */
 .sw-login,.sw-hubscreen,.sw-edges .sw-hud-top,.sw-edges .sw-hud-bot{animation:swFadeIn .35s ease-out both;}
 @keyframes swFadeIn{from{opacity:0;}to{opacity:1;}}
-@media (prefers-reduced-motion:reduce){.sw-login,.sw-hubscreen{animation:none;}}
+@media (prefers-reduced-motion:reduce){.sw-login,.sw-hubscreen,.sw-login .sw-login-col{animation:none;}}
 .sw-load-bg,.sw-hub-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}
-.sw-load-box{position:absolute;left:240px;right:240px;bottom:56px;display:flex;flex-direction:column;gap:12px;align-items:stretch;}
-.sw-load-bar{position:relative;height:36px;border:4px solid var(--ink);background:var(--well);box-shadow:0 6px 0 rgba(26,30,46,.5);}
-.sw-load-bar i{display:block;height:100%;background:repeating-linear-gradient(90deg,var(--acc) 0 24px,var(--acc-hi) 24px 32px);transition:width .3s steps(6);
-  box-shadow:inset 0 4px 0 var(--acc-lt),inset 0 -4px 0 var(--acc-dk);}
-.sw-load-bar span{position:absolute;inset:0;display:grid;place-items:center;font-size:21px;color:#fff;text-shadow:2px 2px 0 var(--ink);}
-.sw-load-status{text-align:center;font-size:19px;color:#fff;text-shadow:2px 2px 0 var(--ink);min-height:28px;}
-.sw-load-tip{align-self:center;max-width:760px;padding:6px 16px;background:rgba(26,30,46,.82);border:4px solid var(--ink);font-size:18px;text-align:center;}
-.sw-load-tip b{color:var(--acc);font-weight:400;}
+/* chữ + thanh máu rồng: bám mép cửa sổ (Edges); khung lỗi cao đúng bằng khung tải nên không xô lệch */
+.sw-ld{position:absolute;inset:0;}
+.sw-ld.won{opacity:0;transition:opacity .5s linear 1.05s;} /* chìm vào khói */
+.sw-ld-scene{opacity:0;}
+.sw-ld-scene.on{opacity:1;transition:opacity .4s ease-out;}
+.sw-ld-logo{position:absolute;left:56px;top:36px;}
+.sw-ld-box{position:absolute;left:56px;right:56px;bottom:34px;height:122px;display:flex;flex-direction:column;justify-content:space-between;
+  color:#fff;text-shadow:2px 2px 0 var(--ink),-2px 2px 0 var(--ink),2px -2px 0 var(--ink),-2px -2px 0 var(--ink);}
+.sw-ld-row{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;font-size:21px;}
+.sw-ld-pct{flex:none;}
+.sw-ld-pct b{display:inline-block;min-width:88px;text-align:right;font-weight:400;font-size:48px;line-height:1;}
+.sw-ld-bar{position:relative;height:32px;border:4px solid var(--ink);background:var(--well);display:flex;justify-content:flex-end;}
+.sw-ld-bar i{display:block;width:100%;height:100%;transform-origin:100% 50%;transition:transform .4s linear;background:var(--bad-hi);box-shadow:inset 0 5px 0 var(--bad-lt),inset 0 -5px 0 var(--err);}
+.sw-ld-bar span{position:absolute;left:10px;top:0;line-height:24px;font-size:16px;}
+.sw-ld-tip{font-size:18px;}
+.sw-ld-tip b{color:var(--acc);font-weight:400;}
+.sw-ld-err{height:100%;max-width:860px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:12px 20px 18px;
+  background:var(--err);border:4px solid var(--ink);font-size:19px;text-shadow:none;pointer-events:auto;}
+.sw-ld-err .sw-btn{flex:none;}
+.sw-curtain{position:fixed;inset:0;z-index:50;width:100%;height:100%;image-rendering:pixelated;pointer-events:none;}
+/* lúc mây đang tan (SmokeCurtain nằm ngay sau .sw-shell): giấu hộp đăng nhập / tạo phi công / giới thiệu sảnh để thấy trọn đảo,
+   mây tan hết thì hiện dần. Chỉ dùng opacity, không dùng visibility, để autoFocus vẫn chạy */
+.sw-login-dim,.sw-login .sw-pilot-panel,.sw-tour,.sw-tour-dim,.sw-tour-back{transition:opacity .7s ease-out .25s;}
+.sw-shell:has(+ .sw-curtain) :is(.sw-login-dim,.sw-login-col,.sw-pilot-panel,.sw-tour,.sw-tour-dim,.sw-tour-back){opacity:0;transition:none;animation:none;}
+.sw-shell:has(+ .sw-curtain) :is(.sw-login-col,.sw-pilot-panel,.sw-tour) *{pointer-events:none;}
 .sw-load-err{display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px 18px;background:var(--err);border:4px solid var(--ink);font-size:19px;text-align:center;}
 
 /* Đăng nhập + tạo phi công */
@@ -86,9 +107,9 @@ html:has(.sw-shell){scrollbar-gutter:auto;overflow:hidden;}
 /* đổi: logo, bảng, chân trang xếp dọc trong lớp mép (đúng chiều cao cửa sổ thật) → không đè nhau, không bị cắt
    khi khung phóng lấp cửa sổ. Bảng tự co và cuộn nếu cửa sổ quá thấp. */
 .sw-login-col{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:var(--sp-3);padding:10px var(--sp-4) 8px;
-  pointer-events:none;animation:swFadeIn .35s ease-out both;}
+  pointer-events:none;animation:swFadeIn .7s ease-out .25s both;}
 .sw-login-col > *{pointer-events:auto;}
-.sw-login-col .sw-logo-sm{position:static;flex:none;font-size:62px;line-height:1.15;padding-bottom:14px;}
+.sw-login-col .sw-logo-sm{flex:none;line-height:1.1;padding-bottom:14px;}
 .sw-shell .sw-login-panel{flex:0 1 auto;min-height:0;margin:auto 0;width:520px;min-height:480px;padding:18px 22px 12px;overflow:auto;}
 /* đăng nhập và đăng ký cao bằng nhau, vừa khít khung: đổi tab không nhảy chỗ, không hiện thanh cuộn */
 .sw-login-panel .sw-signin{min-height:258px;}

@@ -19,7 +19,7 @@ export const FONT_STYLES = `
 
 /* Con số (chữ cái đi kèm như "Lv", "EXP", "ván" vẫn hiện bằng Pixelify) */
 .sw-lv,.sw-exp span,.sw-res b,.sw-mine-bar b,.sw-ammo-n,.sw-eff-n,.sw-strip .sw-pips b,.sw-ammo-max,.sw-zone b,.sw-count,.sw-num,.sw-gain,
-.sw-room-rules b,.sw-load-bar span,.sw-stats td,.sw-stats-wins,.sw-acc-stat b,
+.sw-room-rules b,.sw-ld-pct b,.sw-stats td,.sw-stats-wins,.sw-acc-stat b,
 /* câu có chữ số (luật, giờ chờ): chữ cái tự rơi về Pixelify */
 .sw-party-note,.sw-party-modebtn span,.sw-hg-slot,.sw-hg-left,.sw-slot-note,.sw-queue-n,.sw-queue-rw small,.sw-dtest-note,.sw-dtest-detail li b{font-family:var(--font-num);}
 

@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Xuất ảnh màn tải</title>
+<!-- Xuất ảnh vẽ sẵn (src/SkyWar/assets/load-*.webp, boss-eye.webp; rồng và Mắt Thần dùng cả trong trận) từ chính bộ vẽ của game.
+     Sửa hình Hoả Long, Mắt Thần hoặc map Hoả Sơn thì chạy `npm run dev`, mở /tools/bake-loading.html, lưu lại các ảnh (chuột phải → Lưu ảnh). -->
+<body style="background:#333">
+<script type="module">
+  import { loadSprites, makeCanvas } from "/src/SkyWar/skyWarSprites.js";
+  import { drawMap } from "/src/SkyWar/skyWarEngine.js";
+  import { getMap } from "/src/SkyWar/skyWarMaps.js";
+  import { DRAGON_FRAMES, EYE_FRAMES, dragonGrid, eyeGrid } from "/src/SkyWar/skyWarBossArt.js";
+  await loadSprites();
+  const [big, bg] = makeCanvas(1280, 720), [map, mg] = makeCanvas(640, 360);
+  drawMap(bg, getMap("volcano"), 0, false);
+  mg.drawImage(big, 0, 0, 640, 360);
+  const strip = (grid, frames) => {
+    const { w, h } = grid(0), [c, g] = makeCanvas(w * frames, h);
+    for (let f = 0; f < frames; f++) grid(f).px.forEach((color, i) => { if (color) { g.fillStyle = color; g.fillRect(f * w + (i % w), Math.floor(i / w), 1, 1); } });
+    return c;
+  };
+  window.baked = {};
+  for (const [name, c] of [["load-volcano", map], ["load-dragon", strip(dragonGrid, DRAGON_FRAMES)], ["boss-eye", strip(eyeGrid, EYE_FRAMES)]]) {
+    const img = new Image();
+    img.src = window.baked[name] = c.toDataURL("image/webp", 1); // chất lượng 1 = không mất nét
+    img.title = `${name}.webp`;
+    document.body.append(img);
+  }
+  console.log("DONE");
+</script>

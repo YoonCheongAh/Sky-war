@@ -4,7 +4,7 @@
 ───────────────────────────────────────────── */
 import { useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
-import { useGameStyles } from "../shared/gameUi";
+import { prefersReducedMotion, useGameStyles } from "../shared/gameUi";
 import { loadSprites } from "./skyWarSprites";
 import { playMusic } from "./skyWarMusic";
 import { GAME_STYLES } from "./skyWarStyles";
@@ -17,13 +17,15 @@ import { SOCIAL_STYLES } from "./social/socialStyles";
 import { prepareHub } from "./hub/hubArt";
 import { MAP_IDS, getMap } from "./skyWarMaps";
 import { drawMap } from "./skyWarEngine";
+import { prebuild } from "./skyWarPrebuild";
 import { warmVents } from "./skyWarHazardArt";
-import { warmBosses } from "./skyWarFoeArt";
+import { loadBosses, warmBosses } from "./skyWarFoeArt";
 import { makeCanvas } from "./skyWarSprites";
 import { W, H } from "./skyWarPhysics";
 import { SEA } from "./hub/hubMap";
 import Stage from "./hub/Stage";
 import LoadingScreen from "./hub/LoadingScreen";
+import SmokeCurtain from "./hub/SmokeCurtain";
 import LoginScreen from "./hub/LoginScreen";
 import PilotSetup from "./hub/PilotSetup";
 import RecoveryScreen from "./hub/RecoveryScreen";
@@ -44,16 +46,18 @@ const loadAllFonts = () => Promise.all([
   document.fonts?.load("20px 'SW Code'", "SKY WAR"),
 ]);
 const STYLES = THEME_STYLES + GAME_STYLES + ACCOUNT_STYLES + HUB_STYLES + PROGRESS_STYLES + SOCIAL_STYLES + FONT_STYLES; // phân vai font đè sau cùng
-// vùng phải luôn thấy trọn khi phóng lấp cửa sổ: các toà nhà ở sảnh / logo + thanh tải
-const HUB_SAFE = { w: 1160, h: 640 }, LOAD_SAFE = { w: 1000, h: 600 };
+// vùng phải luôn thấy trọn khi phóng lấp cửa sổ (các toà nhà ở sảnh). Màn tải dùng chung để lúc khói tan không lệch tỉ lệ
+const HUB_SAFE = { w: 1160, h: 640 };
 const MIN_LOADING = 1200; // ms: không để màn tải chớp qua
+const SCENE_WAIT = 1500;  // ms: chờ cảnh màn tải chạy êm rồi mới bắt đầu việc nặng, quá lâu thì thôi không chờ
 const SLOW_AFTER = 4000;  // ms: quá lâu thì báo máy chủ đang khởi động (Render ngủ)
 
 /** Nạp hình, phông chữ, dựng đảo. Trả tiến độ 0..1 và lỗi nếu có */
-function useAssets() {
+function useAssets(sceneUp) {
   const [state, setState] = useState({ done: 0, total: 4, error: "", label: "Đang tải phông chữ…" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (!sceneUp) return;
     let alive = true;
     const step = (label, fn) => async () => {
       if (!alive) return;
@@ -61,16 +65,24 @@ function useAssets() {
       await fn();
       if (alive) setState(s => ({ ...s, done: s.done + 1 }));
     };
+    const built = prebuild(["hub", ...MAP_IDS]); // luồng nền dựng song song, từng bước dưới chỉ chờ rồi nhận
     const steps = [
       step("Đang tải phông chữ…", () => Promise.race([loadAllFonts(), new Promise(r => setTimeout(r, 3000))]).catch(() => {})),
       step("Đang tải máy bay…", loadSprites),
-      step("Đang dựng đảo…", () => new Promise(r => setTimeout(() => { prepareHub(); r(); }, 30))),
+      step("Đang dựng đảo…", async () => { await built.hub; prepareHub(); }),
       // mới: vẽ thử mỗi bản đồ trận một lần lên canvas phụ → nền, sóng biển, ánh nước... dựng sẵn hết
-      // (mỗi bản đồ một nhịp để hoạt cảnh màn tải không khựng) → vào trận không bị giật khung đầu
+      // (mỗi bản đồ một nhịp cho trình duyệt thở) → vào trận không bị giật khung đầu
       step("Đang dựng bản đồ…", async () => {
         const [, g] = makeCanvas(W, H);
-        for (const id of MAP_IDS) await new Promise(r => setTimeout(() => { drawMap(g, getMap(id), 0, false); warmVents(getMap(id)); r(); }, 16));
-        await new Promise(r => setTimeout(() => { warmBosses(); r(); }, 16));
+        const rest = () => new Promise(r => setTimeout(r, 16));
+        for (const id of MAP_IDS) {
+          await built[id];
+          await rest();
+          drawMap(g, getMap(id), 0, false);
+          for (const v of getMap(id).vents ?? []) { await rest(); warmVents({ vents: [v] }); }
+        }
+        await loadBosses();
+        warmBosses();
       }),
     ];
     (async () => {
@@ -78,24 +90,38 @@ function useAssets() {
       catch { if (alive) setState(s => ({ ...s, error: "Không tải được hình ảnh của game. Kiểm tra mạng rồi thử lại." })); }
     })();
     return () => { alive = false; };
-  }, [attempt]);
+  }, [attempt, sceneUp]);
   const retry = () => { setState({ done: 0, total: 4, error: "", label: "" }); setAttempt(n => n + 1); };
   return { ...state, retry };
 }
 
 export default function SkyWarShell() {
+  const [smoke, setSmoke] = useState(false); // màn khói nối màn tải với màn sau
+  const [barFull, setBarFull] = useState(false); // tải đủ 100% và khói đã phủ kín
+  useGameStyles("skywar-styles", STYLES);
+  // người chọn giảm chuyển động: đổi màn thẳng, không khói
+  const onFull = () => (prefersReducedMotion() ? setBarFull(true) : setSmoke(true));
+  return (
+    <>
+      <Screens barFull={barFull} onFull={onFull} />
+      {smoke && <SmokeCurtain safe={HUB_SAFE} onCovered={() => setBarFull(true)} onDone={() => setSmoke(false)} />}
+    </>
+  );
+}
+
+function Screens({ barFull, onFull }) {
   const auth = useAuth();
-  const assets = useAssets();
+  const [sceneUp, setSceneUp] = useState(false);
+  const assets = useAssets(sceneUp);
   const [minDone, setMinDone] = useState(false);
   const [slow, setSlow] = useState(false);
-  const [barFull, setBarFull] = useState(false); // thanh tải đã chạy tới 100%
   const [place, setPlace] = useState({ screen: "hub" }); // { screen: "hub" | "custom" | "practice" | "tutorial" | "expedition" | "shop" | "hangar", joinCode? }
-  useGameStyles("skywar-styles", STYLES);
 
   useEffect(() => {
     const a = setTimeout(() => setMinDone(true), MIN_LOADING);
     const b = setTimeout(() => setSlow(true), SLOW_AFTER);
-    return () => { clearTimeout(a); clearTimeout(b); };
+    const c = setTimeout(() => setSceneUp(true), SCENE_WAIT);
+    return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c); };
   }, []);
 
   const assetsReady = assets.done >= assets.total;
@@ -116,11 +142,11 @@ export default function SkyWarShell() {
     const progress = ready ? 1 : Math.min(raw, 0.95);
     const error = assets.error || (auth.serverError ? "Chưa kết nối được máy chủ game. Kiểm tra mạng hoặc thử lại sau ít phút." : "");
     return (
-      <Stage label="Đang tải Sky War" bg="#2b2050" safe={LOAD_SAFE}>
+      <Stage label="Đang tải Sky War" bg="#3b2430" safe={HUB_SAFE}>
         <LoadingScreen progress={progress} slow={slow && !error && assetsReady && !auth.ready} error={error}
           status={assetsReady ? "Đang kết nối máy chủ…" : assets.label}
           onRetry={() => { if (assets.error) assets.retry(); if (auth.serverError) auth.retry(); }}
-          onFull={() => setBarFull(true)} />
+          onScene={() => setSceneUp(true)} onFull={onFull} />
       </Stage>
     );
   }

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { prefersReducedMotion } from "../../shared/gameUi";
 import { BitIcon } from "../SkyWarArt";
 import { drawHub, hubArt, buildingBox } from "./hubArt";
-import { STAGE_W, STAGE_H } from "./Stage";
+import { STAGE_W, STAGE_H } from "./stageFit";
 
 const LOCK = [".###.", "#...#", "#...#", "#####", "##.##", "##.##", "#####"];
 export const LockIcon = () => <BitIcon rows={LOCK} size={2} colors={{ "#": "currentColor" }} />;
