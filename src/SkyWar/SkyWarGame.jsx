@@ -1,5 +1,6 @@
 import { effectLeft, fadeHud, fadePlanes } from "./skyWarHudFade.js";
 import DroneTester from "./shop/DroneTester";
+import CosTester from "./shop/CosTester";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { on as onNet, send as sendNet } from "./skyWarNet";
 import UserAvatar from "../components/UserAvatar";
@@ -14,8 +15,8 @@ import {
 import {
   SLOTS, TEAM_IDS, onlineRoles, teamInfo, lookIn, shipIn, sideOf, sameTeam, isAlly, spawnOf, randomSpawns, startProblem,
 } from "./skyWarTeams";
-import { planeCfg, activeHelpers, testGear } from "./skyWarHangar";
-import { lookCos, needAura } from "./skyWarCosmetics.js";
+import { planeCfg, activeHelpers, testGear, cleanGear } from "./skyWarHangar";
+import { lookCos, needAura, cleanCos } from "./skyWarCosmetics.js";
 
 /** Màu phe + trang phục đang mặc (gear.c) của một người; dùng lại một object cho mỗi bộ để khỏi tạo mỗi khung */
 const COS_LOOK = new Map();
@@ -52,16 +53,16 @@ import PixelSprite from "./PixelSprite";
 import ItemIcon from "./ItemIcon";
 import MatchStats, { WinPips, RestartWipe } from "./MatchStats";
 import MatchMvp, { QuestGain } from "./MatchMvp";
-import { TrophyIcon, SpeakerIcon, PilotIcon, YouIcon, BitIcon } from "./SkyWarArt";
+import { TrophyIcon, PilotIcon, YouIcon, BitIcon } from "./SkyWarArt";
 import { DEFAULT_CFG, normCfg, resetCfg, ammoCap, loadSavedCfg, saveCfgLocal, saveShipLocal } from "./skyWarConfig";
 import SkyWarSettings from "./SkyWarSettings";
 import PlanePicker from "./PlanePicker";
 import { voteRematch, notAgreed, backToLobby, serverNow, COUNTDOWN_MS } from "./skyWarService";
 import { newTut, stepTut, tutTargets, tutSpot, tutMissileFrom, TARGET_HP } from "./skyWarTutorial.js";
 import TutorialCard from "./tutorial/TutorialCard";
-import { sfx, isMuted, setMuted } from "./skyWarSound";
-import { playMusic, tuneMusic, refreshMusic } from "./skyWarMusic";
-import MusicButton from "./MusicButton";
+import { sfx, warmShots } from "./skyWarSound";
+import { playMusic, tuneMusic } from "./skyWarMusic";
+import SoundSliders from "./SoundSliders";
 import Modal from "./hub/Modal";
 import { Backdrop } from "./hub/Stage";
 import { ControlsHelp } from "./room/ControlsHelp";
@@ -240,7 +241,6 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
   const [hud, setHud] = useState({ hp: {}, alive: {}, eff: {}, ammo: 0, kills: 0, now: 0 });
   const [feed, setFeed] = useState([]);
   const [stats, setStats] = useState(null);
-  const [muted, setMutedState] = useState(isMuted());
   const [busy, setBusy] = useState(false);
   const [lockOn, setLockOn] = useState(() => { try { return localStorage.getItem(LOCK_KEY) === "1"; } catch { return false; } });
   const [locked, setLocked] = useState(false);
@@ -386,6 +386,8 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
   useEffect(() => { tuneMusic({ quiet: !fightOn }); }, [mapId, fightOn]);
   // hết trận: đủ người xác nhận thì máy chủ tự vào trận mới
   const isRematch = fightOn && !!sky?.was;
+  const mySkin = lookWear(sky, players, myRole).skin;
+  useEffect(() => { if (fightOn) warmShots(mySkin); }, [mySkin, fightOn]); // dựng sẵn tiếng bắn lúc đếm ngược
   useEffect(() => { if (isRematch) sfx.restart(); }, [isRematch]);
   useEffect(() => { if (phase === "matchEnd") freeMouse(); }, [phase]); // trả chuột để bấm nút
 
@@ -724,6 +726,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
 
         // bắn: chuột trái (hoặc Space); mỗi lần bóp cò tốn 1 viên (đạn chùm vẫn 1 viên)
         me.cd -= dt;
+        if (!(mouse.down || k.Space) || !me.alive) sfx.shotRelease();
         if ((mouse.down || k.Space) && me.cd <= 0 && me.alive) {
           if (me.ammo <= 0 && !unlimited) {
             if (now - s.emptyAt > 300) { s.emptyAt = now; sfx.empty(); }
@@ -738,7 +741,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
             s.tally.shots += angles.length;
             if (!unlimited) me.ammo -= 1;
             me.cd = now < me.rapidUntil ? fireCd * RAPID_MULT : fireCd;
-            sfx.shoot();
+            sfx.shoot(lookWear(sky, players, myRole).skin, { gap: me.cd, held: true });
           }
         }
 
@@ -1554,13 +1557,6 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
 
   const won = sky?.matchWinner ? sky.matchWinner === mySide : sky?.roundWinner === mySide;
 
-  const muteToggle = (
-    <button className="sw-icon-btn" onClick={() => { const v = !muted; setMuted(v); setMutedState(v); refreshMusic(); }}
-      title={muted ? "Bật âm thanh" : "Tắt hết âm thanh, cả nhạc"} aria-label={muted ? "Bật âm thanh" : "Tắt hết âm thanh"} aria-pressed={muted}>
-      <SpeakerIcon muted={muted} />
-    </button>
-  );
-
   return (
     <div className={`sw-game${teams ? " teams" : ""}${replaying ? " replay" : ""}`}>
       {mapId && <MapBackdrop mapId={mapId} />}
@@ -1762,7 +1758,15 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
               <h2>{expN ? `Ải ${stageLabel(expN)}` : lesson ? "Bài học bay" : practice ? "Phòng tập" : "Menu"}</h2>
               {!practice && !(exped && meDead) && <p className="sw-gmenu-note">{exped ? "Ải đang tạm dừng. Đóng menu (Esc) để bay tiếp." : coopN ? "Đánh cùng nhau không tạm dừng: quái vẫn bay và bắn trong lúc mở menu." : "Trận online không tạm dừng: máy bay của bạn vẫn ở trên trời trong lúc mở menu."}</p>}
               <button className="sw-btn sw-btn-primary sw-btn-block" autoFocus onClick={() => setMenu(null)}>Tiếp tục bay</button>
-              <button className="sw-btn sw-btn-block" onClick={() => setMenu("help")}>Cách chơi & phím</button>
+              <div className="sw-gmenu-row">
+                <button className="sw-btn" onClick={() => setMenu("help")}>Cách chơi & phím</button>
+                {canLock && (
+                  <button className="sw-btn" aria-pressed={lockOn} title="Giữ chuột trong khung game. Bấm Esc để nhả."
+                    onClick={() => { const v = !lockOn; setLockOn(v); try { localStorage.setItem(LOCK_KEY, v ? "1" : "0"); } catch { /* ignore */ } }}>
+                    Khoá chuột: {lockOn ? "Bật" : "Tắt"}
+                  </button>
+                )}
+              </div>
               {practice && !lesson && (
                 <>
                   <div className="sw-gmenu-row">
@@ -1789,17 +1793,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
                   </div>
                 </>
               )}
-              <div className="sw-gmenu-row sw-gmenu-sound">
-                <span>Âm thanh</span>
-                <MusicButton />
-                {muteToggle}
-                {canLock && (
-                  <button className="sw-btn sw-btn-sm" aria-pressed={lockOn} title="Giữ chuột trong khung game. Bấm Esc để nhả."
-                    onClick={() => { const v = !lockOn; setLockOn(v); try { localStorage.setItem(LOCK_KEY, v ? "1" : "0"); } catch { /* ignore */ } }}>
-                    Khoá chuột: {lockOn ? "Bật" : "Tắt"}
-                  </button>
-                )}
-              </div>
+              <SoundSliders />
               {practice
                 ? <button className="sw-btn sw-btn-block sw-btn-danger" onClick={onLeave}>{lesson ? "Bỏ qua bài học" : "Rời phòng tập"}</button>
                 : <button className="sw-btn sw-btn-block sw-btn-danger" onClick={() => (leaveAsk ? onLeave() : setLeaveAsk(true))}>
@@ -1829,14 +1823,18 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
               {menu === "plane" && practice && (
                 <>
                   <h2>Đổi máy bay</h2>
+                  {import.meta.env.DEV && (
+                    <CosTester cos={cleanCos(players[myRole]?.gear?.c)} mine={cleanCos(baseGear?.c)} ship={shipIn(sky, players, myRole)}
+                      onChange={c => setLocalRef.current?.(m => ({ ...m, players: { [myRole]: { ...m.players[myRole], gear: { ...cleanGear(m.players[myRole].gear), c } } } }))} />
+                  )}
                   <PlanePicker players={players} role={myRole} cfg={{ ...cfg, mode: "solo" }}
                     onPick={ship => { saveShipLocal(ship); setLocalRef.current?.(m => ({ ...m, players: { [myRole]: { ...m.players[myRole], ship } } })); }} />
                 </>
               )}
               {menu === "drone" && practice && (
                 <DroneTester picks={dronePicks}
-                  onPicks={next => { setDronePicks(next); setLocalRef.current?.(m => ({ ...m, players: { [myRole]: { ...m.players[myRole], gear: testGear(baseGear, next) } } })); }}
-                  onReset={() => { const g = baseGear; setDronePicks([0, 1].map(i => g?.h?.[i] ?? null)); setLocalRef.current?.(m => ({ ...m, players: { [myRole]: { ...m.players[myRole], gear: g } } })); }} />
+                  onPicks={next => { setDronePicks(next); setLocalRef.current?.(m => ({ ...m, players: { [myRole]: { ...m.players[myRole], gear: { ...testGear(baseGear, next), c: cleanCos(m.players[myRole].gear?.c) } } } })); }}
+                  onReset={() => { const g = baseGear; setDronePicks([0, 1].map(i => g?.h?.[i] ?? null)); setLocalRef.current?.(m => ({ ...m, players: { [myRole]: { ...m.players[myRole], gear: { ...cleanGear(g), c: cleanCos(m.players[myRole].gear?.c) } } } })); }} />
               )}
               {menu === "cfg" && practice && (
                 <SkyWarSettings practice cfg={cfg} onChange={changeCfg}

@@ -8,7 +8,7 @@ import titleUrl from "./assets/music/title.mp3?url";
 import level1Url from "./assets/music/level1.mp3?url";
 import level2Url from "./assets/music/level2.mp3?url";
 import level3Url from "./assets/music/level3.mp3?url";
-import { audioContext, isMuted } from "./skyWarSound";
+import { audioContext, readVolume, cleanVolume, VOL_DEFAULT } from "./skyWarSound";
 
 /* loop = độ dài đúng một vòng (giây), đo từ bản WAV gốc. File mp3 chạy quá điểm lặp một đoạn
    và đoạn thừa trùng với đầu bài, nên lặp từ LOOP_FROM bất kỳ cũng liền mạch. */
@@ -22,27 +22,23 @@ const LOOP_FROM = 0.1;
 const FADE = 0.6; // s
 const TENSE_RATE = 1.12; // bo đang thu: nhạc nhanh và cao hơn
 
-/** Các mức âm lượng, bấm nút để chuyển vòng */
+/** Các mức có sẵn của nút nhạc ở sảnh / phòng chờ, bấm để chuyển vòng. Menu Esc thì kéo mức bất kỳ 0–100 */
 export const MUSIC_LEVELS = [
-  { name: "Tắt", gain: 0 },
-  { name: "Nhỏ", gain: 0.05 },
-  { name: "Vừa", gain: 0.1 },
-  { name: "To", gain: 0.18 },
+  { name: "Tắt", vol: 0 },
+  { name: "Nhỏ", vol: 25 },
+  { name: "Vừa", vol: 50 },
+  { name: "To", vol: 90 },
 ];
-const LEVEL_KEY = "skywar_music";
-let level = (() => {
-  try {
-    const v = localStorage.getItem(LEVEL_KEY);
-    return v !== null && MUSIC_LEVELS[v] ? Number(v) : 2;
-  } catch { return 2; }
-})();
+const FULL = 0.2; // độ to thật khi kéo hết cỡ
+const VOL_KEY = "skywar_music_vol";
+let volume = readVolume(VOL_KEY, () => MUSIC_LEVELS[localStorage.getItem("skywar_music") ?? 2]?.vol ?? VOL_DEFAULT); // bản cũ lưu số thứ tự mức
 
 let want = null;    // { track, rate, tense, quiet } hoặc null = không có nhạc
 let deck = null;    // bài đang phát: { track, src, gain }
 let loading = null; // tên bài đang tải
 let retryAt = 0;
 
-const audible = () => !!want && level > 0 && !isMuted() && !document.hidden;
+const audible = () => !!want && volume > 0 && !document.hidden;
 
 function stopDeck(a) {
   const { src, gain } = deck;
@@ -79,13 +75,13 @@ function update() {
   if (!deck && !audible()) return;
   const a = audioContext();
   if (!a) return;
-  if (deck && (deck.track !== want?.track || level === 0)) stopDeck(a);
+  if (deck && (deck.track !== want?.track || volume === 0)) stopDeck(a);
   if (!deck) {
     if (audible() && !loading && Date.now() > retryAt) load(a, want.track);
     return;
   }
   const t = a.currentTime;
-  deck.gain.gain.setTargetAtTime(audible() ? MUSIC_LEVELS[level].gain * (want.quiet ? 0.45 : 1) : 0, t, FADE / 3);
+  deck.gain.gain.setTargetAtTime(audible() ? (volume / 100) * FULL * (want.quiet ? 0.45 : 1) : 0, t, FADE / 3);
   deck.src.playbackRate.setTargetAtTime((want.rate ?? 1) * (want.tense ? TENSE_RATE : 1), t, 0.5);
 }
 
@@ -93,15 +89,18 @@ function update() {
 export function playMusic(next) { want = next; update(); }
 /** Chỉnh bài đang phát: tense = dồn dập hơn, quiet = nhỏ lại */
 export function tuneMusic(patch) { if (want) { want = { ...want, ...patch }; update(); } }
-/** Gọi sau khi bật/tắt toàn bộ âm thanh */
-export const refreshMusic = update;
-
-export const musicLevel = () => level;
-export function nextMusicLevel() {
-  level = (level + 1) % MUSIC_LEVELS.length;
-  try { localStorage.setItem(LEVEL_KEY, String(level)); } catch { /* ignore */ }
+export const musicVolume = () => volume;
+export function setMusicVolume(v) {
+  volume = cleanVolume(v);
+  try { localStorage.setItem(VOL_KEY, String(volume)); } catch { /* ignore */ }
   update();
-  return level;
+}
+/** Mức có sẵn gần nhất (0–3); đang kêu dù rất nhỏ thì không tính là Tắt */
+export const musicLevel = () => (volume === 0 ? 0 : volume <= 37 ? 1 : volume <= 70 ? 2 : 3);
+export function nextMusicLevel() {
+  const next = (musicLevel() + 1) % MUSIC_LEVELS.length;
+  setMusicVolume(MUSIC_LEVELS[next].vol);
+  return next;
 }
 
 // trình duyệt chỉ cho phát tiếng sau khi người chơi bấm gì đó; chuyển sang tab khác thì nhạc lặng đi

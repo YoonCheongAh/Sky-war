@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<title>Nghe thử tiếng bắn</title>
+<!-- Nghe thử tiếng bắn 7 sơn sử thi bằng đúng bộ phát của game. Chạy `npm run dev`, mở /tools/shot-sounds.html -->
+<style>
+  body { font: 17px/1.5 system-ui, sans-serif; background: #1d2230; color: #eef; max-width: 860px; margin: 32px auto; padding: 0 16px; }
+  h1 { font-size: 26px; margin: 0 0 4px; } p { margin: 0 0 20px; color: #b9c2d6; }
+  .bar { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; background: #283044; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; }
+  .row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid #394259; }
+  .row b { display: block; } .row span { color: #b9c2d6; font-size: 15px; }
+  button, select { font: inherit; padding: 8px 14px; border-radius: 6px; border: 0; cursor: pointer; background: #f2b33d; color: #1d2230; }
+  button.alt { background: #46526f; color: #fff; } button:hover { filter: brightness(1.12); } :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  @media (max-width: 720px) { .row { grid-template-columns: 1fr 1fr; } .row > div { grid-column: 1 / -1; } }
+</style>
+<h1>Nghe thử tiếng bắn</h1>
+<p>Dùng đúng bộ phát trong game. Đuôi dài (sấm, tiếng rên, đồng xu…) chỉ vang sau khi ngừng bắn.</p>
+<div class="bar">
+  <label>Nhịp bắn <select id="gap">
+    <option value="667">Hạng nặng (0,67 giây)</option><option value="500">Cân bằng (0,5 giây)</option><option value="357" selected>Cơ động (0,36 giây)</option>
+    <option value="200">Cân bằng + bắn nhanh (0,2 giây)</option><option value="143">Cơ động + bắn nhanh (0,14 giây)</option></select></label>
+  <label>Âm lượng <input id="vol" type="range" min="0" max="100" value="50"></label>
+  <button class="alt" id="stop">Dừng</button>
+</div>
+<div id="list"></div>
+<script type="module">
+  import { createGun, softLimit, warmGun, loadSamples } from "/src/SkyWar/skyWarShotPlayer.js";
+  const LIST = [
+    ["gold", "Hoàng kim", "Âm dựng · Cạch → bùm trống đồng → mặt đồng ngân"], ["thunder", "Lôi điểu", "File của bạn (electric bird)"], ["ghost", "Bóng ma", "File của bạn (ghost)"],
+    ["dragon", "Rồng lửa", "File của bạn (fire dragon)"], ["crystal", "Pha lê", "Âm dựng · Keng, mảnh vụn rơi"], ["samurai", "Võ sĩ", "Âm dựng · Xoẹt, thép ngân"], ["manta", "Vực sâu", "Âm dựng · Nước đẩy, bọt nổi"],
+  ];
+  const $ = id => document.getElementById(id);
+  let a, bus, timers = [], guns = {};
+  const start = () => {
+    if (!a) {
+      a = new AudioContext(); bus = a.createGain();
+      const lim = softLimit(a); bus.connect(lim.input); lim.output.connect(a.destination);
+      LIST.forEach(([id], i) => setTimeout(() => warmGun(a, id), i * 500));
+      window.audio = { a, output: lim.output }; // cho kịch bản đo
+    }
+    a.resume(); bus.gain.value = $("vol").value / 50;
+  };
+  const stop = () => { timers.forEach(clearTimeout); timers = []; };
+  const gunOf = k => (guns[k] ??= createGun(a, bus));
+  const later = (f, ms) => timers.push(setTimeout(f, ms));
+  const burst = (id, key, n, off = 0) => {
+    const ms = +$("gap").value, g = gunOf(key);
+    for (let i = 0; i < n; i++) later(() => g.shoot(id, { gap: ms / 1000, held: true }), off + i * ms);
+    later(() => g.release(), off + (n - 1) * ms + 60);
+  };
+  const button = (id, text, cls, f) => { const b = document.createElement("button"); b.textContent = text; b.className = cls; b.onclick = async () => { stop(); start(); await loadSamples(a, id); f(); }; return b; };
+  for (const [id, name, note] of LIST) {
+    const row = document.createElement("div"), label = document.createElement("div");
+    row.className = "row"; row.dataset.id = id;
+    label.innerHTML = `<b>${name}</b><span>${note}</span>`;
+    row.append(label, button(id, "Bắn 1 phát", "", () => gunOf(id).shoot(id)), button(id, "Bắn liên tục 10 phát", "", () => burst(id, id, 10)),
+      button(id, "4 xe cùng bắn", "alt", () => { for (let k = 0; k < 4; k++) burst(id, `${id}${k}`, 10, k * 37); }));
+    $("list").append(row);
+  }
+  $("vol").oninput = () => { if (bus) bus.gain.value = $("vol").value / 50; };
+  $("stop").onclick = stop;
+</script>
+</html>

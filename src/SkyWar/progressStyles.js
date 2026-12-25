@@ -567,6 +567,7 @@ button.sw-slot-box{border-style:solid;border-color:var(--ink);background:var(--w
 .sw-dtest-slot em{grid-column:1 / -1;font-style:normal;color:var(--faint);font-size:16px;}
 .sw-dtest-slot.on{border-color:var(--acc);}
 .sw-dtest-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;}
+.sw-dtest-grid.cos{grid-template-columns:repeat(10,minmax(0,1fr));}
 .sw-dtest-pick{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;font:inherit;font-size:16px;line-height:1.05;color:var(--text);
   background:var(--well);border:3px solid var(--ink);cursor:pointer;min-height:72px;}
 .sw-dtest-pick span{text-align:center;}

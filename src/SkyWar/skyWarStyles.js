@@ -288,15 +288,19 @@ export const GAME_STYLES = `
 .sw-card-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px;}
 
 /* Menu trong trận */
-.sw-shell .sw-gmenu{width:640px;display:flex;flex-direction:column;gap:10px;}
+.sw-shell .sw-modal.sw-gmenu{width:640px;display:flex;flex-direction:column;gap:10px;}
 .sw-shell .sw-gmenu h2{margin-bottom:4px;}
 .sw-gmenu-note{margin:0;padding:6px 10px;background:var(--well);border-left:6px solid var(--acc);font-size:var(--fs-s);color:var(--dim);line-height:1.15;}
 .sw-gmenu-row{display:flex;gap:8px;}
 .sw-gmenu-row > .sw-btn{flex:1;}
-.sw-gmenu-sound{align-items:center;padding:6px 0;border-top:3px dashed var(--line);border-bottom:3px dashed var(--line);}
-.sw-gmenu-sound > span{color:var(--dim);margin-right:auto;}
-.sw-gmenu .sw-drops{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
-.sw-shell .sw-gmenu .sw-drops .sw-btn{justify-content:flex-start;gap:3px;font-size:var(--fs-xs);padding:4px 4px;white-space:nowrap;overflow:hidden;}
+.sw-vols{display:flex;flex-direction:column;gap:4px;padding:6px 0;border-top:3px dashed var(--line);border-bottom:3px dashed var(--line);}
+.sw-vol{display:grid;grid-template-columns:auto 92px 1fr 56px;align-items:center;gap:10px;}
+.sw-vol label{color:var(--text);}
+.sw-vol output{text-align:right;color:var(--acc);} /* rộng cố định: 5% hay 100% thanh kéo cũng không xê dịch */
+.sw-vol .sw-field-row input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--acc) var(--v),var(--ink) var(--v));}
+.sw-vol .sw-field-row input[type=range]::-moz-range-progress{height:10px;background:var(--acc);}
+.sw-gmenu .sw-drops{margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;}
+.sw-shell .sw-gmenu .sw-drops .sw-btn{justify-content:flex-start;gap:2px;font-size:var(--fs-xs);padding:4px 1px;white-space:nowrap;overflow:hidden;}
 .sw-gmenu .sw-drops kbd{min-width:20px;padding:0 3px 1px;font-size:14px;}
 .sw-shell .sw-btn.sw-btn-danger{background:var(--bad);}
 .sw-shell .sw-btn.sw-btn-danger:hover:not(:disabled){background:var(--err);}

@@ -12,6 +12,7 @@ import { skinIcon, skinScale, trailIcon, drawCosPreview } from "../skyWarCosArt"
 import { drawPlane } from "../skyWarEngine";
 import { KINDS } from "../skyWarTeams";
 import { loadShipLocal } from "../skyWarConfig";
+import { sfx } from "../skyWarSound";
 import { stageLabel } from "../skyWarExpedition.js";
 import { LockIcon } from "../hub/HubIsland";
 import { Coin } from "./HelperUpgrade";
@@ -149,7 +150,7 @@ export default function CosmeticBay({ quick = false, ship: ship0 = null }) {
             const has = own.includes(x.id), lock = lockOf(x);
             return (
               <button key={x.id} type="button" className={`sw-wear-card r-${x.rarity}${focusId === x.id ? " sel" : ""}${has ? "" : " not"}`}
-                aria-pressed={focusId === x.id} onClick={() => { setFocus(x.id); setMsg(null); }}
+                aria-pressed={focusId === x.id} onClick={() => { setFocus(x.id); setMsg(null); if (EPICS[x.id]) sfx.shoot(x.id); }}
                 aria-label={`${x.name}, ${COS_RARITIES[x.rarity].name}, ${has ? "đã có" : lock ? `khoá, hạ trùm ải ${stageLabel(lock)} để mở` : `${vn(x.gold)} vàng`}${worn === x.id ? ", đang mặc" : ""}`}>
                 <img src={tab === "skin" ? skinIcon(ship, x.id) : trailIcon(x.id)} alt="" width={64} height={64} style={{ imageRendering: rendering(x.id) }} />
                 <b>{x.name}</b>
