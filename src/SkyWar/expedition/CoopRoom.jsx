@@ -13,7 +13,7 @@ import { SEA } from "../hub/hubMap";
 import SkyWarGame from "../SkyWarGame";
 import PixelSprite from "../PixelSprite";
 import Modal from "../hub/Modal";
-import CosmeticBay, { ShipLook } from "../shop/CosmeticBay";
+import CosmeticBay, { ShipLook, SkinDropRow, SkinGot } from "../shop/CosmeticBay";
 import UserAvatar from "../../components/UserAvatar";
 import { TrophyIcon } from "../SkyWarArt";
 import { MATCH_SAFE } from "../matchSafe";
@@ -108,6 +108,7 @@ function CoopResult({ sky, players, myRole, isHost, onLeave, roomId }) {
                   {mine.up > 0 && <strong>Lên cấp {mine.level}!</strong>}
                 </>
               )}
+            <SkinGot id={mine?.skin} />
             <QuestGain q={mine?.q} />
           </div>
         )}
@@ -244,6 +245,7 @@ export default function CoopRoom({ roomId, myRole, onExit }) {
             <ul className="sw-exloot" aria-label="Quái rơi">
               <li className="scrap"><Scrap size={3} /><span>Mảnh sắt</span><em>Phổ thông</em><b className="sw-num">{loot.scrap.lo}+</b></li>
               <li className="shard"><Shard size={3} /><span>Mảnh trợ thủ</span><em>Hiếm</em><b className="sw-num">{loot.shards.sure ? `${loot.shards.sure}+` : `${loot.shards.chance}%`}</b></li>
+              <SkinDropRow n={n} user={user} />
             </ul>
           </section>
           <section className="sw-coop-seats" aria-label="Nhóm">

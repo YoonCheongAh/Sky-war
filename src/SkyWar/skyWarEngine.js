@@ -5,13 +5,13 @@
    Bản đồ nằm ở skyWarMaps.js, sprite ở skyWarSprites.js.
 ───────────────────────────────────────────── */
 import { hash, paintPeaks } from "./skyWarPeaks";
-import { PX, SHIP_FIT, makeCanvas, cached, sprite, silhouette, fromRows } from "./skyWarSprites";
+import { PX, makeCanvas, cached, sprite, silhouette, fromRows } from "./skyWarSprites";
 import { paintTerrain } from "./skyWarTerrain";
 import { EMOTE_COLORS, emoteOf } from "./skyWarEmotes";
 import { paintCity } from "./skyWarCity";
 import { drawScene } from "./skyWarAmbient";
 import { W, H, MAX_HP, SHIELD_R, ITEM_TYPES } from "./skyWarPhysics.js";
-import { skinImg, skinAlpha, auraImg, AURA_SIZE, pushTail, drawCosTrail, drawCosBullet } from "./skyWarCosArt";
+import { skinImg, skinAlpha, skinScale, skinTint, auraImg, auraGrow, pushTail, drawCosTrail, drawCosBullet } from "./skyWarCosArt";
 
 // luật vật lý nằm ở skyWarPhysics.js (máy chủ dùng chung); xuất lại để chỗ cũ vẫn import từ đây
 export * from "./skyWarPhysics.js";
@@ -209,9 +209,9 @@ export function drawTrail(g, p, rgb) {
   });
 }
 
-/** grow: ảnh to hơn khung 32×32 bao nhiêu lần (quầng màu) */
-function blitShip(g, img, x, y, a, ship, grow = 1) {
-  const k = 32 * SHIP_FIT[ship % 12] * grow;
+/** size: ảnh to gấp bao nhiêu lần khung 64 đơn vị của sprite */
+function blitShip(g, img, x, y, a, size) {
+  const k = 32 * size;
   g.save();
   g.translate(x, y);
   g.rotate(a + Math.PI / 2); // sprite gốc hướng lên
@@ -220,34 +220,34 @@ function blitShip(g, img, x, y, a, ship, grow = 1) {
 }
 
 /** Bóng máy bay trên mặt đất, lệch xuống phải cho cảm giác độ cao */
-export function drawShadow(g, p, colors, alpha = 1) {
+export function drawShadow(g, p, colors, alpha = 1, t = 0) {
   g.globalAlpha = 0.25 * alpha;
-  blitShip(g, silhouette("ship", colors.ship, "#141830"), p.x + 14, p.y + 20, p.a, colors.ship);
+  blitShip(g, skinTint(colors.ship, colors.skin, t, "#141830"), p.x + 14, p.y + 20, p.a, skinScale(colors.ship, colors.skin));
   g.globalAlpha = 1;
 }
 
 /** alpha = độ rõ khi tàng hình (0 = mất hẳn, chỉ lộ ra lúc nháy trắng vì trúng đòn) */
 export function drawPlane(g, p, colors, t, alpha = 1) {
-  const skin = colors.skin && skinImg(colors.ship, colors.skin, t);
+  const skin = colors.skin && skinImg(colors.ship, colors.skin, t), size = skinScale(colors.ship, colors.skin);
   if (alpha > 0 && skin) {
     // mặc trang phục: bộ sơn giữ nguyên màu; trận đông người thêm viền màu phe mảnh ngoài thân.
     // Thiếu màu thì không vẽ viền (canvas sẽ tô đen: lỗi viền đen ở khung xem trước cửa hàng)
     if (colors.aura && colors.body) {
       g.globalAlpha = alpha;
-      blitShip(g, auraImg(colors.ship, colors.body), p.x, p.y, p.a, colors.ship, AURA_SIZE / 32);
+      blitShip(g, auraImg(colors.ship, colors.skin, t, colors.body), p.x, p.y, p.a, size * auraGrow(colors.skin));
     }
     g.globalAlpha = alpha * skinAlpha(colors.skin, t);
-    blitShip(g, skin, p.x, p.y, p.a, colors.ship);
+    blitShip(g, skin, p.x, p.y, p.a, size);
     g.globalAlpha = 1;
   } else if (alpha > 0) {
     g.globalAlpha = alpha;
-    blitShip(g, sprite("ship", colors.ship), p.x, p.y, p.a, colors.ship);
+    blitShip(g, sprite("ship", colors.ship), p.x, p.y, p.a, size);
     g.globalAlpha = 1;
   }
   // nháy trắng khi trúng đạn
   if (p.flash > 0) {
     g.globalAlpha = Math.min(1, p.flash) * 0.9;
-    blitShip(g, silhouette("ship", colors.ship, "#ffffff"), p.x, p.y, p.a, colors.ship);
+    blitShip(g, skinTint(colors.ship, colors.skin, t, "#ffffff"), p.x, p.y, p.a, size);
     g.globalAlpha = 1;
   }
   // khiên: p.sh = độ bền còn lại (0..1), khiên yếu thì mờ dần

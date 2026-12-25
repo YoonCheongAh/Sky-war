@@ -22,7 +22,7 @@ import {
 import { HelperFace, Scrap, Shard, Wallet } from "../shop/HelperArt";
 import HelperBay from "../shop/HelperBay";
 import Modal from "../hub/Modal";
-import CosmeticBay from "../shop/CosmeticBay";
+import CosmeticBay, { SkinDropRow, SkinGot } from "../shop/CosmeticBay";
 import { FoeLibrary, WaveInfo, BookIcon, InfoIcon } from "./FoeBook";
 import { createExpRoom, joinSkyRoom, leaveSkyRoom } from "../skyWarService";
 import CoopRoom from "./CoopRoom";
@@ -231,6 +231,7 @@ function StageDetail({ n, cleared, user, ship, onShip, onGo, onBay, onCos, onWav
             <Shard size={3} /><span>Mảnh trợ thủ</span><em>Hiếm</em>
             <b className="sw-num">{loot.shards.sure ? `${loot.shards.sure}${loot.shards.chance ? ` + ${loot.shards.chance}%` : ""}` : `${loot.shards.chance}%`}</b>
           </li>
+          <SkinDropRow n={n} user={user} />
         </ul>
       )}
       <h3 className="sw-room-h sw-exship-h">Máy bay<button type="button" className="sw-btn" onClick={onCos} title="Đổi sơn và vệt bay (chỉ đồ đã mua)">Trang phục</button></h3>
@@ -279,6 +280,7 @@ function ResultCard({ n, result, onNext, onRetry, onMap }) {
                   {reward.up > 0 && <strong>Lên cấp {reward.level}!</strong>}
                 </>
               ))}
+            <SkinGot id={reward?.skin} />
             <QuestGain q={reward?.q} />
           </div>
         )}

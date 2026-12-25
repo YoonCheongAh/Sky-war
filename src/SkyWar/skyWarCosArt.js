@@ -1,11 +1,14 @@
 /* ─────────────────────────────────────────────
    Sky War: vẽ trang phục (sơn) và vệt bay. Luật / giá ở skyWarCosmetics.js.
 
-   Sơn = tô lại bản xám của chính sprite máy bay (hàng 3–5 của bộ sprite) theo mức sáng từng điểm ảnh,
-   nên mọi kiểu máy bay đều mặc được. Bản tô dựng một lần rồi để trong bộ đệm; sơn động (Hoàng kim,
-   Bóng ma, Pha lê) có vài khung dựng sẵn. Vệt bay vẽ theo lịch sử đuôi p.tail (pushTrail ghi).
+   Sơn thường / hiếm = tô lại bản xám của chính sprite máy bay (hàng 3–5 của bộ sprite) theo mức sáng từng
+   điểm ảnh. Sơn sử thi có hình riêng cho từng kiểu máy bay, có chuyển động: cắt từ assets/epics.png
+   (loadEpics gọi lúc tải; hình vẽ bằng skyWarEpicArt.js, xuất bằng tools/bake-epics.mjs).
+   Vệt bay vẽ theo lịch sử đuôi p.tail (pushTrail ghi).
 ───────────────────────────────────────────── */
-import { sprite, cached, makeCanvas } from "./skyWarSprites";
+import { sprite, silhouette, cached, makeCanvas, SHIP_FIT } from "./skyWarSprites";
+import { EPICS, EPIC_IDS, EPIC_PX, EPIC_CELL } from "./skyWarCosmetics";
+import epicsUrl from "./assets/epics.png";
 import { colorOf } from "./skyWarTeams";
 
 const INK = "#1a1e2e";
@@ -14,98 +17,111 @@ const snap = v => Math.round(v / 2) * 2;
 
 /* Bảng màu 4 mức (tối → sáng) và hoa văn của từng bộ sơn */
 const SKIN_ART = {
-  desert: { pal: ["#6b4c2a", "#a9824d", "#d1ad6f", "#efd9a6"], camo: true, frames: 1 },
-  ice: { pal: ["#3f6fa8", "#7fb4e0", "#c4e4f7", "#f2fbff"], stripe: "#1e5f8f", frames: 1 },
-  gold: { pal: ["#7a4d00", "#c58a00", "#ffbd20", "#ffe39a"], shine: true, frames: 16, fps: 6 },
-  dragon: { pal: ["#5a1010", "#a02018", "#e04a20", "#ffb03a"], frames: 1 },
-  ghost: { pal: ["#1f5a55", "#3f9a8c", "#8fdcc8", "#e2fff6"], frames: 3, fps: 3 },
-  crystal: { pal: ["#1e5f8f", "#3fa4d8", "#9be0ff", "#effcff"], frames: 4, fps: 4 },
+  desert: { pal: ["#6b4c2a", "#a9824d", "#d1ad6f", "#efd9a6"], camo: true },
+  ice: { pal: ["#3f6fa8", "#7fb4e0", "#c4e4f7", "#f2fbff"], stripe: "#1e5f8f" },
 };
 
-function shapeOf(src) {
-  let y0 = 99, wy = 0, ww = -1, minx = 99;
-  for (let y = 0; y < 32; y++) {
-    let a = 99, b = -1;
-    for (let x = 0; x < 32; x++) if (src.data[(y * 32 + x) * 4 + 3]) { a = Math.min(a, x); b = x; }
-    if (b < 0) continue;
-    y0 = Math.min(y0, y);
-    if (b - a > ww) { ww = b - a; wy = y; }
-    minx = Math.min(minx, a);
-  }
-  return { y0, wy, minx, cx: 16 };
-}
-
-/** Tô lại một khung: trả về canvas 32×32 */
-function paintSkin(ship, id, f) {
+/** Tô lại sprite: trả về canvas 32×32 */
+function paintSkin(ship, id) {
   const art = SKIN_ART[id];
   const grey = sprite("ship", (ship % 12) + 12);
-  const src = grey.getContext("2d").getImageData(0, 0, 32, 32);
-  const lv = [...new Set(Array.from({ length: 1024 }, (_, i) => (src.data[i * 4 + 3] ? src.data[i * 4] : -1)).filter(v => v >= 0))].sort((a, b) => a - b);
-  const sh = shapeOf(src), pal = art.pal.map(hex), out = new ImageData(32, 32);
-  const has = (x, y) => x >= 0 && y >= 0 && x < 32 && y < 32 && src.data[(y * 32 + x) * 4 + 3] > 0;
-  const set = (x, y, c) => { if (!has(x, y)) return; const i = (y * 32 + x) * 4; out.data[i] = c[0]; out.data[i + 1] = c[1]; out.data[i + 2] = c[2]; out.data[i + 3] = 255; };
-  const t = f / Math.max(1, art.frames);
+  const src = grey.getContext("2d").getImageData(0, 0, 32, 32).data;
+  const lv = [...new Set(Array.from({ length: 1024 }, (_, i) => (src[i * 4 + 3] ? src[i * 4] : -1)).filter(v => v >= 0))].sort((a, b) => a - b);
+  const pal = art.pal.map(hex), out = new ImageData(32, 32);
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-    if (!has(x, y)) continue;
-    const r = lv.indexOf(src.data[(y * 32 + x) * 4]);
-    let j = r === 0 ? -1 : Math.min(3, Math.floor(((r - 1) / Math.max(1, lv.length - 1)) * 4)), c;
-    if (j < 0) c = hex(INK);
-    else {
+    const i = (y * 32 + x) * 4;
+    if (!src[i + 3]) continue;
+    const r = lv.indexOf(src[i]);
+    let j = r === 0 ? -1 : Math.min(3, Math.floor(((r - 1) / Math.max(1, lv.length - 1)) * 4)), c = hex(INK);
+    if (j >= 0) {
       const h = ((x >> 2) * 7 + (y >> 2) * 13 + ((x >> 3) ^ (y >> 3)) * 5) % 9;
       if (art.camo && j > 0 && j < 3 && h < 4) j = h < 2 ? j - 1 : j + 1;
-      if (id === "dragon" && y % 3 === 0 && (x + (y % 6 ? 0 : 2)) % 4 === 0) j = Math.max(0, j - 1);
-      if (id === "crystal") { if ((x + y) % 6 === 0) j = Math.min(3, j + 1); if ((x - y + 32) % 6 === 0) j = Math.max(0, j - 1); }
-      c = pal[j].slice();
-      if (art.stripe && (x === 15 || x === 16) && j > 0) c = hex(art.stripe);
-      if (art.shine) { const band = t * 70 - 20; if (Math.abs(x - y * 0.6 - band) < 2.2) c = [255, 255, 255]; }
+      c = art.stripe && (x === 15 || x === 16) && j > 0 ? hex(art.stripe) : pal[j];
     }
-    set(x, y, c);
+    out.data.set([...c, 255], i);
   }
-  const n0 = sh.y0, cx = sh.cx;
-  if (id === "dragon") { // sừng và mắt
-    const hc = hex("#ffb03a"), e = hex("#ffe066");
-    for (const [x, y] of [[cx - 3, n0 + 1], [cx - 4, n0], [cx + 2, n0 + 1], [cx + 3, n0]]) { const i = (y * 32 + x) * 4; if (y >= 0) { out.data[i] = hc[0]; out.data[i + 1] = hc[1]; out.data[i + 2] = hc[2]; out.data[i + 3] = 255; } }
-    set(cx - 2, n0 + 4, e); set(cx + 1, n0 + 4, e);
-  }
-  if (id === "ghost") { const e = hex(f % 3 ? "#ff5fc8" : "#ffd0ef"); set(cx - 2, n0 + 5, e); set(cx + 1, n0 + 5, e); }
-  if (id === "crystal") for (let s = 0; s < 3; s++) set((f * 7 + s * 11) % 32, (f * 5 + s * 13) % 32, [255, 255, 255]);
   const [c, g] = makeCanvas(32, 32);
   g.putImageData(out, 0, 0);
   return c;
 }
 
-/** Hình máy bay đã sơn (canvas 32×32) ở thời điểm t; null = không có bộ sơn này */
-export function skinImg(ship, id, t = 0) {
-  const art = SKIN_ART[id];
-  if (!art) return null;
-  const f = art.frames > 1 ? Math.floor(t * art.fps) % art.frames : 0;
-  return cached(`skin:${id}:${ship}:${f}`, () => paintSkin(ship, id, f));
+/* ── Sử thi: hình riêng ── */
+const epicKey = (id, kind, f) => `epic:${id}:${kind}:${f}`;
+/** Nạp tấm hình sử thi và cắt từng khung bỏ vào cache (gọi ở màn tải, trước khi có ai vẽ máy bay) */
+export async function loadEpics() {
+  const sheet = await createImageBitmap(await (await fetch(epicsUrl)).blob());
+  EPIC_IDS.forEach((id, n) => {
+    for (let kind = 0; kind < 3; kind++) for (let f = 0; f < EPICS[id].frames; f++) cached(epicKey(id, kind, f), () => {
+      const [c, g] = makeCanvas(EPIC_PX, EPIC_PX);
+      g.drawImage(sheet, -f * EPIC_PX, -(n * 3 + kind) * EPIC_PX);
+      return c;
+    });
+  });
 }
+const kindOfShip = ship => Math.floor((ship % 12) / 4);
+/** Mã cache của khung sử thi đang hiện ở thời điểm t; null = không phải sử thi */
+const epicAt = (ship, id, t) => (EPICS[id] ? epicKey(id, kindOfShip(ship), Math.floor(Math.max(0, t) * EPICS[id].fps) % EPICS[id].frames) : null);
 
-/** Viền màu người chơi / phe ôm ngoài dáng máy bay: một nét 1 điểm ảnh (bản phác thảo: "viền phe 1px").
-    Không đụng vào màu bộ sơn. Chỉ vẽ trong trận đông người (colors.aura, xem lookWear trong SkyWarGame).
-    Canvas 40×40 (dáng máy bay ở giữa, chừa 4 điểm mỗi bên) */
-export const AURA_SIZE = 40;
-export function auraImg(ship, color) {
-  return cached(`aura:${ship}:${color}`, () => {
-    const src = sprite("ship", ship).getContext("2d").getImageData(0, 0, 32, 32).data;
-    const solid = (x, y) => x >= 4 && y >= 4 && x < 36 && y < 36 && src[((y - 4) * 32 + x - 4) * 4 + 3] > 0;
-    const [c, g] = makeCanvas(AURA_SIZE, AURA_SIZE);
+/** Hình máy bay đang mặc bộ sơn ở thời điểm t; null = không có bộ sơn này */
+export function skinImg(ship, id, t = 0) {
+  const key = epicAt(ship, id, t);
+  if (key) return cached(key, () => makeCanvas(EPIC_PX, EPIC_PX)[0]); // đã cắt sẵn ở loadEpics
+  return SKIN_ART[id] ? cached(`skin:${id}:${ship}`, () => paintSkin(ship, id)) : null;
+}
+/** Hình đang mặc to gấp bao nhiêu lần khung 64 đơn vị của sprite */
+export const skinScale = (ship, id) => (EPICS[id] ? (EPIC_PX * EPIC_CELL) / 64 : SHIP_FIT[ship % 12]);
+
+/** Hình một màu theo đúng dáng đang mặc (bóng đổ, nháy trắng) */
+export function skinTint(ship, id, t, color) {
+  const key = epicAt(ship, id, t);
+  if (!key) return silhouette("ship", ship, color);
+  return cached(`${key}${color}`, () => {
+    const [c, g] = makeCanvas(EPIC_PX, EPIC_PX);
+    g.drawImage(skinImg(ship, id, t), 0, 0);
+    g.globalCompositeOperation = "source-in";
     g.fillStyle = color;
-    for (let y = 0; y < AURA_SIZE; y++) for (let x = 0; x < AURA_SIZE; x++) {
-      if (solid(x, y)) continue;
-      if (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1)) g.fillRect(x, y, 1, 1);
-    }
+    g.fillRect(0, 0, EPIC_PX, EPIC_PX);
     return c;
   });
 }
 
+/** Viền màu người chơi / phe ôm ngoài dáng máy bay: một nét dày 1 điểm ảnh của sprite (bản phác thảo: "viền phe 1px").
+    Điểm ảnh của hình sử thi nhỏ hơn (EPIC_CELL) nên viền 2 điểm mới dày bằng.
+    Không đụng vào màu bộ sơn. Chỉ vẽ trong trận đông người (colors.aura, xem lookWear trong SkyWarGame).
+    Cùng cỡ với hình đang mặc cộng AURA_PAD điểm mỗi bên */
+const AURA_PAD = 4;
+const RING1 = [[-1, 0], [1, 0], [0, -1], [0, 1]], RING2 = [...RING1, [-1, -1], [1, -1], [-1, 1], [1, 1], [-2, 0], [2, 0], [0, -2], [0, 2]];
+export function auraImg(ship, id, t, color) {
+  return cached(`aura:${epicAt(ship, id, t) ?? ship}:${color}`, () => {
+    const img = epicAt(ship, id, t) ? skinImg(ship, id, t) : sprite("ship", ship), n = img.width, N = n + AURA_PAD * 2;
+    const src = img.getContext("2d").getImageData(0, 0, n, n).data;
+    const on = (x, y) => x >= 0 && y >= 0 && x < n && y < n && src[(y * n + x) * 4 + 3] > 0;
+    // điểm lẻ (đuôi Bóng ma tan dần) không kéo viền theo
+    const solid = (x, y) => on(x, y) && on(x - 1, y) + on(x + 1, y) + on(x, y - 1) + on(x, y + 1) > 1;
+    const RING = EPICS[id] ? RING2 : RING1;
+    const [c, g] = makeCanvas(N, N);
+    g.fillStyle = color;
+    for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) {
+      const x = X - AURA_PAD, y = Y - AURA_PAD;
+      if (!on(x, y) && RING.some(([dx, dy]) => solid(x + dx, y + dy))) g.fillRect(X, Y, 1, 1);
+    }
+    return c;
+  });
+}
+/** Ảnh viền to hơn hình đang mặc bao nhiêu lần */
+export const auraGrow = id => { const n = EPICS[id] ? EPIC_PX : 32; return (n + AURA_PAD * 2) / n; };
+
 /** Độ rõ thêm của bộ sơn (Bóng ma chập chờn) */
 export const skinAlpha = (id, t) => (id === "ghost" ? 0.66 + Math.sin(t * 5) * 0.16 : 1);
 
-/** Ảnh đứng yên (dataURL) để làm ô trong cửa hàng */
+/** Ảnh đứng yên (dataURL) để làm ô trong cửa hàng. Sử thi phóng sẵn 4 lần: ô 48–64px không chia hết cho 52 điểm */
 export function skinIcon(ship, id) {
-  return cached(`skinicon:${id}:${ship}`, () => (id ? skinImg(ship, id, 0) : sprite("ship", ship)).toDataURL());
+  return cached(`skinicon:${id}:${ship}`, () => {
+    if (!EPICS[id]) return (id ? skinImg(ship, id) : sprite("ship", ship)).toDataURL();
+    const [c, g] = makeCanvas(EPIC_PX * 4, EPIC_PX * 4);
+    g.drawImage(skinImg(ship, id), 0, 0, c.width, c.height);
+    return c.toDataURL();
+  });
 }
 
 /* ── Vệt bay ── */
@@ -117,14 +133,36 @@ const TRAIL_ART = {
   stars: { flame: ["#ffbd20", "#ffffff"] },
 };
 
-/** Lịch sử đuôi (gọi kèm pushTrail): [x, y, hạt ngẫu nhiên] mới nhất ở cuối */
-export function pushTail(p, x, y) {
+/** Lịch sử đuôi (gọi kèm pushTrail): [x, y, hạt ngẫu nhiên, hướng vệt lúc đó] mới nhất ở cuối.
+    Hướng vệt = hướng di chuyển, không phải hướng mũi: bay ngang / lùi thì hai luồng vẫn tách nhau. Gần như đứng yên thì lấy hướng mũi */
+export function pushTail(p, x, y, dir = null) {
   p.tail = p.tail || [];
-  p.tail.push([x, y, Math.random()]);
+  const last = p.tail[p.tail.length - 1], dx = last ? x - last[0] : 0, dy = last ? y - last[1] : 0;
+  p.tail.push([x, y, Math.random(), dir ?? (Math.hypot(dx, dy) > 1.5 ? Math.atan2(dy, dx) : p.a)]);
   if (p.tail.length > 14) p.tail.shift();
 }
 
+const TRAIL_GAP = 14; // mỗi luồng cách trục thân bấy nhiêu
 function dot(g, x, y, s) { g.fillRect(snap(x) - s / 2, snap(y) - s / 2, s, s); }
+
+/** Một hạt của một luồng (side = -1 | 1). Vệt nào cũng hai luồng sau đôi cánh; hạt nhỏ hơn hồi một luồng để không rối */
+function drawPuff(g, id, x, y, nx, ny, side, i, age, sd, t, next) {
+  const at = (off, s) => dot(g, x + nx * off, y + ny * off, s);
+  const j = sd - 0.5;
+  if (id === "smoke") { g.fillStyle = "#ffffff"; at(side * (TRAIL_GAP + age * 4) + j * age * 8, 4 + 2 * Math.round(age * 3)); } // xoè nhẹ dần
+  else if (id === "fire") { g.fillStyle = age < 0.25 ? "#ffe066" : age < 0.5 ? "#ffbd20" : "#fc683b"; at(side * TRAIL_GAP + j * 4, age < 0.3 ? 6 : age < 0.75 ? 4 : 2); }
+  else if (id === "volt") { // hai tia giật đối xứng: nối liền tới điểm kế tiếp cho ra hình tia sét
+    const z = side * (TRAIL_GAP + (i % 2 ? 4 : -3)), z2 = side * (TRAIL_GAP + (i % 2 ? -3 : 4)), [x2, y2] = next ?? [x, y];
+    g.fillStyle = Math.floor(t * 12 + i) % 3 ? "#7fd0ff" : "#ffffff";
+    for (let k = 0; k < (next ? 4 : 1); k++) { const f = k / 4, off = z + (z2 - z) * f; dot(g, x + (x2 - x) * f + nx * off, y + (y2 - y) * f + ny * off, age < 0.6 ? 4 : 2); }
+  }
+  else if (id === "rainbow") { g.fillStyle = `hsl(${Math.round((t * 200 + i * 26) % 360)},90%,62%)`; at(side * TRAIL_GAP, 6); }
+  else if (id === "stars") {
+    g.fillStyle = Math.floor(t * 10 + i + side) % 3 ? "#ffe39a" : "#ffffff";
+    const s2 = (Math.floor(t * 8 + sd * 10) + (side > 0 ? 1 : 0)) % 2 ? 2 : 4, off = side * (TRAIL_GAP + j * 8), ox = snap(x + nx * off), oy = snap(y + ny * off);
+    g.fillRect(ox - s2, oy, s2 * 2 + 2, 2); g.fillRect(ox, oy - s2, 2, s2 * 2 + 2);
+  }
+}
 
 /** Vệt bay + lửa động cơ + hiệu ứng ngoài thân của bộ sơn (tàn lửa rồng, khói ma) */
 export function drawCosTrail(g, p, look, t, alpha = 1) {
@@ -137,15 +175,8 @@ export function drawCosTrail(g, p, look, t, alpha = 1) {
     const px = -ay, py = ax; // vuông góc hướng bay
     if (look.trail) {
       g.globalAlpha = alpha * (1 - age) * (look.trail === "smoke" ? 0.7 : 1);
-      if (look.trail === "smoke") { g.fillStyle = "#ffffff"; dot(g, x + px * (sd - 0.5) * age * 14, y + py * (sd - 0.5) * age * 14, 4 + 2 * Math.round(age * 5)); }
-      else if (look.trail === "fire") { g.fillStyle = age < 0.25 ? "#ffe066" : age < 0.5 ? "#ffbd20" : "#fc683b"; dot(g, x + px * (sd - 0.5) * 6, y + py * (sd - 0.5) * 6, 8 - 2 * Math.round(age * 3)); }
-      else if (look.trail === "volt") { const z = (i % 2 ? 1 : -1) * (4 + sd * 6); g.fillStyle = Math.floor(t * 12 + i) % 2 ? "#7fd0ff" : "#ffffff"; dot(g, x + px * z, y + py * z, 4); }
-      else if (look.trail === "rainbow") { g.fillStyle = `hsl(${Math.round((t * 200 + i * 26) % 360)},90%,62%)`; dot(g, x, y, 6); }
-      else if (look.trail === "stars") {
-        g.fillStyle = Math.floor(t * 10 + i) % 3 ? "#ffe39a" : "#ffffff";
-        const s2 = Math.floor(t * 8 + sd * 10) % 2 ? 2 : 4, ox = snap(x + px * (sd - 0.5) * 16), oy = snap(y + py * (sd - 0.5) * 16);
-        g.fillRect(ox - s2, oy, s2 * 2 + 2, 2); g.fillRect(ox, oy - s2, 2, s2 * 2 + 2);
-      }
+      const a = tr[i][3] ?? p.a, nx = -Math.sin(a), ny = Math.cos(a); // lệch theo hướng vệt lúc đó nên lượn vòng hai luồng vẫn song song
+      for (const side of [-1, 1]) drawPuff(g, look.trail, x, y, nx, ny, side, i, age, sd, t, tr[i + 1]);
     }
     if (look.skin === "dragon" && i % 2 === 0) { // tàn lửa bay lệch ra hai bên
       const off = (sd - 0.5) * (10 + age * 30);
@@ -162,7 +193,8 @@ export function drawCosTrail(g, p, look, t, alpha = 1) {
   if (look.trail) { // lửa động cơ phụt sau đuôi, chập chờn
     const [x, y] = tr[n - 1], L = 2 + (Math.floor(t * 20) % 3), fl = TRAIL_ART[look.trail].flame;
     g.globalAlpha = alpha;
-    for (let j = 0; j < L; j++) { g.fillStyle = j < 1 ? fl[1] : fl[0]; dot(g, x - ax * j * 4, y - ay * j * 4, j < 1 ? 4 : 6 - j); }
+    for (const off of [-TRAIL_GAP, TRAIL_GAP]) // mỗi luồng một ngọn lửa
+      for (let j = 0; j < L; j++) { g.fillStyle = j < 1 ? fl[1] : fl[0]; dot(g, x - ax * j * 4 - ay * off, y - ay * j * 4 + ax * off, j < 1 ? 4 : 6 - j); }
   }
   g.globalAlpha = 1;
 }
@@ -187,6 +219,18 @@ const SHOTS = {
   crystal: { c: { w: "#ffffff", a: "#d6f6ff", b: "#8fdcff", c: "#3fa4e8", d: "#2366b0" }, frames: [
     ["...oo...", "...oo...", "..owao..", "..owbo..", ".owabco.", ".owabco.", "owaabcco", ".oabcdo.", ".oabcdo.", "..obdo..", "..obdo..", "...oo...", "...a....", ".w......", "....b..."],
     ["...oo...", "...oo...", "..oawo..", "..oawo..", ".oaawbo.", ".oaabco.", "oaaawcco", ".oabcdo.", ".obbcdo.", "..obdo..", "..obdo..", "...oo...", "....b...", ".....w..", "...a...."],
+  ] },
+  samurai: { c: { w: "#ffffff", s: "#cfdcf0", d: "#7f90b4", g: "#ffc13a", k: "#2a2638", r: "#e23a34" }, frames: [
+    ["...oo...", "..owdo..", "..owdo..", ".owwsdo.", ".owwsdo.", "owwwsddo", ".owwsdo.", "..owdo..", "..oggo..", "...kk...", "...rr...", "...kk...", "...rr...", "..r..r..", ".r..r..."],
+    ["...oo...", "..owdo..", "..owdo..", ".owssdo.", ".owwsdo.", "owwwsddo", ".owwsdo.", "..owdo..", "..oggo..", "...kk...", "...rr...", "...kk...", "...rr...", "..r..r..", "...r..r."],
+  ] },
+  manta: { c: { w: "#ffffff", a: "#c8fff2", g: "#46f0dc", b: "#1f9fc0", d: "#2f49b8" }, frames: [
+    ["...oo...", "..oaao..", ".oawwao.", "oawwaago", "oawaaggo", "oaaaggbo", "oaagggbo", ".oggbbo.", "..obbo..", ".g.oo...", "...d..g.", "..g.....", ".....d..", "...g....", "........"],
+    ["...oo...", "..oaao..", ".oawwao.", "oawwaago", "oawaaggo", "oaaaggbo", "oaagggbo", ".oggbbo.", "..obbo..", "...oo.g.", ".g..d...", ".....g..", "..d.....", "....g...", "........"],
+  ] },
+  thunder: { c: { w: "#ffffff", y: "#ffe14d", r: "#ff9f1c", v: "#8a74f0" }, frames: [
+    ["...oo...", "..owyo..", ".owwyo..", ".owyro..", "owwyro..", "owwyyyo.", ".owwwyro", "..oowyro", "..owyro.", ".owyro..", ".oyro...", ".oro..v.", "..o.....", ".v......", "........"],
+    ["...oo...", "..oywo..", "..oywwo.", "..orywo.", "..orywwo", ".oyyywwo", "orywwwo.", "orywoo..", ".orywo..", "..orywo.", "...oryo.", ".v..oro.", ".....o..", "......v.", "........"],
   ] },
 };
 
@@ -226,9 +270,10 @@ export function trailIcon(id) {
 export function drawCosPreview(g, w, h, ship, look, t, dt, st, drawPlane) {
   g.clearRect(0, 0, w, h);
   const x = w / 2 + Math.sin(t * 1.3) * w * 0.12, y = h * (SHOTS[look.skin] ? 0.6 : 0.38);
-  st.tail = (st.tail || []).map(([tx, ty, sd]) => [tx, ty + 150 * dt, sd]);
+  st.a = -Math.PI / 2;
+  st.tail = (st.tail || []).map(([tx, ty, ...rest]) => [tx, ty + 150 * dt, ...rest]);
   st.acc = (st.acc || 0) + dt;
-  if (st.acc > 0.035) { st.acc = 0; pushTail(st, x, y + 26); }
+  if (st.acc > 0.035) { st.acc = 0; pushTail(st, x, y + 26, st.a); }
   const p = { x, y, a: -Math.PI / 2, tail: st.tail };
   drawCosTrail(g, p, look, t);
   if (SHOTS[look.skin]) { // sơn sử thi: bắn thử đạn riêng (màu viền lấy theo màu máy bay)

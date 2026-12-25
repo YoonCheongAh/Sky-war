@@ -15,7 +15,7 @@ import {
   SLOTS, TEAM_IDS, onlineRoles, teamInfo, lookIn, shipIn, sideOf, sameTeam, isAlly, spawnOf, randomSpawns, startProblem,
 } from "./skyWarTeams";
 import { planeCfg, activeHelpers, testGear } from "./skyWarHangar";
-import { lookCos } from "./skyWarCosmetics.js";
+import { lookCos, needAura } from "./skyWarCosmetics.js";
 
 /** Màu phe + trang phục đang mặc (gear.c) của một người; dùng lại một object cho mỗi bộ để khỏi tạo mỗi khung */
 const COS_LOOK = new Map();
@@ -23,8 +23,10 @@ function lookWear(sky, players, role) {
   const look = lookIn(sky, players, role);
   const c = lookCos(players?.[role]?.gear, look.ship);
   if (!c.skin && !c.trail) return look;
-  // viền màu phe quanh máy bay mặc sơn: chỉ trận từ 3 người (ngoài ải), lúc nhiều người có thể mặc cùng bộ
-  const aura = !sky?.exp && Object.keys(players ?? {}).length >= 3;
+  // viền màu quanh máy bay mặc sơn: trận từ 3 người (ngoài ải), hoặc có người khác mặc cùng bộ
+  const skins = {};
+  for (const r in players) skins[r] = lookCos(players[r]?.gear, shipIn(sky, players, r)).skin;
+  const aura = needAura(skins, role, !!sky?.exp);
   const k = `${look.ship}|${c.skin}|${c.trail}|${aura}`;
   let v = COS_LOOK.get(k);
   if (!v) COS_LOOK.set(k, v = { ...look, ...c, aura });
@@ -1326,7 +1328,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       const chased = me.alive && !vanished(me) && s.bullets.some(b => b.m && b.tg === myRole);
       if (replay === "play") drawReplay(g, s.replay, map, t, calm, () => sfx.explode());
       else {
-        for (const [p, col] of planes) if (seen(p) > 0) drawShadow(g, p, col, seen(p));
+        for (const [p, col] of planes) if (seen(p) > 0) drawShadow(g, p, col, seen(p), t);
         // quái tàng hình: mờ dần tới mất hẳn (d.vis), hiện lại dần khi hết
         for (const d of s.targets) {
           const goal = d.hidOn ? 0 : 1;

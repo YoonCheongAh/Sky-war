@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SKINS, TRAILS, COS_IDS, cosOf, cosPrice, cleanCosOwn, cleanCos, cosOfUser, lookCos, wearCos } from "../src/SkyWar/skyWarCosmetics.js";
+import { SKINS, TRAILS, COS_IDS, cosOf, cosPrice, cosLock, stageSkin, rollSkin, needAura, cleanCosOwn, cleanCos, cosOfUser, lookCos, wearCos } from "../src/SkyWar/skyWarCosmetics.js";
 import { gearOf, cleanGear, testGear, planeCfg } from "../src/SkyWar/skyWarHangar.js";
+import { stageOf } from "../src/SkyWar/skyWarExpedition.js";
 import { DEFAULT_CFG } from "../src/SkyWar/skyWarConfig.js";
 
-test("danh sách trang phục: 6 bộ sơn + 5 vệt bay đã duyệt, id không trùng, có giá", () => {
-  assert.deepEqual(SKINS.map(x => x.id), ["desert", "ice", "gold", "dragon", "ghost", "crystal"]);
+test("danh sách trang phục: 9 bộ sơn + 5 vệt bay đã duyệt, id không trùng, có giá", () => {
+  assert.deepEqual(SKINS.map(x => x.id), ["desert", "ice", "gold", "dragon", "ghost", "crystal", "samurai", "manta", "thunder"]);
   assert.deepEqual(TRAILS.map(x => x.id), ["smoke", "fire", "volt", "rainbow", "stars"]);
   assert.equal(new Set(COS_IDS).size, COS_IDS.length);
   for (const id of COS_IDS) assert.ok(cosPrice(id) > 0, id);
@@ -46,4 +47,29 @@ test("gear mang vào trận có trang phục, không đổi chỉ số", () => {
   assert.deepEqual(testGear(g, []).c, g.c);
   const bare = { ...g, c: undefined };
   assert.deepEqual(planeCfg(DEFAULT_CFG, 1, g), planeCfg(DEFAULT_CFG, 1, bare));
+});
+
+test("Rồng lửa: chỉ mua được sau khi hạ trùm chương 2, trùm rơi thẳng 10%", () => {
+  const it = cosOf("dragon");
+  assert.ok(stageOf(it.boss.stage).waves.join("").includes("Y")); // đúng ải có trùm Hoả Long
+  assert.equal(cosLock(it, 19), 20);
+  assert.equal(cosLock(it, undefined), 20);
+  assert.equal(cosLock(it, 20), null);
+  for (const x of [...SKINS, ...TRAILS]) if (x.id !== "dragon") assert.equal(cosLock(cosOf(x.id), 0), null, x.id);
+  assert.equal(stageSkin(20).id, "dragon");
+  assert.equal(stageSkin(10), null);
+  assert.equal(rollSkin(20, [], () => 0.0999), "dragon");
+  assert.equal(rollSkin(20, [], () => 0.1), null);
+  assert.equal(rollSkin(20, ["dragon"], () => 0), null); // có rồi thì không rơi nữa
+  assert.equal(rollSkin(19, [], () => 0), null);
+});
+
+test("viền màu: ngoài ải từ 3 người luôn có, còn lại chỉ khi trùng bộ", () => {
+  assert.equal(needAura({ a: "ice", b: "gold", c: null }, "a", false), true);
+  assert.equal(needAura({ a: "ice", b: "gold" }, "a", false), false);
+  assert.equal(needAura({ a: "ice", b: "ice" }, "a", false), true);
+  assert.equal(needAura({ a: null, b: null }, "a", false), false);
+  assert.equal(needAura({ a: "ice", b: "gold", c: "gold" }, "a", true), false);
+  assert.equal(needAura({ a: "ice", b: "gold", c: "gold" }, "b", true), true);
+  assert.equal(needAura({ a: "ice" }, "a", true), false);
 });

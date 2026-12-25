@@ -107,7 +107,7 @@ export function drawReplay(g, r, map, tnow, calm, onBoom) {
   const drones = {};
   for (const d of f.drones) (drones[d.own] ??= []).push(d);
   const droneAlpha = key => { const p = f.planes.find(q => q.key === key); return p ? alpha(p) : 0; };
-  for (const p of f.planes) drawShadow(g, p, p.col, alpha(p));
+  for (const p of f.planes) drawShadow(g, p, p.col, alpha(p), t);
   drawDroneShadows(g, drones, droneAlpha);
   for (const it of f.items) drawItem(g, it, t, f.now);
   for (const p of f.planes) drawPlaneTrail(g, p, p.col, map.theme.trail, t, alpha(p));

@@ -124,3 +124,47 @@ test("đổi mật khẩu thì vé cũ hết dùng được; đường dẫn h�
   const big = await call("POST", "/auth/login", { username: "x".repeat(20000) });
   assert.equal(big.status, 413);
 });
+
+test("Rồng lửa: chưa hạ trùm chương 2 thì không mua được; thắng trùm có lúc rơi thẳng, rơi rồi không rơi nữa", { skip }, async () => {
+  const reg = await call("POST", "/auth/register", { username: "rong", password: "matkhau-rong" });
+  const { ObjectId } = need("mongodb");
+  process.env.MONGODB_DB = DB; // gọi thẳng hàm phát thưởng (qua API thì bị chặn vì bấm dồn)
+  const { connectDb } = await import("../server/src/db.js");
+  const { finishRun, grantCoop } = await import("../server/src/progress.js");
+  const db = await connectDb(URI);
+  try {
+    const col = db.collection("users"), uid = reg.user.id, me = { _id: new ObjectId(uid) };
+    const own = async () => (await col.findOne(me)).cosOwn ?? [];
+    const at = (cleared, n = 0) => ({ cleared, day: new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), n });
+    await col.updateOne(me, { $set: { gold: 9000, exped: at(19) } });
+    const shut = await call("POST", "/cos/buy", { id: "dragon" }, reg.token);
+    assert.equal(shut.status, 403);
+    assert.match(shut.error, /2-10/);
+    assert.equal((await col.findOne(me)).gold, 9000);
+
+    const solo = async (cleared, n) => {
+      await col.updateOne(me, { $set: { exped: at(cleared, n), expRun: { id: "ve-thu", stage: 20, at: Date.now() - 20 * 60e3, ship: 4, loot: [] } } });
+      return (await finishRun(uid, { run: "ve-thu", stage: 20 })).reward.skin ?? null;
+    };
+    const coop = async (cleared, n) => {
+      await col.updateOne(me, { $set: { exped: at(cleared, n) } });
+      return (await grantCoop(uid, { stage: 20, loot: { scrap: 1, shards: 0 }, ship: 4 })).reward.skin ?? null;
+    };
+    for (const win of [solo, coop]) {
+      await col.updateOne(me, { $set: { cosOwn: [] } });
+      let got = null;
+      for (let k = 0; !got && k < 200; k++) { // 200 lần không rơi: xác suất dưới một phần tỉ
+        got = await win(19);
+        assert.deepEqual(await own(), got ? ["dragon"] : []); // báo rơi thì phải có trong tài khoản, và ngược lại
+      }
+      assert.equal(got, "dragon");
+      for (let i = 0; i < 40; i++) assert.equal(await win(20), null, "có rồi thì không rơi nữa");
+      await col.updateOne(me, { $set: { cosOwn: [] } });
+      for (let i = 0; i < 60; i++) assert.equal(await win(20, 20), null, "hết lượt thưởng trong ngày thì không rơi");
+    }
+    await new Promise(r => setTimeout(r, 1000));
+    const buy = await call("POST", "/cos/buy", { id: "dragon" }, reg.token);
+    assert.equal(buy.status, 200, buy.error);
+    assert.deepEqual(await own(), ["dragon"]);
+  } finally { await db.client.close(); }
+});

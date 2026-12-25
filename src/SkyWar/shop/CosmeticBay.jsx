@@ -7,16 +7,19 @@
 ───────────────────────────────────────────── */
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
-import { SKINS, TRAILS, COS_RARITIES, cosOf, cleanCos, cleanCosOwn, wearCos } from "../skyWarCosmetics.js";
-import { skinIcon, trailIcon, drawCosPreview } from "../skyWarCosArt";
+import { SKINS, TRAILS, EPICS, COS_RARITIES, cosOf, cosLock, stageSkin, cleanCos, cleanCosOwn, wearCos } from "../skyWarCosmetics.js";
+import { skinIcon, skinScale, trailIcon, drawCosPreview } from "../skyWarCosArt";
 import { drawPlane } from "../skyWarEngine";
 import { KINDS } from "../skyWarTeams";
 import { loadShipLocal } from "../skyWarConfig";
+import { stageLabel } from "../skyWarExpedition.js";
+import { LockIcon } from "../hub/HubIsland";
 import { Coin } from "./HelperUpgrade";
 import PixelSprite from "../PixelSprite";
-import { SHIP_FIT } from "../skyWarSprites";
 import { lookCos } from "../skyWarCosmetics.js";
 
+/** Ảnh sử thi phóng sẵn to hơn ô nên để trình duyệt thu mượt; ảnh sprite 32px thì giữ nét pixel */
+const rendering = skin => (EPICS[skin] ? "auto" : "pixelated");
 const vn = n => n.toLocaleString("vi-VN");
 
 /** Hình máy bay trong phòng chờ: mặc bộ sơn trong gear.c nếu có, không thì sprite gốc */
@@ -24,10 +27,30 @@ export function ShipLook({ ship, gear, scale = 2 }) {
   const skin = lookCos(gear, ship).skin;
   if (!skin) return <PixelSprite sheet="ship" i={ship} scale={scale} />;
   const s = 32 * scale;
-  return <img src={skinIcon(ship, skin)} alt="" aria-hidden="true" width={s} height={s} style={{ imageRendering: "pixelated", flex: "none", scale: SHIP_FIT[ship % 12] }} />;
+  return <img src={skinIcon(ship, skin)} alt="" aria-hidden="true" width={s} height={s} style={{ imageRendering: rendering(skin), flex: "none", scale: skinScale(ship, skin) }} />;
 }
 
-/** Máy bay mặc thử bay tại chỗ, vệt bay chạy xuống. Vẽ ở nửa cỡ rồi phóng 2 lần cho to, nét pixel */
+/** Dòng trong bảng ải: trùm ải này có thể rơi thẳng trang phục */
+export function SkinDropRow({ n, user }) {
+  const it = stageSkin(n);
+  if (!it) return null;
+  const has = cleanCosOwn(user?.cosOwn).includes(it.id);
+  return (
+    <li className="skin" title={`Mỗi lần thắng ải này có ${it.boss.drop * 100}% rơi thẳng trang phục. Qua ải rồi thì mua được ở Cửa hàng.`}>
+      <img src={skinIcon(4, it.id)} alt="" width={26} height={26} /><span>Trang phục {it.name}</span>
+      <b className="sw-num">{has ? <span className="sw-exloot-has">Đã có</span> : `${it.boss.drop * 100}%`}</b>
+    </li>
+  );
+}
+
+/** Dòng trong bảng kết quả ải: vừa rơi trang phục */
+export function SkinGot({ id }) {
+  const it = cosOf(id);
+  if (!it) return null;
+  return <div className="sw-exgot-skin"><img src={skinIcon(4, id)} alt="" width={56} height={56} /><span>Rơi trang phục <b>{it.name}</b>! Vào mục Trang phục để mặc.</span></div>;
+}
+
+/** Máy bay mặc thử bay tại chỗ, vệt bay chạy xuống. Phóng 2 lần so với trong trận: 1 điểm ảnh của sprite = 4px, của hình sử thi = 3px */
 export function CosPreview({ ship, skin, trail, w: W2 = 200, h: H2 = 240 }) {
   const w = W2 / 2, h = H2 / 2;
   const ref = useRef(null);
@@ -35,6 +58,7 @@ export function CosPreview({ ship, skin, trail, w: W2 = 200, h: H2 = 240 }) {
     const c = ref.current;
     if (!c) return undefined;
     const g = c.getContext("2d");
+    g.setTransform(2, 0, 0, 2, 0, 0);
     g.imageSmoothingEnabled = false;
     const look = { skin, trail }, st = {};
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -49,7 +73,7 @@ export function CosPreview({ ship, skin, trail, w: W2 = 200, h: H2 = 240 }) {
     raf = requestAnimationFrame(go);
     return () => cancelAnimationFrame(raf);
   }, [ship, skin, trail, w, h]);
-  return <canvas ref={ref} width={w} height={h} style={{ width: W2, height: H2 }} className="sw-wear-preview" aria-hidden="true" />;
+  return <canvas ref={ref} width={W2} height={H2} style={{ width: W2, height: H2 }} className="sw-wear-preview" aria-hidden="true" />;
 }
 
 export default function CosmeticBay({ quick = false, ship: ship0 = null }) {
@@ -80,6 +104,7 @@ export default function CosmeticBay({ quick = false, ship: ship0 = null }) {
   };
   const wear = it => run(() => saveCos(it ? wearCos(cos, it, kind) : (tab === "skin" ? wearCos(cos, { type: "skin", id: null }, kind) : { ...cos, t: null })),
     it ? `Đã mặc ${it.name}${it.type === "skin" ? ` cho máy bay ${KINDS[kind].name.toLowerCase()}` : ""}.` : "Đã về mặc định.");
+  const lockOf = it => (own.includes(it.id) ? null : cosLock(it, user?.exped?.cleared));
   const buy = it => {
     if ((user?.gold ?? 0) < it.gold) { setMsg({ text: `Còn thiếu ${vn(it.gold - (user?.gold ?? 0))} vàng để mua ${it.name}.`, bad: true }); return; }
     run(async () => { await buyCos(it.id); }, `Đã mua ${it.name}! Bấm "Mặc" để dùng ngay.`);
@@ -96,7 +121,7 @@ export default function CosmeticBay({ quick = false, ship: ship0 = null }) {
           {KINDS.map((k, i) => (
             <button key={k.name} type="button" className={`sw-wear-kind${i === kind ? " on" : ""}`} aria-pressed={i === kind}
               onClick={() => { setKind(i); setFocus(null); setMsg(null); }} title={`${k.name}: ${cosOf(cos.s[i])?.name ?? "Mặc định"}`}>
-              <img src={skinIcon(color + 4 * i, cos.s[i])} alt="" width={48} height={48} />
+              <img src={skinIcon(color + 4 * i, cos.s[i])} alt="" width={48} height={48} style={{ imageRendering: rendering(cos.s[i]) }} />
               <span>{k.name}</span>
             </button>
           ))}
@@ -121,15 +146,15 @@ export default function CosmeticBay({ quick = false, ship: ship0 = null }) {
             {!worn && <em className="sw-wing-tag">Đang mặc</em>}
           </button>
           {list.map(x => {
-            const has = own.includes(x.id);
+            const has = own.includes(x.id), lock = lockOf(x);
             return (
               <button key={x.id} type="button" className={`sw-wear-card r-${x.rarity}${focusId === x.id ? " sel" : ""}${has ? "" : " not"}`}
                 aria-pressed={focusId === x.id} onClick={() => { setFocus(x.id); setMsg(null); }}
-                aria-label={`${x.name}, ${COS_RARITIES[x.rarity].name}, ${has ? "đã có" : `${vn(x.gold)} vàng`}${worn === x.id ? ", đang mặc" : ""}`}>
-                <img src={tab === "skin" ? skinIcon(ship, x.id) : trailIcon(x.id)} alt="" width={64} height={64} />
+                aria-label={`${x.name}, ${COS_RARITIES[x.rarity].name}, ${has ? "đã có" : lock ? `khoá, hạ trùm ải ${stageLabel(lock)} để mở` : `${vn(x.gold)} vàng`}${worn === x.id ? ", đang mặc" : ""}`}>
+                <img src={tab === "skin" ? skinIcon(ship, x.id) : trailIcon(x.id)} alt="" width={64} height={64} style={{ imageRendering: rendering(x.id) }} />
                 <b>{x.name}</b>
                 <small className={`r-${x.rarity}`}>{COS_RARITIES[x.rarity].name}</small>
-                <span className="sw-wear-price">{has ? "Đã có" : <><Coin size={3} /> <span className="sw-num">{vn(x.gold)}</span></>}</span>
+                <span className="sw-wear-price">{has ? "Đã có" : lock ? <><LockIcon /> Trùm <span className="sw-num">{stageLabel(lock)}</span></> : <><Coin size={3} /> <span className="sw-num">{vn(x.gold)}</span></>}</span>
                 {worn === x.id && <em className="sw-wing-tag">Đang mặc</em>}
               </button>
             );
@@ -138,9 +163,10 @@ export default function CosmeticBay({ quick = false, ship: ship0 = null }) {
         </div>
         <div className="sw-wear-act">
           {shown ? <>
-            <div className="sw-wear-info"><b>{shown.name}</b><span>{shown.note}</span></div>
+            <div className="sw-wear-info"><b>{shown.name}</b><span>{lockOf(shown) ? `Hạ trùm ải ${stageLabel(lockOf(shown))} để mở mua. Mỗi lần thắng trùm còn có ${shown.boss.drop * 100}% rơi thẳng bộ này.` : shown.note}</span></div>
             {own.includes(shown.id)
               ? <button type="button" className="sw-btn sw-btn-primary" disabled={busy || worn === shown.id} onClick={() => wear(shown)}>{worn === shown.id ? "Đang mặc" : "Mặc"}</button>
+              : lockOf(shown) ? <button type="button" className="sw-btn" disabled><LockIcon /> Chưa mở</button>
               : !quick && <button type="button" className="sw-btn sw-btn-primary sw-btn-shine" disabled={busy} onClick={() => buy(shown)}>Mua · <Coin size={3} dark /> <span className="sw-num">{vn(shown.gold)}</span></button>}
           </> : focusId === noneId && worn
             ? <><div className="sw-wear-info"><b>Mặc định</b><span>{tab === "skin" ? "Về màu phe gốc." : "Về vệt khí trắng gốc."}</span></div>

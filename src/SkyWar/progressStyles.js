@@ -223,6 +223,9 @@ button.sw-slot-box{border-style:solid;border-color:var(--ink);background:var(--w
 .sw-exloot em{display:none;}
 .sw-exloot b{margin-left:auto;font-weight:400;font-size:var(--fs-m);color:var(--text);}
 .sw-exloot li.shard b{color:var(--zone-lt);}
+.sw-exloot li.skin{grid-column:1/-1;border-left-color:var(--r-epic);}
+.sw-exloot li.skin b{color:var(--r-epic);}
+.sw-exloot-has{font-family:var(--font-ui);font-size:var(--fs-xs);color:var(--ok-lt);}
 .sw-exgot-loot{display:inline-flex;align-items:center;gap:6px;color:var(--text);}
 .sw-exgot-loot.shard{color:var(--zone-lt);}
 .sw-exside .sw-btn-block{margin-top:auto;}
@@ -232,6 +235,8 @@ button.sw-slot-box{border-style:solid;border-color:var(--ink);background:var(--w
 .sw-exresult .sw-exvote{display:grid;place-items:center;width:520px;max-width:100%;min-height:2.6em;margin:0 auto;} /* chừa sẵn 2 dòng: ai chọn gì thay đổi thì nút không nhảy chỗ */
 .sw-exgot{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 18px;margin:6px 0 12px;padding:10px 14px;background:var(--ink);min-height:52px;}
 .sw-exgot em{font-style:normal;padding:0 8px;background:var(--acc);color:var(--ink);font-size:var(--fs-xs);}
+.sw-exgot-skin{flex-basis:100%;display:flex;align-items:center;justify-content:center;gap:10px;color:var(--text);}
+.sw-exgot .sw-exgot-skin b{display:inline;font-size:inherit;color:var(--r-epic);}
 .sw-exgot strong{font-weight:400;color:var(--ok-lt);font-family:var(--font-title-num);font-size:26px;}
 .sw-exerr{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:31;}
 

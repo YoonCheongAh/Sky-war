@@ -19,6 +19,7 @@ import { MAP_IDS, getMap } from "./skyWarMaps";
 import { drawMap } from "./skyWarEngine";
 import { prebuild } from "./skyWarPrebuild";
 import { warmVents } from "./skyWarHazardArt";
+import { loadEpics } from "./skyWarCosArt";
 import { loadBosses, warmBosses } from "./skyWarFoeArt";
 import { makeCanvas } from "./skyWarSprites";
 import { W, H } from "./skyWarPhysics";
@@ -68,7 +69,7 @@ function useAssets(sceneUp) {
     const built = prebuild(["hub", ...MAP_IDS]); // luồng nền dựng song song, từng bước dưới chỉ chờ rồi nhận
     const steps = [
       step("Đang tải phông chữ…", () => Promise.race([loadAllFonts(), new Promise(r => setTimeout(r, 3000))]).catch(() => {})),
-      step("Đang tải máy bay…", loadSprites),
+      step("Đang tải máy bay…", () => Promise.all([loadSprites(), loadEpics()])),
       step("Đang dựng đảo…", async () => { await built.hub; prepareHub(); }),
       // mới: vẽ thử mỗi bản đồ trận một lần lên canvas phụ → nền, sóng biển, ánh nước... dựng sẵn hết
       // (mỗi bản đồ một nhịp cho trình duyệt thở) → vào trận không bị giật khung đầu

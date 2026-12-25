@@ -29,7 +29,7 @@ import { AuthError, getUser } from "./auth.js";
 import { addExp } from "../../src/SkyWar/skyWarProgress.js";
 import { helperOf, helperCost, cleanOwned, cleanEquip, rewardBonus, HELPER_MAX_LV, SLOT_LEVELS } from "../../src/SkyWar/skyWarHelpers.js";
 import { KINDS } from "../../src/SkyWar/skyWarTeams.js";
-import { cosOf, cleanCos, cleanCosOwn } from "../../src/SkyWar/skyWarCosmetics.js";
+import { cosOf, cleanCos, cleanCosOwn, cosLock, rollSkin } from "../../src/SkyWar/skyWarCosmetics.js";
 import { pvpReward, PVP_CAP } from "../../src/SkyWar/skyWarArena.js";
 import { RANK_MODES, RANK_START, rankRec } from "../../src/SkyWar/skyWarRank.js";
 import { questsFor, questEvent, questDef, swapQuest, stageEvent, allGot, rollChest } from "../../src/SkyWar/skyWarQuests.js";
@@ -41,7 +41,7 @@ import { pilotProblem, pilotKey } from "./auth.js";
 import { connsOf } from "./presence.js";
 import { gearOf, equipCap, activeHelpers, cleanPlanes, cleanAlloc, allocOk, planeUpCost, PLANE_MAX_LV } from "../../src/SkyWar/skyWarHangar.js";
 import {
-  stageOf, canPlay, stageReward, withBonus, stageMinMs, RUN_MAX_MS, REPLAY_CAP, vnDay, rollLoot, lootTotal,
+  stageOf, stageLabel, canPlay, stageReward, withBonus, stageMinMs, RUN_MAX_MS, REPLAY_CAP, vnDay, rollLoot, lootTotal,
 } from "../../src/SkyWar/skyWarExpedition.js";
 
 const vn = v => v.toLocaleString("vi-VN");
@@ -154,12 +154,14 @@ export async function levelPlane(uid, { kind } = {}) {
 
 /* ── Trang phục ── */
 
-/** Mua một trang phục / vệt bay (chỉ vàng, mua một lần) */
+/** Mua một trang phục / vệt bay (chỉ vàng, mua một lần); trang phục của trùm phải qua ải trùm đó trước */
 export async function buyCos(uid, { id } = {}) {
   const item = cosOf(id);
   if (!item) throw new AuthError(400, "Không có món này.");
   const u = await mustUser(uid);
   if (cleanCosOwn(u.cosOwn).includes(id)) throw new AuthError(400, `Bạn đã có ${item.name}.`);
+  const lock = cosLock(item, u.exped?.cleared);
+  if (lock) throw new AuthError(403, `Hạ trùm ải ${stageLabel(lock)} mới mua được ${item.name}.`);
   if ((u.gold ?? 0) < item.gold) throw new AuthError(400, `Chưa đủ vàng: cần ${vn(item.gold)} vàng.`);
   const res = await col().findOneAndUpdate(
     { _id: u._id, gold: { $gte: item.gold }, cosOwn: { $ne: id } },
@@ -236,7 +238,7 @@ export async function finishRun(uid, { run, stage } = {}, now = Date.now()) {
   return { user: q.length ? (await getUser(uid)) ?? res : res, reward: { ...pay.reward, q } };
 }
 
-/** Thưởng qua ải n của một tài khoản: lần đầu đủ, chơi lại giảm, hết lượt trong ngày thì không có gì */
+/** Thưởng qua ải n của một tài khoản: lần đầu đủ, chơi lại giảm, hết lượt trong ngày thì không có gì. Ải trùm có thể rơi thẳng trang phục (reward.skin) */
 function payout(u, n, now, ship, lootSum) {
   const cleared = u.exped?.cleared ?? 0;
   const first = n > cleared;
@@ -248,11 +250,12 @@ function payout(u, n, now, ship, lootSum) {
   const mul = expMul(u, now);
   const reward = { ...bonus, exp: bonus.exp * mul, ...(mul > 1 && bonus.exp ? { x2: true } : {}) };
   const loot = capped ? { scrap: 0, shards: 0 } : lootSum;
+  const skin = capped ? null : rollSkin(n, u.cosOwn);
   const lv = addExp(u.level ?? 1, u.exp ?? 0, reward.exp);
   const exped = { cleared: Math.max(cleared, n), day: today, n: used + (first || capped ? 0 : 1) };
   return {
-    update: { $inc: { gold: reward.gold, scrap: loot.scrap, shards: loot.shards }, $set: { level: lv.level, exp: lv.exp, exped } },
-    reward: { ...reward, ...loot, first, capped, up: lv.up, level: lv.level, left: Math.max(0, REPLAY_CAP - exped.n) },
+    update: { $inc: { gold: reward.gold, scrap: loot.scrap, shards: loot.shards }, $set: { level: lv.level, exp: lv.exp, exped }, ...(skin ? { $addToSet: { cosOwn: skin } } : {}) },
+    reward: { ...reward, ...loot, ...(skin ? { skin } : {}), first, capped, up: lv.up, level: lv.level, left: Math.max(0, REPLAY_CAP - exped.n) },
     cleared: exped.cleared,
   };
 }
