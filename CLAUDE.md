@@ -202,6 +202,12 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 - Lúc tải, `drawMap` vẽ thử mọi bản đồ lên canvas phụ để nền, sóng biển và ánh nước dựng sẵn (cache trong `mapLayer` / `skyWarAmbient`). Nhờ vậy vào trận không giật khung đầu.
 - Đo bằng Chrome headless qua CDP trên bản build (`vite preview`): 60 fps, CPU khoảng 6–12%. React render HUD khoảng 7–8 lần/giây, bình thường.
 
+## Mạng trong trận (27/12/2026, người dùng báo chơi với người khác hơi lag; không nâng gói Render được)
+- Người khác vẽ **lùi `VIEW_DELAY_MS` = 100 ms** và nội suy giữa hai mẫu thật (`skyWarInterp.js`: `pushSample` / `sampleAt`, test `tests/interp.test.js`), không đoán theo vận tốc nữa (quẹo gấp bị vọt quá rồi giật về). Mốc mẫu là `ts` = lúc máy chủ nhận vị trí (`q.stateAt` trong `snapshot`). Đệm theo ghế trong `trackRef`, đổi ván hoặc dịch chuyển xa (> 250 px) thì xoá đệm.
+- Bù trễ khi xét trúng: máy chủ lùi lịch sử `rtt/2 + VIEW_DELAY_MS` (`b.seen`, tối đa `MAX_SEEN_MS` = 300, `HIST_MS` 400 đủ chỗ).
+- Ô ping trên dải giữa HUD (`.sw-net`, chỉ online) + dòng "Mạng: ping · chập chờn · máy chủ" trong menu Esc. `netStats()` trong `skyWarNet.js`: chập chờn = max(lệch ping, gói trận về không đều `noteSnap`), máy chủ = `tickLag` (nhịp 30/giây bị trễ, gửi kèm `pong` từ `index.js`). Lý do: "Máy chủ đang quá tải" / "Mạng của bạn chập chờn" / "Ping cao".
+- `keepalive.yml` gọi `/health` 10 phút một lần để Render free không ngủ (750 giờ/tháng chỉ đủ một dịch vụ free chạy suốt). Render không có vùng Hồng Kông; Singapore là gần nhất.
+
 ## Chạy thử cục bộ
 1. MongoDB trong bộ nhớ (vd. `mongodb-memory-server`) ở cổng 27999.
 2. Server: `PORT=2599 MONGODB_URI=mongodb://127.0.0.1:27999/ MONGODB_DB=skywar JWT_SECRET=local-test-secret-0123456789abcdef node server/src/index.js`

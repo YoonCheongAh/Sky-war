@@ -29,10 +29,12 @@ import { newTally, bump, recordDeath } from "../../src/SkyWar/skyWarStats.js";
 import { EMOTES, EMOTE_GAP_MS } from "../../src/SkyWar/skyWarEmotes.js";
 import { coopSky, coopStart, coopPrep, coopTick, coopDeath, coopProblem, hitFoe, foeOf, foeHull, isFoeKey, nameIn, foesSnap, coopCfg } from "./coop.js";
 import { foeHidden, boomKids } from "../../src/SkyWar/skyWarBots.js";
+import { VIEW_DELAY_MS } from "../../src/SkyWar/skyWarInterp.js";
 
 export { COUNTDOWN_MS, RESTART_MS, ROUND_END_MS };
 
 const MAX_LAG_MS = 150;     // bù trễ mạng cho người bắn tối đa chừng này
+const MAX_SEEN_MS = 300;    // lùi lịch sử vị trí tối đa chừng này khi xét đạn trúng (trễ mạng + vẽ trễ VIEW_DELAY_MS)
 const SPEED_SLACK = 1.35;   // cho phép nhanh hơn chỉ số một chút vì gói tin đến không đều
 const PUSH_MS = 700;        // vừa bị đâm bật ra: được bay nhanh hơn trong lúc này
 const HIST_MS = 400;        // giữ lịch sử vị trí để bù trễ khi xét đạn trúng
@@ -314,7 +316,7 @@ export function onFire(room, role, m, now, lag) {
   for (const ang of angles) {
     const c = Math.cos(ang), s = Math.sin(ang), v = p.cfg.bulletSpeed;
     const mx = ox + c * MUZZLE, my = oy + s * MUZZLE;
-    const b = { id: ++room.bid, r: role, px: ox, py: oy, x: mx + c * v * age, y: my + s * v * age, a: ang, v, life: BULLET_LIFE - age, dmg: p.cfg.bulletDmg, lag };
+    const b = { id: ++room.bid, r: role, px: ox, py: oy, x: mx + c * v * age, y: my + s * v * age, a: ang, v, life: BULLET_LIFE - age, dmg: p.cfg.bulletDmg, lag, seen: lag + VIEW_DELAY_MS };
     room.bullets.push(b);
     room.broadcast({ t: "shot", r: role, x: r1(mx), y: r1(my), a: r3(ang), at: now - age * 1000, rd: room.sky.round, id: b.id }, role);
   }
@@ -486,7 +488,8 @@ function fight(room, now, dt) {
     const wall = pathBlocked(map, x0, y0, b.x, b.y);
     const x1 = wall?.x ?? b.x, y1 = wall?.y ?? b.y;
     const r = b.m ? MISSILE_R : BULLET_R;
-    const seenAt = now - Math.min(b.lag, MAX_LAG_MS); // người bắn nhìn thấy mục tiêu ở chỗ này
+    // người bắn nhìn thấy mục tiêu ở chỗ này: trễ mạng + trình duyệt vẽ người khác lùi lại VIEW_DELAY_MS (skyWarInterp.js)
+    const seenAt = now - Math.min(b.seen ?? b.lag, MAX_SEEN_MS);
     let gone = false;
     if (sky.phase === "fight") {
       for (const p of planes) {
@@ -535,6 +538,7 @@ export function snapshot(room, now) {
       x: r1(q.x), y: r1(q.y), vx: r1(q.vx), vy: r1(q.vy), a: r3(q.a), hp: Math.round(q.hp), al: q.alive ? 1 : 0,
       sh: shieldOn(q, now) ? Math.round((q.shieldHp / q.cfg.shieldHp) * 100) / 100 : 0,
       st: q.alive && stealthOn(q, now) ? 1 : 0, em: q.em?.k ?? 0, et: q.em?.t ?? 0, rd: sky.round, t: now,
+      ts: q.stateAt || now, // lúc máy chủ nhận vị trí này (trình duyệt nội suy theo mốc này)
     };
   }
   return p;

@@ -80,7 +80,7 @@ wss.on("connection", ws => {
     if (!m || typeof m.t !== "string") return;
     if (m.t === "ping") {
       if (typeof m.rtt === "number" && m.rtt >= 0 && m.rtt < 5000) conn.rtt = m.rtt;
-      conn.send({ t: "pong", c: m.c, s: Date.now() });
+      conn.send({ t: "pong", c: m.c, s: Date.now(), lag: Math.round(tickLag) });
       return;
     }
     if (m.t === "hello") {
@@ -114,7 +114,15 @@ setInterval(() => {
 wss.on("connection", ws => ws.on("pong", () => { ws.isDead = false; }));
 
 // một nhịp lỗi không được làm sập máy chủ (và mọi trận đang đánh)
-setInterval(() => { try { tickAll(); } catch (e) { logError("tick", e); } }, TICK_MS);
+// tickLag: nhịp máy chủ trễ bao nhiêu ms so với 30 lần/giây (máy gói miễn phí bị nghẽn CPU thì tăng),
+// gửi kèm pong để trình duyệt báo "máy chủ quá tải" thay vì đổ cho mạng người chơi
+let lastTick = Date.now(), tickLag = 0;
+setInterval(() => {
+  const t = Date.now();
+  tickLag = Math.max(t - lastTick - TICK_MS, tickLag * 0.98, 0);
+  lastTick = t;
+  try { tickAll(); } catch (e) { logError("tick", e); }
+}, TICK_MS);
 process.on("unhandledRejection", e => logError("promise", e));
 // lỗi không ai bắt: trạng thái có thể đã hỏng → ghi lại rồi thoát, Render tự chạy lại
 process.on("uncaughtException", e => { Promise.race([logError("crash", e), new Promise(r => setTimeout(r, 3000))]).finally(() => process.exit(1)); });

@@ -150,6 +150,13 @@ export const GAME_STYLES = `
 .sw-zone b{font-weight:400;font-size:var(--fs-m);color:#fff;min-width:4ch;}
 .sw-zone.warn{border-color:var(--zone-mid);}
 .sw-zone.shrink,.sw-zone.closed{background:var(--zone);border-color:var(--zone-lt);}
+/* Ô ping (chỉ trận online): chấm màu theo độ ổn định mạng */
+.sw-net{gap:4px;}
+.sw-net b{min-width:0;}
+.sw-net i{width:8px;height:8px;background:var(--ok);box-shadow:0 0 0 2px var(--ink);}
+.sw-net.fair i{background:var(--acc);}
+.sw-net.bad i{background:var(--bad-hi);}
+.sw-net.bad{border-color:var(--bad-hi);}
 
 /* Thẻ người chơi gọn */
 .sw-pcard{position:relative;flex:0 1 210px;min-width:0;display:flex;align-items:center;gap:var(--sp-2);padding:5px 8px;
@@ -292,6 +299,10 @@ export const GAME_STYLES = `
 .sw-shell .sw-gmenu h2{margin-bottom:4px;}
 .sw-gmenu-note{margin:0;padding:6px 10px;background:var(--well);border-left:6px solid var(--acc);font-size:var(--fs-s);color:var(--dim);line-height:1.15;}
 .sw-gmenu-row{display:flex;gap:8px;}
+.sw-net-note b{font-weight:400;color:var(--warn);}
+.sw-net-note em{font-style:normal;color:var(--acc);}
+.sw-net-note.bad{border-left-color:var(--bad-hi);}
+.sw-net-note.bad em{color:var(--bad-hi);}
 .sw-gmenu-row > .sw-btn{flex:1;}
 .sw-vols{display:flex;flex-direction:column;gap:4px;padding:6px 0;border-top:3px dashed var(--line);border-bottom:3px dashed var(--line);}
 .sw-vol{display:grid;grid-template-columns:auto 92px 1fr 56px;align-items:center;gap:10px;}

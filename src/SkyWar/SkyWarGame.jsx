@@ -2,7 +2,7 @@ import { effectLeft, fadeHud, fadePlanes } from "./skyWarHudFade.js";
 import DroneTester from "./shop/DroneTester";
 import CosTester from "./shop/CosTester";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { on as onNet, send as sendNet } from "./skyWarNet";
+import { on as onNet, send as sendNet, noteSnap, netStats } from "./skyWarNet";
 import UserAvatar from "../components/UserAvatar";
 import { prefersReducedMotion } from "../shared/gameUi";
 import {
@@ -41,6 +41,7 @@ import { makeFoe, makeTurrets, waveAlive, stepFoe, foeCanTake, foeTakeItem, foeA
 import { drawFoe, drawMounts, drawTurret, drawFoeShadow, drawFoeBullet, drawIncoming, incomingOf, ELITE_COLORS, FOE_COLORS } from "./skyWarFoeArt";
 import { getMap, resolveMap } from "./skyWarMaps";
 import { makeCrashBook, shieldedAt } from "./skyWarCrash";
+import { pushSample, sampleAt, VIEW_DELAY_MS } from "./skyWarInterp.js";
 import { MISSILE_SPEED, MISSILE_R, pickLock, closerTarget, steerMissile, catchUp } from "./skyWarMissile";
 import { newTally, recordDeath } from "./skyWarStats";
 import { makeReplay, record, markDeath, startReplay, replayState, drawReplay } from "./skyWarReplay";
@@ -225,6 +226,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
   const keysRef = useRef({});
   const mouseRef = useRef({ x: 0, y: 0, has: false, down: false, fire2: false });
   const liveRef = useRef({});
+  const trackRef = useRef({}); // đệm vị trí người khác theo mốc máy chủ (skyWarInterp.js)
   const shotQueueRef = useRef([]);
   const crashQueueRef = useRef([]);
   const hitQueueRef = useRef([]);   // máy chủ báo đạn trúng
@@ -262,9 +264,16 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
     if (offline) return;
     const offs = [
       onNet("snap", m => {
+        noteSnap();
         const t = performance.now();
         const val = m.p || {};
-        for (const role of Object.keys(val)) val[role].recv = t;
+        for (const role of Object.keys(val)) {
+          const L = val[role];
+          L.recv = t;
+          let tr = trackRef.current[role];
+          if (!tr || tr.rd !== L.rd) tr = trackRef.current[role] = Object.assign([], { rd: L.rd }); // ván mới: đệm mới
+          pushSample(tr, { ts: L.ts ?? L.t, x: L.x, y: L.y, a: L.a, vx: L.vx, vy: L.vy });
+        }
         liveRef.current = val;
         mineRef.current = m.me;
         if (m.f) foeNetRef.current = { f: m.f, x: m.x, recv: t };
@@ -1025,11 +1034,9 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           d.alive = !!sky.alive[role];
           continue;
         }
-        // bù trễ mạng (tối đa 150 ms) để vị trí thấy được sát vị trí thật hơn
-        const sinceRecv = tnow - L.recv;
-        const age = Math.min(Math.max(sinceRecv, Math.min(now - L.t, sinceRecv + 150)) / 1000, 0.3);
-        const tx = L.x + (L.vx || 0) * age;
-        const ty = L.y + (L.vy || 0) * age;
+        // vẽ lùi lại VIEW_DELAY_MS, nối giữa hai gói thật (không đoán theo vận tốc nữa: quẹo gấp hết vọt quá đà rồi giật về)
+        const pose = sampleAt(trackRef.current[role], now - VIEW_DELAY_MS) ?? L;
+        const tx = pose.x, ty = pose.y;
         if (!d) s.disp[role] = d = { x: tx, y: ty, a: L.a, ship: shipIn(sky, players, role), hp: L.hp, sh: L.sh, flash: 0, alive: true };
         d.maxHp = cfgOf(role).hp;
         if (L.st && !d.st) clearTrail(d);
@@ -1037,10 +1044,11 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         if (L.em && L.et !== d.em?.t) { d.em = { k: L.em, t: L.et }; if (now - L.et < 600) sfx.emote(L.em); }
         else if (!L.em) d.em = null;
         stepFade(d, d.st, dt);
-        const kf = Math.min(1, dt * 14);
+        // đường nội suy đã mượt: chỉ làm êm chút ít (đồng hồ chỉnh lại theo ping, gói bị kéo lại)
+        const kf = Math.min(1, dt * 30);
         d.x += (tx - d.x) * kf;
         d.y += (ty - d.y) * kf;
-        d.a += angleDiff(d.a, L.a) * kf;
+        d.a += angleDiff(d.a, pose.a) * kf;
         if (L.hp < d.hp) d.flash = 1;
         d.hp = L.hp;
         d.sh = L.sh;
@@ -1407,7 +1415,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           hp, alive, now, ended: s.ended ? round : 0, replay: replayState(s.replay, t), ammo: me.ammo, chased, unfocused: !document.hasFocus(),
           zone: fighting && zone ? { ...zone, out: inStorm } : null,
           lava: inLava ? "in" : inLaser ? "laser" : nearLava ? "near" : nearLaser ? "aim" : null,
-          kills: s.kills, unlimited,
+          kills: s.kills, unlimited, net: offline ? null : netStats(),
           tut: s.tut && { step: s.tut.step, ok: !!s.tut.okAt, note: s.tut.note, done: s.tut.done, held: now < me.missileUntil, item: s.tut.item, read: !!s.tut.readAt },
           killN: s.killN, killPop: t - s.killT < 1.2,
           exp: stage || coop ? (() => {
@@ -1596,6 +1604,12 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
               {zone.phase === "closed" ? "Bo đóng" : <>{zone.phase === "shrink" ? "Bo thu" : "Bo"} <b>{mmss(zone.left)}</b></>}
             </span>
           )}
+          {hud.net && hud.net.rtt > 0 && (
+            <span className={`sw-zone sw-net ${hud.net.level}`} title={hud.net.why || "Mạng ổn định"}
+              aria-label={`Ping ${hud.net.rtt} mili giây${hud.net.why ? `, ${hud.net.why}` : ""}`}>
+              <i aria-hidden="true" /><b>{hud.net.rtt}</b>ms
+            </span>
+          )}
         </div>
         <div className="sw-strip-side right">
           {strip(teams ? TEAM_IDS.find(id => id !== homeSide) : null, ordered.slice(half))}
@@ -1757,6 +1771,12 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
             <>
               <h2>{expN ? `Ải ${stageLabel(expN)}` : lesson ? "Bài học bay" : practice ? "Phòng tập" : "Menu"}</h2>
               {!practice && !(exped && meDead) && <p className="sw-gmenu-note">{exped ? "Ải đang tạm dừng. Đóng menu (Esc) để bay tiếp." : coopN ? "Đánh cùng nhau không tạm dừng: quái vẫn bay và bắn trong lúc mở menu." : "Trận online không tạm dừng: máy bay của bạn vẫn ở trên trời trong lúc mở menu."}</p>}
+              {hud.net && hud.net.rtt > 0 && (
+                <p className={`sw-gmenu-note sw-net-note ${hud.net.level}`} role="status">
+                  Mạng: ping <b>{hud.net.rtt}</b> ms · chập chờn <b>{hud.net.jitter}</b> ms · máy chủ {hud.net.server >= 20 ? <>trễ <b>{hud.net.server}</b> ms</> : "ổn"}
+                  {hud.net.why && <> · <em>{hud.net.why}</em></>}
+                </p>
+              )}
               <button className="sw-btn sw-btn-primary sw-btn-block" autoFocus onClick={() => setMenu(null)}>Tiếp tục bay</button>
               <div className="sw-gmenu-row">
                 <button className="sw-btn" onClick={() => setMenu("help")}>Cách chơi & phím</button>

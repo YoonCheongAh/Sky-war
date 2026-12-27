@@ -44,6 +44,9 @@ const listeners = new Map();
 let offset = 0;       // giờ máy chủ - giờ máy này
 let bestRtt = Infinity;
 let rtt = 0;
+let jitter = 0;       // độ chập chờn ping (ms)
+let srvLag = 0;       // máy chủ báo nhịp trễ bao nhiêu (ms)
+let snapAt = 0, snapJit = 0; // gói trận về không đều (ms lệch so với 50 ms)
 let pingTimer = 0;
 let status = "idle";  // "idle" | "connecting" | "open" | "lost"
 let token = null;     // vé đăng nhập (AuthContext đặt)
@@ -85,7 +88,9 @@ function connect() {
     if (m.t === "pong") {
       const now = performance.now();
       const r = now - m.c;
+      jitter = rtt ? jitter * 0.8 + Math.abs(r - rtt) * 0.2 : 0;
       rtt = rtt ? rtt * 0.8 + r * 0.2 : r;
+      if (typeof m.lag === "number") srvLag = m.lag;
       // lấy mẫu có độ trễ thấp nhất (chính xác nhất), nới dần để theo kịp nếu đồng hồ trôi
       bestRtt *= 1.02;
       if (r <= bestRtt) { bestRtt = r; offset = m.s + r / 2 - Date.now(); }
@@ -146,5 +151,26 @@ export function setToken(next, force = false) {
 
 export const serverNow = () => Date.now() + offset;
 export const latency = () => rtt;
+
+/** Gọi mỗi lần nhận gói trận: đo gói về đều hay dồn cục */
+// (máy chủ chạy 30 nhịp/giây nên gói cách nhau ~66 ms: so với khoảng trung bình, không so với số cố định)
+let snapGap = 0;
+export function noteSnap() {
+  const t = performance.now();
+  const d = t - snapAt;
+  snapAt = t;
+  if (!(d > 0 && d < 1000)) return;
+  snapGap = snapGap ? snapGap * 0.95 + d * 0.05 : d;
+  snapJit = snapJit * 0.9 + Math.abs(d - snapGap) * 0.1;
+}
+
+/** Tình trạng mạng cho HUD: rtt, chập chờn, máy chủ trễ; level "good" | "fair" | "bad"; why = lý do chính */
+export function netStats() {
+  const jit = Math.max(jitter, snapJit);
+  const r = { rtt: Math.round(rtt), jitter: Math.round(jit), server: Math.round(srvLag) };
+  r.level = r.rtt < 100 && jit < 25 && srvLag < 20 ? "good" : r.rtt < 180 && jit < 50 && srvLag < 60 ? "fair" : "bad";
+  r.why = r.level === "good" ? "" : srvLag >= 20 && srvLag * 2 >= jit ? "Máy chủ đang quá tải" : jit >= 25 ? "Mạng của bạn chập chờn" : "Ping cao";
+  return r;
+}
 export const netStatus = () => status;
 export { connect };

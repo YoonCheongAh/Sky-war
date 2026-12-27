@@ -1,4 +1,8 @@
-# Gọi máy chủ mỗi ngày một lần để MongoDB Atlas (gói miễn phí) không bị tạm dừng vì lâu không dùng.
+# Gọi máy chủ khoảng 10 phút một lần:
+#  - Render gói miễn phí ngủ sau 15 phút không có ai → người vào đầu phải chờ gần 1 phút cho máy dậy.
+#  - MongoDB Atlas (gói miễn phí) không bị tạm dừng vì lâu không dùng.
+# Gói free có 750 giờ/tháng, chạy suốt ngày đêm hết ~744 giờ: chỉ đủ nếu Render chỉ có MỘT dịch vụ free.
+# GitHub có thể chạy lịch trễ vài phút lúc đông, nên đặt 10 phút cho dư so với 15.
 # /health chạm vào cơ sở dữ liệu. Đặt địa chỉ ở Settings → Secrets and variables → Actions → Variables:
 #   SKYWAR_HEALTH_URL = https://<tên-dịch-vụ>.onrender.com/health
 # Lưu ý: GitHub tự tắt lịch chạy nếu repo 60 ngày không có commit nào; khi đó vào tab Actions bật lại.
@@ -6,13 +10,13 @@ name: keepalive
 
 on:
   schedule:
-    - cron: "17 1 * * *"   # 08:17 giờ Việt Nam
+    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 4
     steps:
       - name: Gọi /health (Render ngủ thì chờ nó dậy)
         env:
