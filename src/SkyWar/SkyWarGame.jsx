@@ -41,7 +41,7 @@ import { makeFoe, makeTurrets, waveAlive, stepFoe, foeCanTake, foeTakeItem, foeA
 import { drawFoe, drawMounts, drawTurret, drawFoeShadow, drawFoeBullet, drawIncoming, incomingOf, ELITE_COLORS, FOE_COLORS } from "./skyWarFoeArt";
 import { getMap, resolveMap } from "./skyWarMaps";
 import { makeCrashBook, shieldedAt } from "./skyWarCrash";
-import { pushSample, sampleAt, VIEW_DELAY_MS } from "./skyWarInterp.js";
+import { pushSample, sampleAt, VIEW_DELAY_MS, SMOOTH_HZ } from "./skyWarInterp.js";
 import { MISSILE_SPEED, MISSILE_R, pickLock, closerTarget, steerMissile, catchUp } from "./skyWarMissile";
 import { newTally, recordDeath } from "./skyWarStats";
 import { makeReplay, record, markDeath, startReplay, replayState, drawReplay } from "./skyWarReplay";
@@ -264,7 +264,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
     if (offline) return;
     const offs = [
       onNet("snap", m => {
-        noteSnap();
+        noteSnap(m.now);
         const t = performance.now();
         const val = m.p || {};
         for (const role of Object.keys(val)) {
@@ -1045,7 +1045,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         else if (!L.em) d.em = null;
         stepFade(d, d.st, dt);
         // đường nội suy đã mượt: chỉ làm êm chút ít (đồng hồ chỉnh lại theo ping, gói bị kéo lại)
-        const kf = Math.min(1, dt * 30);
+        const kf = Math.min(1, dt * SMOOTH_HZ);
         d.x += (tx - d.x) * kf;
         d.y += (ty - d.y) * kf;
         d.a += angleDiff(d.a, pose.a) * kf;
@@ -1303,7 +1303,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       /* ── Gửi vị trí của mình (máy chủ kiểm tra tốc độ). Máu, chết, sang ván: máy chủ lo ── */
       sendAcc += dt;
       if (!offline && sendAcc >= 1 / SEND_HZ) {
-        sendAcc = 0;
+        sendAcc %= 1 / SEND_HZ; // giữ phần dư để đủ số lần mỗi giây dù khung hình không khớp nhịp
         if (me.alive && fighting) sendNet("s", { x: r1(me.x), y: r1(me.y), vx: r1(me.vx), vy: r1(me.vy), a: r3(me.a), rd: round }, LIVE);
       }
 
@@ -1737,16 +1737,20 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
 
       {phase === "matchEnd" && ended && !replaying && !coopN && (
         <div className="sw-overlay">
-          <div className={`sw-card${won ? " win" : ""}`} role="dialog" aria-labelledby="sw-match-title">
+          <div className={`sw-card sw-endcard${won ? " win" : ""}`} role="dialog" aria-labelledby="sw-match-title">
             {!teams && <TrophyIcon />}
             <h2 className="sw-card-title" id="sw-match-title" role="status">
               {sky.matchWinner === mySide ? `${teams ? "Phe bạn" : "Bạn"} vô địch!` : sky.matchWinner ? `${sideName(sky.matchWinner)} vô địch!` : "Trận đấu kết thúc"}
             </h2>
             {board}
             {meta?.mm && <MatchMvp stats={stats} mid={sky.mid ?? null} roles={Object.keys(sky.alive ?? {})} nameOf={nameOf} colorOf={r => lookIn(sky, players, r).body} myRole={myRole} />}
-            {meta?.mm && <PvpReward r={sky.pvp?.rewards?.[myRole]} />}
-            {meta?.ranked && <RankResult r={sky.rank?.res?.[myRole]} mode={meta.ranked} />}
-            {cantRematch && <p className="sw-card-sub">Chưa chơi lại được: {cantRematch.toLowerCase()}</p>}
+            {meta?.mm && (
+              <div className={`sw-endrw${meta.ranked ? " two" : ""}`}>
+                {meta.ranked && <RankResult r={sky.rank?.res?.[myRole]} mode={meta.ranked} />}
+                <PvpReward r={sky.pvp?.rewards?.[myRole]} />
+              </div>
+            )}
+            {cantRematch && <p className="sw-card-sub">{meta?.mm ? "Đối thủ đã rời trận, không chơi lại được." : `Chưa chơi lại được: ${cantRematch.toLowerCase()}`}</p>}
             {!cantRematch && (
               <p className="sw-card-sub" role="status">
                 {waitingFor.length === voters ? "Cả phòng cùng xác nhận thì chơi lại"
@@ -1754,11 +1758,11 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
               </p>
             )}
             <div className="sw-card-actions">
-              <button className={`sw-btn${agreed ? "" : " sw-btn-primary"}`} disabled={busy || !!cantRematch} aria-pressed={agreed}
+              <button className={`sw-btn${agreed || cantRematch ? "" : " sw-btn-primary"}`} disabled={busy || !!cantRematch} aria-pressed={agreed}
                 onClick={() => act(() => voteRematch(roomId, myRole, !agreed))}>{agreed ? "Huỷ chơi lại" : "Chơi lại"} ({voters - waitingFor.length}/{voters})</button>
               {isHost && !meta?.mm && <button className="sw-btn" disabled={busy} title="Đưa cả phòng về phòng chờ"
                 onClick={() => act(() => backToLobby(roomId, players))}>Về phòng chờ</button>}
-              <button className="sw-btn sw-btn-ghost" onClick={onLeave}>Thoát</button>
+              <button className={`sw-btn ${meta?.mm && cantRematch ? "sw-btn-primary" : "sw-btn-ghost"}`} onClick={onLeave}>{meta?.mm ? "Tìm trận khác" : "Thoát"}</button>
             </div>
           </div>
         </div>
@@ -1770,7 +1774,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           {menu === "main" ? (
             <>
               <h2>{expN ? `Ải ${stageLabel(expN)}` : lesson ? "Bài học bay" : practice ? "Phòng tập" : "Menu"}</h2>
-              {!practice && !(exped && meDead) && <p className="sw-gmenu-note">{exped ? "Ải đang tạm dừng. Đóng menu (Esc) để bay tiếp." : coopN ? "Đánh cùng nhau không tạm dừng: quái vẫn bay và bắn trong lúc mở menu." : "Trận online không tạm dừng: máy bay của bạn vẫn ở trên trời trong lúc mở menu."}</p>}
+              {!practice && !(exped && meDead) && phase !== "matchEnd" && <p className="sw-gmenu-note">{exped ? "Ải đang tạm dừng. Đóng menu (Esc) để bay tiếp." : coopN ? "Đánh cùng nhau không tạm dừng: quái vẫn bay và bắn trong lúc mở menu." : "Trận online không tạm dừng: máy bay của bạn vẫn ở trên trời trong lúc mở menu."}</p>}
               {hud.net && hud.net.rtt > 0 && (
                 <p className={`sw-gmenu-note sw-net-note ${hud.net.level}`} role="status">
                   Mạng: ping <b>{hud.net.rtt}</b> ms · chập chờn <b>{hud.net.jitter}</b> ms · máy chủ {hud.net.server >= 20 ? <>trễ <b>{hud.net.server}</b> ms</> : "ổn"}

@@ -2,6 +2,7 @@
    Ải viễn chinh: bản đồ các ải → chọn máy bay → xuất kích (SkyWarGame chạy offline) → nhận thưởng.
    Máy chủ cấp vé (kèm bảng rơi mảnh) lúc xuất kích và chỉ cộng vàng + EXP + mảnh khi vé hợp lệ (server/src/progress.js).
 ───────────────────────────────────────────── */
+import useEscExit from "../useEscExit";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import Stage from "../hub/Stage";
@@ -317,12 +318,7 @@ export default function ExpeditionApp({ onExit, coopCode = null }) {
   };
 
   useEffect(() => { if (!battle) playMusic({ track: "title" }); }, [battle]);
-  useEffect(() => {
-    if (battle || coop || bay || book || wave || cos) return undefined; // có hộp thoại đang mở thì Esc chỉ đóng hộp
-    const k = e => { if (e.key === "Escape") onExit(); };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [battle, coop, bay, book, wave, cos, onExit]);
+  useEscExit(onExit, !battle && !coop);
 
   const onShip = s => { setShip(s); saveShipLocal(s); };
 

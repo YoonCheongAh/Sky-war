@@ -4,6 +4,7 @@
    Có bang: thông tin + điểm tuần, thành viên (đổi chức, đuổi), đơn chờ duyệt (chủ / phó), chat bang.
    Luật ở skyWarGuild.js, máy chủ guild.js. Máy chủ báo { t: "guild" } khi bang đổi → tải lại.
 ───────────────────────────────────────────── */
+import useEscExit from "../useEscExit";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { Wallet } from "../shop/HelperArt";
@@ -248,11 +249,7 @@ export default function GuildScreen({ onExit }) {
   const load = useCallback(() => guild.view().then(d => { setData(d); setErr(""); }).catch(e => setErr(e.message)), [guild]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => onGuild(() => load()), [load]);
-  useEffect(() => {
-    const k = e => { if (e.key === "Escape" && !document.querySelector(".sw-modal-bg")) onExit(); };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onExit]);
+  useEscExit(onExit);
 
   const run = async (fn, ok) => {
     setBusy(true);

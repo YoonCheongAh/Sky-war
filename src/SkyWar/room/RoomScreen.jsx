@@ -16,6 +16,8 @@ import MusicButton from "../MusicButton";
 import { MapArt, CrownIcon } from "../SkyWarArt";
 import UserAvatar from "../../components/UserAvatar";
 import { ControlsHelp } from "./ControlsHelp";
+import { useSocial } from "../social/SocialContext";
+import SocialLayer from "../social/SocialLayer";
 import ChatBox from "../social/ChatBox";
 import Modal from "../hub/Modal";
 import CosmeticBay, { ShipLook } from "../shop/CosmeticBay";
@@ -24,12 +26,12 @@ import CosmeticBay, { ShipLook } from "../shop/CosmeticBay";
 const customRules = cfg => Object.keys(DEFAULT_CFG).some(k => !["map", "mode", "colorL", "colorR"].includes(k) && cfg[k] !== DEFAULT_CFG[k]);
 
 
-function Slot({ p, me, host, ship, compact }) {
+function Slot({ p, me, host, ship, compact, onInvite }) {
   if (!p) {
     return (
       <li className={`sw-bay empty${compact ? " compact" : ""}`}>
         <span className="sw-bay-empty">TRỐNG</span>
-        <small>Gửi mã phòng cho bạn bè</small>
+        <button type="button" className="sw-btn sw-btn-sm" onClick={onInvite}>+ Mời bạn</button>
       </li>
     );
   }
@@ -54,7 +56,9 @@ function Slot({ p, me, host, ship, compact }) {
 }
 
 export default function RoomScreen({ roomId, myRole, meta, onLeave }) {
+  const social = useSocial();
   const [chat, setChat] = useState(false);
+  const [fresh, setFresh] = useState(false); // có tin mới lúc khung chat đang đóng
   const [modal, setModal] = useState(null); // null | "rules" | "plane" | "help" | "cos"
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -82,7 +86,7 @@ export default function RoomScreen({ roomId, myRole, meta, onLeave }) {
     setBusy(true);
     try { await startMatch(roomId, players, cfg); } finally { setBusy(false); }
   };
-  const slot = (r, compact) => <Slot key={r} p={players[r]} me={r === myRole} host={r === host} ship={ships[r]} compact={compact} />;
+  const slot = (r, compact) => <Slot key={r} p={players[r]} me={r === myRole} host={r === host} ship={ships[r]} compact={compact} onInvite={() => social?.openFriends()} />;
   const mine = ships[myRole];
 
   return (
@@ -94,7 +98,9 @@ export default function RoomScreen({ roomId, myRole, meta, onLeave }) {
           <span>MÃ</span><strong>{roomId}</strong><small aria-live="polite">{copied ? "Đã chép!" : "Bấm để chép"}</small>
         </button>
         <span className="sw-room-count">{online.length}/{MAX_PLAYERS} phi công</span>
-        <button className={`sw-btn sw-btn-sm${chat ? " on" : ""}`} onClick={() => setChat(v => !v)} aria-expanded={chat}>Chat</button>
+        <button className="sw-btn sw-btn-sm sw-btn-primary" disabled={online.length >= MAX_PLAYERS} onClick={() => social?.openFriends()}>Mời bạn</button>
+        <button className={`sw-btn sw-btn-sm sw-room-chatbtn${chat ? " on" : ""}`} onClick={() => { setChat(v => !v); setFresh(false); }} aria-expanded={chat}
+          aria-label={fresh ? "Chat, có tin mới" : "Chat"}>Chat{fresh && <em className="sw-badge" aria-hidden="true">!</em>}</button>
         <button className="sw-btn sw-btn-sm" onClick={() => setModal("help")}>Cách chơi</button>
         <MusicButton />
       </header>
@@ -116,7 +122,7 @@ export default function RoomScreen({ roomId, myRole, meta, onLeave }) {
                   </div>
                   <ul className="sw-bays team">
                     {members.map(r => slot(r, true))}
-                    {members.length < TEAM_MAX && <Slot compact />}
+                    {members.length < TEAM_MAX && <Slot compact onInvite={() => social?.openFriends()} />}
                   </ul>
                 </div>
               );
@@ -198,7 +204,7 @@ export default function RoomScreen({ roomId, myRole, meta, onLeave }) {
 
       {/* luôn gắn để không lỡ tin khi đang đóng; chỉ ẩn đi */}
       <div className="sw-room-chat sw-panel" hidden={!chat}>
-        <ChatBox ch="room" />
+        <ChatBox ch="room" onNew={() => { if (!chat) setFresh(true); }} />
       </div>
       {modal === "rules" && (
         <Modal title="Bản đồ và luật" wide onClose={() => setModal(null)}>
@@ -224,6 +230,7 @@ export default function RoomScreen({ roomId, myRole, meta, onLeave }) {
           <ControlsHelp />
         </Modal>
       )}
+      <SocialLayer invite="room" />
     </div>
   );
 }

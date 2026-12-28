@@ -19,6 +19,7 @@ import { partyOpen, partyJoin, partyLeave, partyMode, joinQueue, leaveQueue, onP
 import { MM_FULL, MM_WAIT_MS, MM_WINS, PARTY_MAX, PARTY_BONUS, PVP_CAP, pvpReward, modeLock } from "../skyWarArena";
 import { RANK_MODES, RANK_NAME, RANK_WINS, RANK_PLACEMENT, rankLock, rankRec, rankAcc, tierOf } from "../skyWarRank";
 import { useSocial } from "../social/SocialContext";
+import useEscExit from "../useEscExit";
 import SocialLayer from "../social/SocialLayer";
 import ChatBox from "../social/ChatBox";
 import { TierIcon } from "../social/SocialArt";
@@ -28,6 +29,13 @@ const MODES = [
   { id: "team", name: "2 đấu 2", note: "Hai phe, mỗi phe 2 người. Tổ 2 người luôn chung phe; tổ đủ 4 người đánh luôn với nhau." },
   { id: "solo", name: "Đấu đơn", note: `Mỗi người một phe, tối đa ${MM_FULL} người. Chờ quá ${Math.round(MM_WAIT_MS / 1000)} giây mà có từ 2 người thì đánh luôn.` },
 ];
+/* chờ quá 1 phút: gợi ý cách vào trận nhanh hơn */
+const TIPS = {
+  team: "Đang ít người. Huỷ rồi thử Đấu đơn: từ 2 người là đánh được.",
+  solo: "Chưa có đối thủ. Rủ bạn vào tổ là đánh luôn.",
+  r1: "Khoảng điểm đang nới dần để tìm đối thủ.",
+  r2: "Cần đủ 4 người. Rank 1 đấu 1 thường ghép nhanh hơn.",
+};
 const RMODES = [
   { id: "r1", name: `Rank ${RANK_NAME.r1}`, note: "Chỉ đi một mình. Ghép với người gần điểm, chờ lâu thì nới dần khoảng điểm." },
   { id: "r2", name: `Rank ${RANK_NAME.r2}`, note: "Đi một mình hoặc tổ 2 người. Bảng điểm riêng với 1 đấu 1." },
@@ -43,17 +51,22 @@ export default function QueueScreen({ onExit, onMatched: matched, ranked = false
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
   const done = useRef(false);
+  const had = useRef(false); // đã từng có tổ: "hi" sau đó là nối lại, không phải lần đầu
   const matchedRef = useRef(matched);
   useEffect(() => { matchedRef.current = matched; }, [matched]);
   const ship = loadShipLocal() ?? 1;
 
   useEffect(() => { playMusic({ track: "title" }); }, []);
   useEffect(() => {
-    const offP = onParty(m => { setParty(m.party); if (!m.party?.queued) setQ(null); });
+    const offP = onParty(m => { if (m.party) had.current = true; setParty(m.party); if (!m.party?.queued) setQ(null); });
     const offQ = onQueue(m => setQ(m));
     const offM = onMatched(m => { done.current = true; matchedRef.current(m.room); });
     // rớt mạng rồi nối lại: lập tổ mới, không thì màn vẫn hiện tổ cũ mà bấm gì cũng báo lỗi
-    const offR = onReconnect(m => { if (!done.current && !m.room) partyOpen().catch(() => {}); });
+    const offR = onReconnect(m => {
+      if (done.current || m.room) return;
+      if (had.current) setErr("Vừa mất kết nối nên đã rời tổ. Tìm trận hoặc vào lại tổ nhé.");
+      partyOpen().catch(() => {});
+    });
     (partyCode ? partyJoin(partyCode).catch(e => { setErr(e.message); return partyOpen(); }) : partyOpen()).catch(e => setErr(e.message));
     return () => { offP(); offQ(); offM(); offR(); if (!done.current) partyLeave(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -66,11 +79,7 @@ export default function QueueScreen({ onExit, onMatched: matched, ranked = false
     if (host && !party.queued && isRank !== ranked) partyMode(ranked && party.members.length > 1 ? "r2" : want.current).catch(() => {});
     want.current = null;
   }, [party, ranked]);
-  useEffect(() => {
-    const k = e => { if (e.key === "Escape" && document.activeElement?.tagName !== "INPUT") onExit(); };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onExit]);
+  useEscExit(onExit);
 
   const run = async fn => {
     setBusy(true); setErr("");
@@ -88,6 +97,7 @@ export default function QueueScreen({ onExit, onMatched: matched, ranked = false
   const lock = lockOf(mode, size);
   const list = rankView ? RMODES : MODES;
   const queued = !!party?.queued;
+  const seats = mode === "r1" ? 1 : mode === "r2" ? 2 : PARTY_MAX; // rank không đi đủ 4 người: ghế thừa ghi rõ là không dùng
   const bonus = size > 1;
   const win = pvpReward({ won: true, party: bonus }), lose = pvpReward({ won: false, party: bonus }), kill = pvpReward({ won: false, kills: 1, party: bonus });
   const left = user?.pvpLeft ?? PVP_CAP;
@@ -106,7 +116,7 @@ export default function QueueScreen({ onExit, onMatched: matched, ranked = false
         </header>
         <div className="sw-party-body">
           <section className="sw-panel sw-party-crew" aria-label="Tổ bay">
-            <h2 className="sw-room-h">Tổ bay <span className="sw-num">{size}/{PARTY_MAX}</span></h2>
+            <h2 className="sw-room-h">Tổ bay <span className="sw-num">{size}/{seats}</span></h2>
             <ul className="sw-party-list">
               {Array.from({ length: PARTY_MAX }, (_, i) => {
                 const m = members[i];
@@ -114,12 +124,12 @@ export default function QueueScreen({ onExit, onMatched: matched, ranked = false
                   <li key={i} className={m.me ? "me" : ""}>
                     <button className="sw-party-who" onClick={() => m.id && social?.openProfile(m.id)} title="Xem hồ sơ">
                       <UserAvatar className="sw-party-av" name={m.name} avatar={m.avatar} />
-                      <b>{m.name}{m.me ? " (bạn)" : ""}</b>
+                      <span><b>{m.name}</b><small>Lv <span className="sw-num">{m.level}</span>{m.me ? " · Bạn" : ""}{m.host ? " · Chủ tổ" : ""}</small></span>
                     </button>
-                    <span className="sw-num">Lv {m.level}</span>
                     {m.host && <span className="sw-party-host" title="Chủ tổ"><CrownIcon /></span>}
                   </li>
-                ) : <li key={i} className="empty">Ghế trống · gửi mã tổ cho bạn</li>;
+                ) : i >= seats ? <li key={i} className="empty off">{mode === "r1" ? "Rank 1 đấu 1 đi một mình" : "Rank 2 đấu 2 tối đa 2 người"}</li>
+                  : <li key={i} className="empty"><button type="button" className="sw-seat-add" disabled={queued} onClick={() => social?.openFriends()}>+ Mời bạn vào ghế này</button></li>;
               })}
             </ul>
             <form className="sw-party-join" onSubmit={e => { e.preventDefault(); if (code.length === 6) run(() => partyJoin(code)).then(() => setCode("")); }}>
@@ -127,8 +137,8 @@ export default function QueueScreen({ onExit, onMatched: matched, ranked = false
                 onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
               <button className="sw-btn sw-btn-sm" type="submit" disabled={busy || queued || code.length !== 6}>Vào tổ</button>
             </form>
-            <button className="sw-btn sw-btn-sm sw-btn-primary sw-party-invite" disabled={queued || size >= PARTY_MAX} onClick={() => social?.openFriends()}>Mời bạn bè vào tổ</button>
-            {size > 1 && <button className="sw-btn sw-btn-sm" disabled={busy} onClick={() => run(async () => { await partyLeave(); await partyOpen(); })}>Rời tổ, lập tổ mới</button>}
+            <button className="sw-btn sw-btn-sm sw-party-invite" disabled={queued || size >= seats} onClick={() => social?.openFriends()}>Mời bạn bè vào tổ</button>
+            {size > 1 && <button className="sw-btn sw-btn-sm" disabled={busy} onClick={() => run(async () => { await partyLeave(); await partyOpen(); if (rankView) await partyMode("r1"); })}>Rời tổ, lập tổ mới</button>}
             <p className="sw-party-note">Đánh chung trận với bạn trong tổ: <b>+{Math.round(PARTY_BONUS * 100)}%</b> vàng và EXP.</p>
           </section>
 
@@ -182,6 +192,7 @@ export default function QueueScreen({ onExit, onMatched: matched, ranked = false
               <>
                 <p className="sw-queue-n">Đang tìm trận · <b className="sw-num">{mmss(q?.wait ?? 0)}</b></p>
                 <p className="sw-party-note">Hàng chờ {list.find(m => m.id === mode)?.name}: <b className="sw-num">{Math.min(q?.n ?? size, q?.need ?? MM_FULL)}/{q?.need ?? MM_FULL}</b> người</p>
+                <p className="sw-party-note sw-queue-tip">{(q?.wait ?? 0) >= 60_000 ? TIPS[mode] : ""}</p>
                 <button className="sw-btn sw-btn-block" disabled={busy} onClick={() => run(leaveQueue)}>Huỷ tìm</button>
               </>
             ) : isHost ? (

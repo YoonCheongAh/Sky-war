@@ -46,7 +46,7 @@ let bestRtt = Infinity;
 let rtt = 0;
 let jitter = 0;       // độ chập chờn ping (ms)
 let srvLag = 0;       // máy chủ báo nhịp trễ bao nhiêu (ms)
-let snapAt = 0, snapJit = 0; // gói trận về không đều (ms lệch so với 50 ms)
+let snapAt = 0, snapSent = 0, snapJit = 0; // gói trận về không đều (ms lệch so với lúc gửi)
 let pingTimer = 0;
 let status = "idle";  // "idle" | "connecting" | "open" | "lost"
 let token = null;     // vé đăng nhập (AuthContext đặt)
@@ -152,16 +152,15 @@ export function setToken(next, force = false) {
 export const serverNow = () => Date.now() + offset;
 export const latency = () => rtt;
 
-/** Gọi mỗi lần nhận gói trận: đo gói về đều hay dồn cục */
-// (máy chủ chạy 30 nhịp/giây nên gói cách nhau ~66 ms: so với khoảng trung bình, không so với số cố định)
-let snapGap = 0;
-export function noteSnap() {
+/** Gọi mỗi lần nhận gói trận (sent = giờ máy chủ lúc gửi): khoảng cách lúc nhận lệch bao nhiêu so với lúc gửi.
+    So với giờ gửi thật nên nhịp gửi không đều của máy chủ không bị tính thành "mạng chập chờn" */
+export function noteSnap(sent) {
   const t = performance.now();
-  const d = t - snapAt;
+  const d = t - snapAt, gap = sent - snapSent;
   snapAt = t;
-  if (!(d > 0 && d < 1000)) return;
-  snapGap = snapGap ? snapGap * 0.95 + d * 0.05 : d;
-  snapJit = snapJit * 0.9 + Math.abs(d - snapGap) * 0.1;
+  snapSent = sent;
+  if (!(gap > 0 && gap < 1000 && d < 3000)) return;
+  snapJit = snapJit * 0.9 + Math.abs(d - gap) * 0.1;
 }
 
 /** Tình trạng mạng cho HUD: rtt, chập chờn, máy chủ trễ; level "good" | "fair" | "bad"; why = lý do chính */

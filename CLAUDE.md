@@ -204,9 +204,16 @@ Bản Sky War nằm trong `D:\Word - Chain\word-chain` (PIXEL ARENA, Firebase) l
 
 ## Mạng trong trận (27/12/2026, người dùng báo chơi với người khác hơi lag; không nâng gói Render được)
 - Người khác vẽ **lùi `VIEW_DELAY_MS` = 100 ms** và nội suy giữa hai mẫu thật (`skyWarInterp.js`: `pushSample` / `sampleAt`, test `tests/interp.test.js`), không đoán theo vận tốc nữa (quẹo gấp bị vọt quá rồi giật về). Mốc mẫu là `ts` = lúc máy chủ nhận vị trí (`q.stateAt` trong `snapshot`). Đệm theo ghế trong `trackRef`, đổi ván hoặc dịch chuyển xa (> 250 px) thì xoá đệm.
-- Bù trễ khi xét trúng: máy chủ lùi lịch sử `rtt/2 + VIEW_DELAY_MS` (`b.seen`, tối đa `MAX_SEEN_MS` = 300, `HIST_MS` 400 đủ chỗ).
+- Bù trễ khi xét trúng: máy chủ lùi lịch sử đúng `SEEN_MS` = 116 (đệm 100 + phần kéo êm ~1 khung hình), nối giữa hai mẫu, **không cộng thêm nửa ping** (mốc mẫu là giờ máy chủ nên ping nào cũng thấy lùi như nhau; bản đầu cộng thêm nên lệch 7 px ở ping 40, 13 px ở ping 80, 35 px ở ping 250). Gói trận gửi cộng dồn nhịp để đủ 20 lần/giây (trước còn 15). "Chập chờn" so khoảng cách lúc nhận với lúc máy chủ gửi (`noteSnap(m.now)`).
 - Ô ping trên dải giữa HUD (`.sw-net`, chỉ online) + dòng "Mạng: ping · chập chờn · máy chủ" trong menu Esc. `netStats()` trong `skyWarNet.js`: chập chờn = max(lệch ping, gói trận về không đều `noteSnap`), máy chủ = `tickLag` (nhịp 30/giây bị trễ, gửi kèm `pong` từ `index.js`). Lý do: "Máy chủ đang quá tải" / "Mạng của bạn chập chờn" / "Ping cao".
 - `keepalive.yml` gọi `/health` 10 phút một lần để Render free không ngủ (750 giờ/tháng chỉ đủ một dịch vụ free chạy suốt). Render không có vùng Hồng Kông; Singapore là gần nhất.
+
+## Bạn bè, lời mời, Esc (28/12/2026, giả lập hai người chơi)
+- Mời bạn vào được cả tổ (`party`), phòng ải (`coop`) và **phòng tuỳ chọn** (`room`); ghế trống bấm được để mời. Lời mời tự tắt sau 90 giây, bạn đang trong trận thì báo cho người mời. Mời nhiều người liền nhau không phải chờ, cùng một người thì cách 4 giây.
+- Lệnh `leave` luôn kèm mã phòng: lệnh rời của màn cũ gửi trễ 50 ms, ping cao thì tới sau lệnh vào phòng mới và đá người chơi khỏi phòng vừa vào.
+- Online / offline đẩy ngay bằng tin `pres` (`tellFriends` trong rooms.js). Tin nhắn gửi lúc bạn offline đánh dấu `dms.un`, đếm trong `GET /friends` (`unread`), mở cuộc trò chuyện thì xoá dấu.
+- Esc để rời một màn dùng `useEscExit` (`src/SkyWar/useEscExit.js`), đừng tự nghe phím: có hộp thoại thì Esc chỉ đóng hộp, đang gõ thì chỉ thôi gõ.
+- Trận ghép hết: nút "Tìm trận khác"; bảng hết trận (`.sw-endcard`) có hàng nút dính đáy vì 2 đấu 2 rank dài hơn màn.
 
 ## Chạy thử cục bộ
 1. MongoDB trong bộ nhớ (vd. `mongodb-memory-server`) ở cổng 27999.

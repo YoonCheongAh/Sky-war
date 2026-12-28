@@ -196,7 +196,7 @@ export default function HubScreen({ onGo }) {
       {toast && <div className="sw-toast" role="status">{toast}</div>}
       {arena && <ArenaMenu onClose={() => setArena(false)} onCustom={() => { setArena(false); onGo({ screen: "custom" }); }}
         onQueue={() => { setArena(false); onGo({ screen: "queue" }); }} onList={() => { setArena(false); setList(true); }} />}
-      {list && <RoomList onClose={() => setList(false)} onJoin={id => { setList(false); onGo({ screen: "custom", joinCode: id }); }} />}
+      {list && <RoomList onClose={() => setList(false)} onCreate={() => { setList(false); onGo({ screen: "custom" }); }} onJoin={id => { setList(false); onGo({ screen: "custom", joinCode: id }); }} />}
       {quests && <QuestPanel onClose={() => setQuests(false)} />}
       {tutMenu && <TutorialMenu onClose={closeTut} onLearn={() => goPractice("tutorial")} onFree={() => goPractice("practice")} />}
       {acc && <AccountModal mode="account" onMode={() => {}} onClose={() => setAcc(false)} />}

@@ -7,6 +7,7 @@
      freqOut  [ObjectId]   lời mời đã gửi, đang chờ
      frame    id khung chân dung đang đeo (skyWarProfile.js)
    Bộ sưu tập dms: { pair: "idNhỏ_idLớn", from, to, text, at } — chỉ nhắn được cho bạn bè, giữ 100 tin gần nhất mỗi cặp khi đọc.
+     un: true = gửi lúc người nhận không online, chưa đọc (đếm trong GET /friends, mở cuộc trò chuyện thì xoá dấu).
    Khi danh sách bạn thay đổi, máy chủ gửi { t: "social" } tới các tab đang mở để tải lại.
 ───────────────────────────────────────────── */
 import { ObjectId } from "mongodb";
@@ -112,7 +113,10 @@ export async function friends(uid) {
   const by = new Map(docs.map(d => [String(d._id), d]));
   const pick = list => (list ?? []).map(id => by.get(String(id))).filter(Boolean).map(card);
   const list = pick(u.friends).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name, "vi"));
-  return { friends: list, incoming: pick(u.freqIn), outgoing: pick(u.freqOut) };
+  const unread = {};
+  const late = await dms()?.aggregate([{ $match: { to: u._id, un: true } }, { $group: { _id: "$from", n: { $sum: 1 } } }]).toArray() ?? [];
+  for (const x of late) if (has(u.friends, x._id)) unread[String(x._id)] = x.n;
+  return { friends: list, unread, incoming: pick(u.freqIn), outgoing: pick(u.freqOut) };
 }
 
 export async function addFriend(uid, { name }) {
@@ -174,13 +178,14 @@ export async function history(uid, withId) {
   const c = dms();
   if (!c) throw new AuthError(503, "Máy chủ đang bận.");
   const list = await c.find({ pair: pairOf(uid, withId) }, { projection: { _id: 0, pair: 0 } }).sort({ at: -1 }).limit(100).toArray();
+  await c.updateMany({ to: me._id, un: true, pair: pairOf(uid, withId) }, { $unset: { un: "" } });
   return list.reverse().map(m => ({ from: String(m.from), text: m.text, at: m.at.getTime() }));
 }
 
 /** Gửi tin nhắn riêng (gọi từ WebSocket, đã kiểm là bạn bè theo conn.user.friends) */
-export async function saveDm(from, to, text) {
+export async function saveDm(from, to, text, got = true) {
   const c = dms();
   if (!c) return false;
-  await c.insertOne({ pair: pairOf(from, to), from: new ObjectId(from), to: new ObjectId(to), text, at: new Date() });
+  await c.insertOne({ pair: pairOf(from, to), from: new ObjectId(from), to: new ObjectId(to), text, at: new Date(), ...(got ? {} : { un: true }) });
   return true;
 }

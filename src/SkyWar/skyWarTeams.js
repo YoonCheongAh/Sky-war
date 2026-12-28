@@ -138,7 +138,7 @@ export function shuffleTeams(roles, rnd = Math.random) {
 /** Vì sao chưa thể bắt đầu, hoặc null nếu đã đủ người */
 export function startProblem(players, cfg) {
   const roles = onlineRoles(players);
-  if (roles.length < 2) return "Cần ít nhất 2 người, gửi mã phòng cho bạn bè nhé.";
+  if (roles.length < 2) return "Cần ít nhất 2 người: mời bạn hoặc gửi mã phòng nhé.";
   if (cfg?.mode === "team" && new Set(roles.map(r => teamOf(players, r))).size < 2) return "Mỗi phe cần ít nhất 1 người.";
   return null;
 }

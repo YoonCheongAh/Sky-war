@@ -8,7 +8,7 @@ import { getMap } from "../skyWarMaps";
 
 const mapName = id => (id === "random" ? "Ngẫu nhiên" : getMap(id)?.name ?? id);
 
-export default function RoomList({ onClose, onJoin }) {
+export default function RoomList({ onClose, onJoin, onCreate }) {
   const [rooms, setRooms] = useState(null);
   const [err, setErr] = useState("");
   const load = useCallback(() => {
@@ -36,7 +36,10 @@ export default function RoomList({ onClose, onJoin }) {
         </div>
         {err && <p className="sw-load-err" role="alert">{err}</p>}
         {rooms && !rooms.length && !err && (
-          <p className="sw-rooms-empty">Chưa có phòng nào đang mở. Tạo phòng tuỳ chọn để người khác vào cùng, hoặc thử Ghép tự do.</p>
+          <>
+            <p className="sw-rooms-empty">Chưa có phòng nào đang mở. Mở một phòng, người khác sẽ thấy nó ở đây.</p>
+            <button className="sw-btn sw-btn-primary" onClick={onCreate}>Tạo phòng tuỳ chọn</button>
+          </>
         )}
         {rooms?.length > 0 && (
           <ul className="sw-rooms-list">

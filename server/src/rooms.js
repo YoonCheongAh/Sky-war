@@ -21,7 +21,7 @@ import { RANK_MODES, RANK_WINS, rankLock, rankMatch, rankRec, eloDelta, tierOf }
 import { normCfg, normField } from "../../src/SkyWar/skyWarConfig.js";
 import * as match from "./match.js";
 import { recordMatch } from "./history.js";
-import { goOnline, goOffline, connsOf, sendTo } from "./presence.js";
+import { goOnline, goOffline, connsOf, sendTo, isOnline } from "./presence.js";
 import { cleanText, saveDm } from "./social.js";
 import { guildSay } from "./guild.js";
 import { coopCfg, coopProblem, COOP_MAX } from "./coop.js";
@@ -107,7 +107,7 @@ class Room {
       this.broadcast({ t: "stats", room: this.id, stats: this.stats });
     }
     if (this.status === "playing" && now - this.snapAt >= SNAP_MS) {
-      this.snapAt = now;
+      this.snapAt = Math.max(this.snapAt + SNAP_MS, now - SNAP_MS); // nhịp máy chủ 33 ms: cộng dồn để đủ 20 gói/giây (gán bằng now thì chỉ còn 15)
       const p = match.snapshot(this, now);
       if (!p) return;
       const fo = match.foes(this, now);
@@ -227,7 +227,8 @@ export function handle(conn, m) {
       return reply({ ok: true, room: r.id, role: slot });
     }
     case "leave":
-      if (room) room.leave(conn);
+      // lệnh rời phòng cũ có thể tới SAU lệnh vào phòng mới (bấm lời mời khi đang ngồi phòng khác): đừng đá khỏi phòng mới
+      if (room && (!m.room || m.room === room.id)) room.leave(conn);
       return reply({ ok: true });
     /* danh sách phòng tuỳ chọn đang mở */
     case "list":
@@ -327,10 +328,18 @@ export function handle(conn, m) {
   }
 }
 
+/** Báo cho bạn bè đang mở game: người này vừa online / offline (danh sách bạn đổi ngay, khỏi chờ lần tải lại sau) */
+function tellFriends(user) {
+  if (!user) return;
+  const on = isOnline(user.id);
+  for (const id of user.friends ?? []) sendTo(id, { t: "pres", id: user.id, on });
+}
+
 /** Kết nối đóng hẳn */
 export function closed(conn) {
   conn.closed = true;
   goOffline(conn);
+  if (conn.user && !isOnline(conn.user.id)) tellFriends(conn.user);
   leaveParty(conn);
   conn.room?.unbind(conn);
 }
@@ -457,11 +466,11 @@ function partyCmd(conn, m, reply, fail, now) {
 }
 
 /** Chat trong tổ / phòng, nhắn riêng bạn bè, mời bạn vào tổ hoặc phòng ải. Trả về true nếu đã xử lý */
-const CHAT_GAP_MS = 600;
+const CHAT_GAP_MS = 600, INVITE_GAP_MS = 4000;
 function socialCmd(conn, m, reply, fail, now) {
   if (!["chat", "dm", "invite"].includes(m.t)) return false;
   if (!conn.user) return fail(NEED_LOGIN), true;
-  if (now - (conn.chatAt ?? 0) < CHAT_GAP_MS) return fail("Gửi chậm lại một chút nhé."), true;
+  if (m.t !== "invite" && now - (conn.chatAt ?? 0) < CHAT_GAP_MS) return fail("Gửi chậm lại một chút nhé."), true;
   const from = { id: conn.user.id, name: conn.user.name, avatar: conn.user.avatar || "" };
   if (m.t === "chat") {
     const text = cleanText(m.text);
@@ -485,22 +494,30 @@ function socialCmd(conn, m, reply, fail, now) {
   }
   const to = String(m.to ?? "");
   if (!(conn.user.friends ?? []).includes(to)) return fail("Chỉ gửi được cho bạn bè."), true;
-  conn.chatAt = now;
   if (m.t === "dm") {
+    conn.chatAt = now;
     const text = cleanText(m.text);
     if (!text) return reply({ ok: true }), true;
     const msg = { t: "dm", from, to, text, at: now };
-    sendTo(to, msg);
+    const got = sendTo(to, msg);
     for (const c of connsOf(conn.user.id)) if (c !== conn) c.send(msg); // các tab khác của mình cũng thấy
-    saveDm(conn.user.id, to, text).catch(e => console.error("[dm]", e.message));
+    saveDm(conn.user.id, to, text, got).catch(e => console.error("[dm]", e.message));
     return reply({ ok: true, at: now }), true;
   }
-  // invite: mời vào tổ bay của mình hoặc phòng ải đang ngồi
+  // invite: mời vào tổ bay của mình, phòng ải hoặc phòng tuỳ chọn đang ngồi. Mỗi bạn vài giây mới mời lại được,
+  // mời liền nhiều bạn thì không phải chờ (trước tính chung với nhịp chat nên bấm mời người thứ hai là báo lỗi)
+  const last = conn.invited?.[to] ?? 0;
+  if (now - last < INVITE_GAP_MS) return fail("Vừa mời bạn ấy rồi, chờ vài giây nhé."), true;
   let kind = null, code = null, stage = 0;
   if (m.kind === "party" && conn.party) { kind = "party"; code = conn.party.id; }
   else if (m.kind === "coop" && conn.room?.exped && conn.room.status !== "playing") { kind = "coop"; code = conn.room.id; stage = conn.room.exped; }
-  if (!kind) return fail("Không có tổ hoặc phòng ải để mời."), true;
-  if (!sendTo(to, { t: "invite", from, kind, code, stage, at: now })) return fail("Bạn ấy đang không online."), true;
+  else if (m.kind === "room" && conn.room && !conn.room.exped && !conn.room.mm && conn.room.status !== "playing") { kind = "room"; code = conn.room.id; }
+  if (!kind) return fail("Không có tổ hoặc phòng để mời."), true;
+  const theirs = connsOf(to);
+  if (!theirs.length) return fail("Bạn ấy đang không online."), true;
+  if (theirs.every(c => c.room?.status === "playing")) return fail("Bạn ấy đang trong trận, mời lại sau nhé."), true;
+  sendTo(to, { t: "invite", from, kind, code, stage, at: now });
+  conn.invited = { ...conn.invited, [to]: now };
   return reply({ ok: true }), true;
 }
 
@@ -649,9 +666,13 @@ export const roomCount = () => rooms.size;
 /** Kết nối vừa đăng nhập / đăng xuất (user = { id, name, avatar } | null).
     Đang ngồi trong phòng chờ thì đổi luôn tên + ảnh; đang đấu thì chỉ gắn tài khoản để lưu trận. */
 export function setUser(conn, user) {
+  const prev = conn.user, was = !!user && isOnline(user.id);
   goOffline(conn);
   conn.user = user;
   goOnline(conn);
+  if (prev && prev.id !== user?.id && !isOnline(prev.id)) tellFriends(prev);
+  if (user && !was) tellFriends(user);
+  if (conn.party) sendParty(conn.party);
   const room = conn.room;
   const p = room?.players[conn.role];
   if (!p) return;

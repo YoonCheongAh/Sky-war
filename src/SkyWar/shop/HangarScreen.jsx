@@ -5,7 +5,8 @@
    rời màn khi còn thay đổi chưa lưu thì tự lưu. Đặt lại (về 0 rồi cộng lại) miễn phí.
    Bốn màu cùng kiểu dùng chung cấp và điểm. Ô trợ thủ 1 có sẵn từ Lv1, Lv5 mở ô 2.
 ───────────────────────────────────────────── */
-import { useEffect, useRef, useState } from "react";
+import useEscExit from "../useEscExit";
+import { useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import PixelSprite from "../PixelSprite";
 import { BitIcon } from "../SkyWarArt";
@@ -170,14 +171,7 @@ export default function HangarScreen({ onExit, tab: tab0 = "plane" }) {
     for (const k of dirtyKinds) if (!(await save(k))) { leaving.current = false; return; }
     onExit();
   };
-  const exitRef = useRef(exit);
-  useEffect(() => { exitRef.current = exit; });
-
-  useEffect(() => {
-    const k = e => { if (e.key === "Escape") exitRef.current(); };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, []);
+  useEscExit(exit);
 
   return (
     <div className="sw-shop sw-hangar">

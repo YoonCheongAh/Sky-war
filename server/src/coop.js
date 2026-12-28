@@ -234,8 +234,8 @@ export function coopTick(room, now, dt, { vanished, hull, damage, crashDmg }) {
     if (d.used) { room.broadcast({ t: "fuse", r: d.key, type: d.used, rd: sky.round }); d.used = null; }
     for (const sh of shots) {
       const b = sh.homing
-        ? { id: ++room.bid, r: d.key, m: 1, tg: target?.role ?? null, x: sh.x, y: sh.y, a: sh.a, v: sh.v, life: FOE_MISSILE_LIFE, dmg: sh.dmg, swap: 0, lag: 0 }
-        : { id: ++room.bid, r: d.key, px: sh.x, py: sh.y, x: sh.x, y: sh.y, a: sh.a, v: sh.v, life: FOE_BULLET_LIFE, dmg: sh.dmg, lag: 0, big: sh.big ? 1 : 0, sn: sh.sn ? 1 : 0, fl: sh.fl ?? 0, ...(sh.boom != null ? { boom: sh.boom, kids: sh.kids } : {}) };
+        ? { id: ++room.bid, r: d.key, m: 1, tg: target?.role ?? null, x: sh.x, y: sh.y, a: sh.a, v: sh.v, life: FOE_MISSILE_LIFE, dmg: sh.dmg, swap: 0 }
+        : { id: ++room.bid, r: d.key, px: sh.x, py: sh.y, x: sh.x, y: sh.y, a: sh.a, v: sh.v, life: FOE_BULLET_LIFE, dmg: sh.dmg, big: sh.big ? 1 : 0, sn: sh.sn ? 1 : 0, fl: sh.fl ?? 0, ...(sh.boom != null ? { boom: sh.boom, kids: sh.kids } : {}) };
       b.foe = 1;
       room.bullets.push(b);
       room.broadcast({ t: "shot", r: d.key, x: r1(b.x), y: r1(b.y), a: r3(b.a), at: now, rd: sky.round, id: b.id, fo: 1, v: Math.round(b.v), ...(b.m ? { m: 1, tg: b.tg } : {}), ...(b.big ? { big: 1 } : {}), ...(b.sn ? { sn: 1 } : {}), ...(b.fl ? { fl: b.fl } : {}), ...(b.boom != null ? { bo: b.boom } : {}) });

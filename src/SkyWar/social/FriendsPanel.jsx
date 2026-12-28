@@ -1,6 +1,6 @@
 /* ─────────────────────────────────────────────
    Bạn bè: danh sách (ai đang online lên đầu), lời mời kết bạn, thêm bạn theo tên phi công,
-   nhắn tin riêng, mời vào tổ bay / phòng ải đang ngồi (invite = "party" | "coop" | null tuỳ màn).
+   nhắn tin riêng, mời vào tổ bay / phòng ải đang ngồi (invite = "party" | "coop" | "room" | null tuỳ màn).
 ───────────────────────────────────────────── */
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
@@ -40,11 +40,11 @@ function Dm({ friend, onBack }) {
           <p key={`${m.at}-${i}`} className={m.from === s.uid ? "me" : ""}><span>{m.text}</span><small className="sw-num">{hhmm(m.at)}</small></p>
         ))}
       </div>
+      {err && <div className="sw-errpop"><p className="sw-load-err" role="alert">{err}</p></div>}
       <form className="sw-dm-form" onSubmit={send}>
         <input className="sw-input" value={text} maxLength={200} placeholder="Nhắn tin…" aria-label={`Nhắn cho ${friend.name}`} onChange={e => setText(e.target.value)} autoFocus />
         <button className="sw-btn sw-btn-primary sw-btn-sm" type="submit" disabled={!text.trim()}>Gửi</button>
       </form>
-      {err && <p className="sw-load-err" role="alert">{err}</p>}
     </div>
   );
 }
@@ -63,6 +63,7 @@ export default function FriendsPanel({ invite, dmId }) {
     setBusy(true); setNote("");
     try { await fn(); if (ok) setNote(ok); s.reload(); } catch (e) { setNote(e.message); } finally { setBusy(false); }
   };
+  const go = t => { setTab(t); setNote(""); setSure(null); };
   const friend = chat && s.friends.find(f => f.id === chat);
   const online = s.friends.filter(f => f.online).length;
 
@@ -72,15 +73,15 @@ export default function FriendsPanel({ invite, dmId }) {
       {friend ? <Dm friend={friend} onBack={() => setChat(null)} /> : (
         <>
           <div className="sw-tabs" role="tablist">
-            <button role="tab" aria-selected={tab === "list"} className="sw-btn" onClick={() => setTab("list")}>
+            <button role="tab" aria-selected={tab === "list"} className="sw-btn" onClick={() => go("list")}>
               Bạn bè <span className="sw-num">{online}/{s.friends.length}</span>
             </button>
-            <button role="tab" aria-selected={tab === "req"} className="sw-btn" onClick={() => setTab("req")}>
+            <button role="tab" aria-selected={tab === "req"} className="sw-btn" onClick={() => go("req")}>
               Lời mời {s.incoming.length > 0 && <em className="sw-badge sw-num">{s.incoming.length}</em>}
             </button>
-            <button role="tab" aria-selected={tab === "add"} className="sw-btn" onClick={() => setTab("add")}>Thêm bạn</button>
+            <button role="tab" aria-selected={tab === "add"} className="sw-btn" onClick={() => go("add")}>Thêm bạn</button>
           </div>
-          {note && <p className="sw-prof-note" role="status">{note}</p>}
+          <p className="sw-prof-note sw-fr-note" role="status">{note}</p>
 
           {tab === "list" && (
             <ul className="sw-fr-list">
@@ -94,7 +95,7 @@ export default function FriendsPanel({ invite, dmId }) {
                   <div className="sw-fr-act">
                     {invite && f.online && (
                       <button className="sw-btn sw-btn-sm sw-btn-primary" disabled={busy || sent[f.id]}
-                        onClick={() => run(() => inviteFriend(f.id, invite).then(() => setSent(v => ({ ...v, [f.id]: true }))), `Đã mời ${f.name}.`)}>
+                        onClick={() => run(() => inviteFriend(f.id, invite).then(() => { setSent(v => ({ ...v, [f.id]: true })); setTimeout(() => setSent(v => ({ ...v, [f.id]: false })), 5000); }), `Đã mời ${f.name}.`)}>
                         {sent[f.id] ? "Đã mời" : "Mời"}
                       </button>
                     )}

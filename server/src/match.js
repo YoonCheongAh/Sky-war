@@ -29,12 +29,11 @@ import { newTally, bump, recordDeath } from "../../src/SkyWar/skyWarStats.js";
 import { EMOTES, EMOTE_GAP_MS } from "../../src/SkyWar/skyWarEmotes.js";
 import { coopSky, coopStart, coopPrep, coopTick, coopDeath, coopProblem, hitFoe, foeOf, foeHull, isFoeKey, nameIn, foesSnap, coopCfg } from "./coop.js";
 import { foeHidden, boomKids } from "../../src/SkyWar/skyWarBots.js";
-import { VIEW_DELAY_MS } from "../../src/SkyWar/skyWarInterp.js";
+import { SEEN_MS, angleLerp } from "../../src/SkyWar/skyWarInterp.js";
 
 export { COUNTDOWN_MS, RESTART_MS, ROUND_END_MS };
 
 const MAX_LAG_MS = 150;     // bù trễ mạng cho người bắn tối đa chừng này
-const MAX_SEEN_MS = 300;    // lùi lịch sử vị trí tối đa chừng này khi xét đạn trúng (trễ mạng + vẽ trễ VIEW_DELAY_MS)
 const SPEED_SLACK = 1.35;   // cho phép nhanh hơn chỉ số một chút vì gói tin đến không đều
 const PUSH_MS = 700;        // vừa bị đâm bật ra: được bay nhanh hơn trong lúc này
 const HIST_MS = 400;        // giữ lịch sử vị trí để bù trễ khi xét đạn trúng
@@ -179,7 +178,13 @@ const hull = (p, now) => ({ x: p.x, y: p.y, a: p.a, ship: p.ship, sh: shieldOn(p
 
 /** Vị trí lúc `t` (đã qua), để xét đạn theo đúng cái người bắn nhìn thấy */
 function poseAt(p, t) {
-  for (let i = p.hist.length - 1; i >= 0; i--) if (p.hist[i].t <= t) return p.hist[i];
+  for (let i = p.hist.length - 1; i >= 0; i--) {
+    const h = p.hist[i], n = p.hist[i + 1];
+    if (h.t > t) continue;
+    if (!n) return h;
+    const k = (t - h.t) / Math.max(1, n.t - h.t); // nối giữa hai mẫu như trình duyệt vẽ
+    return { x: h.x + (n.x - h.x) * k, y: h.y + (n.y - h.y) * k, a: angleLerp(h.a, n.a, k) };
+  }
   return null;
 }
 
@@ -316,7 +321,7 @@ export function onFire(room, role, m, now, lag) {
   for (const ang of angles) {
     const c = Math.cos(ang), s = Math.sin(ang), v = p.cfg.bulletSpeed;
     const mx = ox + c * MUZZLE, my = oy + s * MUZZLE;
-    const b = { id: ++room.bid, r: role, px: ox, py: oy, x: mx + c * v * age, y: my + s * v * age, a: ang, v, life: BULLET_LIFE - age, dmg: p.cfg.bulletDmg, lag, seen: lag + VIEW_DELAY_MS };
+    const b = { id: ++room.bid, r: role, px: ox, py: oy, x: mx + c * v * age, y: my + s * v * age, a: ang, v, life: BULLET_LIFE - age, dmg: p.cfg.bulletDmg, seen: SEEN_MS };
     room.bullets.push(b);
     room.broadcast({ t: "shot", r: role, x: r1(mx), y: r1(my), a: r3(ang), at: now - age * 1000, rd: room.sky.round, id: b.id }, role);
   }
@@ -347,7 +352,7 @@ export function onMissile(room, role, m, now) {
   const c = Math.cos(p.a), s = Math.sin(p.a);
   const b = {
     id: ++room.bid, r: role, m: 1, tg, px: p.x, py: p.y, x: p.x + c * MUZZLE, y: p.y + s * MUZZLE, a: p.a,
-    v: MISSILE_SPEED, life: room.sky.cfg.missileLife, dmg: p.cfg.missileDmg, swap: 0, lag: 0,
+    v: MISSILE_SPEED, life: room.sky.cfg.missileLife, dmg: p.cfg.missileDmg, swap: 0,
   };
   room.bullets.push(b);
   room.broadcast({ t: "shot", r: role, x: r1(b.x), y: r1(b.y), a: r3(b.a), at: now, rd: room.sky.round, m: 1, tg, id: b.id });
@@ -479,7 +484,7 @@ function fight(room, now, dt) {
     if (b.foe && b.boom != null && (b.boom -= dt) <= 0) { // cầu lửa của Hoả Long nổ toé thành mảnh lửa
       room.bullets.splice(i, 1);
       for (const k of boomKids(b)) {
-        const c = { id: ++room.bid, r: b.r, px: k.x, py: k.y, x: k.x, y: k.y, a: k.a, v: k.v, life: FOE_BULLET_LIFE, dmg: k.dmg, lag: 0, big: 0, sn: 0, fl: 1, foe: 1 };
+        const c = { id: ++room.bid, r: b.r, px: k.x, py: k.y, x: k.x, y: k.y, a: k.a, v: k.v, life: FOE_BULLET_LIFE, dmg: k.dmg, big: 0, sn: 0, fl: 1, foe: 1 };
         room.bullets.push(c);
         room.broadcast({ t: "shot", r: c.r, x: r1(c.x), y: r1(c.y), a: r3(c.a), at: now, rd: sky.round, id: c.id, fo: 1, v: Math.round(c.v), fl: 1 });
       }
@@ -488,8 +493,8 @@ function fight(room, now, dt) {
     const wall = pathBlocked(map, x0, y0, b.x, b.y);
     const x1 = wall?.x ?? b.x, y1 = wall?.y ?? b.y;
     const r = b.m ? MISSILE_R : BULLET_R;
-    // người bắn nhìn thấy mục tiêu ở chỗ này: trễ mạng + trình duyệt vẽ người khác lùi lại VIEW_DELAY_MS (skyWarInterp.js)
-    const seenAt = now - Math.min(b.seen ?? b.lag, MAX_SEEN_MS);
+    // người bắn nhìn thấy mục tiêu ở chỗ này: trình duyệt vẽ người khác lùi lại SEEN_MS theo giờ máy chủ (skyWarInterp.js)
+    const seenAt = now - (b.seen ?? 0);
     let gone = false;
     if (sky.phase === "fight") {
       for (const p of planes) {

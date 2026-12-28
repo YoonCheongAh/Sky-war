@@ -289,6 +289,10 @@ export const GAME_STYLES = `
 .sw-count{font-family:var(--font-title);font-size:179px;line-height:1.3;color:#fff;text-shadow:8px 8px 0 var(--ink);animation:swPop .4s steps(4);}
 .sw-card{padding:24px 28px;text-align:center;min-width:420px;max-width:92%;max-height:100%;overflow:auto;animation:swIn .25s steps(4);}
 .sw-card.win{border-color:var(--ink);background:var(--haz) left top/100% 8px no-repeat,var(--panel);padding-top:30px;}
+/* bảng hết trận dài (2 đấu 2 + thưởng + rank): hàng nút luôn thấy, thưởng và điểm rank đứng cạnh nhau */
+.sw-endcard{padding:14px 28px 0;}
+.sw-endcard .sw-card-actions{position:sticky;bottom:0;padding:8px 0 14px;background:var(--panel);z-index:2;}
+.sw-endrw.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch;}
 .sw-card-title{font-size:33px;font-weight:400;line-height:1.1;margin:8px 0;color:var(--acc);}
 .sw-card:not(.win) .sw-card-title{color:#fff;}
 .sw-card-sub{color:var(--dim);margin:0;}
@@ -326,7 +330,7 @@ export const GAME_STYLES = `
 .sw-settings-note{color:var(--dim);flex:1;}
 .sw-modal .sw-settings-head{padding-right:48px;} /* chừa chỗ nút ✕ của hộp thoại */
 .sw-settings-sub{font-size:19px;font-weight:400;color:#fff;margin:14px 0 8px;}
-.sw-maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;}
+.sw-maps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
 .sw-map{display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;padding:8px;border:4px solid var(--ink);border-radius:0;
   background:var(--well);color:var(--text);font:inherit;cursor:pointer;}
 .sw-map:hover:not(.ro):not(.on){border-color:var(--faint);}

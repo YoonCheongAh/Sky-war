@@ -2,6 +2,7 @@
    Ải viễn chinh đánh cùng nhau: phòng chờ (mã phòng, tối đa 3 người) → trận (máy chủ chạy quái) → kết quả.
    Cả nhóm phải đã mở ải; người đã qua ải nhận thưởng mức chơi lại. Luật ở server/src/coop.js.
 ───────────────────────────────────────────── */
+import useEscExit from "../useEscExit";
 import { useEffect, useState } from "react";
 import { useSocial } from "../social/SocialContext";
 import SocialLayer from "../social/SocialLayer";
@@ -39,12 +40,12 @@ const mmss = ms => { const n = Math.round(ms / 1000); return `${Math.floor(n / 6
 const SEATS = SLOTS.slice(0, COOP_MAX);
 
 /** Một ghế trong phòng: người chơi + máy bay + trợ thủ bay theo */
-function Seat({ p, ship, me, host, roomId }) {
+function Seat({ p, ship, me, host, roomId, onInvite }) {
   if (!p) {
     return (
       <div className="sw-coop-seat empty">
-        <span>Ghế trống</span>
-        <small>Gửi mã <b className="sw-code">{roomId}</b> cho bạn</small>
+        <button type="button" className="sw-btn sw-btn-sm" onClick={onInvite}>+ Mời bạn</button>
+        <small>hoặc gửi mã <b className="sw-code">{roomId}</b> cho bạn</small>
       </div>
     );
   }
@@ -148,12 +149,7 @@ export default function CoopRoom({ roomId, myRole, onExit }) {
   // hết ải → lấy lại vàng/mảnh tài khoản (máy chủ vừa cộng)
   const rewardIn = !!sky?.exp?.result?.rewards?.[myRole];
   useEffect(() => { if (rewardIn) refresh(); }, [rewardIn, refresh]);
-  useEffect(() => {
-    if (playing) return undefined;
-    const k = e => { if (e.key === "Escape") onExit(); };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [playing, onExit]);
+  useEscExit(onExit, !playing);
 
   if (!meta) return <Stage bg={SEA} label="Phòng ải"><div className="sw-room-wait">Đang vào phòng {roomId}…</div></Stage>;
   if (meta.status === "lost" || !meta.players?.[myRole]) {
@@ -249,7 +245,7 @@ export default function CoopRoom({ roomId, myRole, onExit }) {
             </ul>
           </section>
           <section className="sw-coop-seats" aria-label="Nhóm">
-            {SEATS.map(r => <Seat key={r} p={players[r]} ship={ships[r]} me={r === myRole} host={r === host} roomId={roomId} />)}
+            {SEATS.map(r => <Seat key={r} p={players[r]} ship={ships[r]} me={r === myRole} host={r === host} roomId={roomId} onInvite={() => social?.openFriends()} />)}
             <ChatBox ch="room" className="sw-coop-chat" />
           </section>
           <section className="sw-panel sw-coop-me" aria-label="Máy bay của bạn">

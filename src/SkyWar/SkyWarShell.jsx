@@ -2,6 +2,7 @@
    Khung chính của Sky War:
      màn tải → đăng nhập → tạo phi công + bài học bay (lần đầu) → sảnh đảo → các khu (phòng, phòng tập)
 ───────────────────────────────────────────── */
+import SocialLayer from "./social/SocialLayer";
 import { useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { prefersReducedMotion, useGameStyles } from "../shared/gameUi";
@@ -166,14 +167,14 @@ function Screens({ barFull, onFull }) {
   if (auth.needsPilot) return <Stage bg="#43758c" label="Tạo phi công" safe={HUB_SAFE}><PilotSetup onCreate={() => setPlace({ screen: "tutorial" })} /></Stage>;
 
   /* bấm "Vào" ở lời mời của bạn: sang màn ghép trận vào tổ của bạn, hoặc khu ải vào phòng ải */
-  const accept = inv => setPlace(inv.kind === "party" ? { screen: "queue", partyCode: inv.code, n: Date.now() } : { screen: "expedition", coopCode: inv.code, n: Date.now() });
+  const accept = inv => setPlace(inv.kind === "party" ? { screen: "queue", partyCode: inv.code, n: Date.now() } : inv.kind === "room" ? { screen: "custom", joinCode: inv.code } : { screen: "expedition", coopCode: inv.code, n: Date.now() });
   return <SocialProvider onAcceptInvite={accept}>{screen(place, setPlace)}</SocialProvider>;
 }
 
 function screen(place, setPlace) {
   const toHub = () => setPlace({ screen: "hub" });
   if (place.screen === "expedition") return <ExpeditionApp key={place.n ?? 0} coopCode={place.coopCode} onExit={toHub} />;
-  if (place.screen === "shop") return <Stage bg="#262c42" label="Cửa hàng"><ShopScreen onExit={toHub} onBay={() => setPlace({ screen: "hangar", tab: "helper" })} /></Stage>;
+  if (place.screen === "shop") return <Stage bg="#262c42" label="Cửa hàng"><ShopScreen onExit={toHub} onBay={() => setPlace({ screen: "hangar", tab: "helper" })} /><SocialLayer /></Stage>;
   if (place.screen === "guild") return <Stage bg="#262c42" label="Bang hội"><GuildScreen onExit={toHub} /></Stage>;
   if (place.screen === "hangar") return <Stage bg="#262c42" label="Xưởng máy bay"><HangarScreen key={place.tab ?? "plane"} tab={place.tab} onExit={toHub} /></Stage>;
   if (place.screen === "queue" || place.screen === "rank") {

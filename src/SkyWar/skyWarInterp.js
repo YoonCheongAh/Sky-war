@@ -6,14 +6,17 @@
    Giờ giữ vài gói gần nhất (mốc thời gian = lúc máy chủ nhận vị trí, ts), vẽ lùi lại VIEW_DELAY_MS và nối giữa
    hai gói thật kẹp hai bên mốc đó: đường bay mượt, không vọt quá. Gói đến trễ / rơi mất một gói vẫn còn gói
    sau trong đệm; hết gói thì mới đoán tiếp theo vận tốc, tối đa EXTRAP_MS, rồi đứng chờ.
-   Máy chủ biết người bắn nhìn thấy mục tiêu lùi lại chừng này nên khi xét đạn trúng cũng lùi thêm VIEW_DELAY_MS.
+   Mốc thời gian là giờ máy chủ, nên ping cao hay thấp thì người bắn cũng thấy mục tiêu lùi lại đúng chừng đó:
+   khi xét đạn trúng máy chủ lùi SEEN_MS, KHÔNG cộng thêm trễ mạng (cộng thêm là lệch 13 px ở ping 80, 35 px ở ping 250).
 ───────────────────────────────────────────── */
 export const VIEW_DELAY_MS = 100; // 2 nhịp gửi (20 lần/giây): chịu được một gói đến trễ hoặc rơi mất
+export const SMOOTH_HZ = 30;      // trình duyệt kéo êm về vị trí nội suy (mỗi giây chừng này lần)
+export const SEEN_MS = VIEW_DELAY_MS + 16; // người bắn thực sự thấy mục tiêu lùi lại: đệm + phần kéo êm (~1 khung hình)
 export const EXTRAP_MS = 120;     // hết gói trong đệm: đoán tiếp theo vận tốc tối đa chừng này
 const KEEP = 12;                  // giữ chừng này gói gần nhất (~0,6 giây)
 const TELEPORT = 250;             // hai gói liền nhau cách xa hơn chừng này px = hồi sinh, bỏ đệm cũ
 
-const angleLerp = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+export const angleLerp = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
 /** Thêm một gói { ts, x, y, a, vx, vy } vào đệm (mảng, cũ → mới). Gói trùng / cũ hơn gói cuối thì bỏ */
 export function pushSample(buf, s) {

@@ -41,6 +41,7 @@ async function ensureIndexes() {
   await u.createIndex({ "rank.r2.rt": -1 });
   await u.createIndex({ level: -1, exp: -1 });
   await db.collection("dms").createIndex({ pair: 1, at: -1 });
+  await db.collection("dms").createIndex({ to: 1 }, { partialFilterExpression: { un: true } }); // tin chưa đọc lúc offline
   const g = db.collection("guilds");
   await g.createIndex({ key: 1 }, { unique: true });
   await g.createIndex({ "pts.wk": 1, "pts.n": -1 });

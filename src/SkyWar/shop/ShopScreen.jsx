@@ -3,7 +3,8 @@
    Ô 1 bay theo ngay từ máy bay Lv1, ô 2 khi máy bay đang lái đạt Lv5 (nâng máy bay ở Xưởng).
    Máy chủ trừ vàng/mảnh và lưu (skyWarHelpers.js là bảng giá, hiệu ứng dùng chung).
 ───────────────────────────────────────────── */
-import { useEffect, useMemo, useState } from "react";
+import useEscExit from "../useEscExit";
+import { useMemo, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { HELPERS, RARITIES, ROLES, SLOT_LEVELS, helperOf, helperCost, helperBonus, BONUS_LABEL } from "../skyWarHelpers";
 import { cleanPlanes, equipCap } from "../skyWarHangar";
@@ -27,11 +28,7 @@ export default function ShopScreen({ onExit, onBay, tab: tab0 = "helper" }) {
   const [msg, setMsg] = useState(null); // { text, bad }
   const [tab, setTab] = useState(tab0); // "helper" | "cos" | "item"
 
-  useEffect(() => {
-    const k = e => { if (e.key === "Escape") onExit(); };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onExit]);
+  useEscExit(onExit);
 
   const h = helperOf(pick);
   const lv = owned[pick] ?? 0;

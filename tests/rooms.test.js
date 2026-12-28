@@ -154,6 +154,156 @@ test("gửi dồn tin vị trí không bay nhanh hơn, gói tin đến dồn c�
   assert.equal(fly(i => (i % 8 ? 0 : 400), step, 64).fixes, 0, "mạng khựng 0,4 giây rồi dồn 8 tin");
 });
 
+test("lệnh rời phòng cũ tới muộn không đá khỏi phòng mới vừa vào bằng lời mời", () => {
+  const a = player(), b = player(), c = player();
+  const r1 = ask(a, "create").room, r2 = ask(b, "create").room;
+  ask(c, "join", { room: r1 });
+  ask(c, "join", { room: r2 });          // bấm "Vào" ở lời mời
+  ask(c, "leave", { room: r1 });         // lệnh rời của màn cũ tới sau
+  assert.equal(c.room?.id, r2);
+  ask(c, "leave", { room: r2 });
+  assert.equal(c.room, null);
+});
+
+test("mời bạn: vào tổ, phòng ải, phòng tuỳ chọn; mời liền nhiều người được; bạn đang đánh thì báo", () => {
+  const ids = [0, 1, 2].map(() => String(new ObjectId()));
+  const a = player(ids[0], { friends: [ids[1], ids[2]] }), b = player(ids[1], { friends: [ids[0]] }), c = player(ids[2], { friends: [ids[0]] });
+  const last = p => p.got.filter(m => m.t === "invite").at(-1);
+  assert.equal(ask(a, "invite", { to: ids[1], kind: "room" }).ok, false, "chưa ở phòng nào");
+  const room = ask(a, "create").room;
+  assert.equal(ask(a, "invite", { to: ids[1], kind: "room" }).ok, true);
+  assert.equal(ask(a, "invite", { to: ids[2], kind: "room" }).ok, true, "mời người thứ hai ngay không phải chờ");
+  assert.equal(ask(a, "invite", { to: ids[1], kind: "room" }).ok, false, "mời dồn một người thì chặn");
+  assert.deepEqual([last(b).kind, last(b).code, last(c).code], ["room", room, room]);
+  assert.equal(ask(b, "join", { room }).ok, true);
+  assert.equal(ask(a, "start").ok, true);
+  assert.equal(ask(c, "party").ok, true);
+  assert.equal(ask(c, "invite", { to: ids[0], kind: "party" }).ok, false, "bạn đang trong trận");
+  const stranger = player();
+  assert.equal(ask(stranger, "invite", { to: ids[0], kind: "party" }).ok, false, "không phải bạn bè");
+});
+
+test("bạn bè online / offline được báo ngay, mở hai tab thì đóng một tab chưa tính là offline", () => {
+  const ids = [0, 1].map(() => String(new ObjectId()));
+  const a = player(ids[0], { friends: [ids[1]] });
+  const pres = () => a.got.filter(m => m.t === "pres").map(m => m.on);
+  const b1 = player(ids[1], { friends: [ids[0]] }), b2 = player(ids[1], { friends: [ids[0]] });
+  setUser(b1, { ...b1.user });           // gửi lại vé (đổi trang phục) không báo lại
+  assert.deepEqual(pres(), [true]);
+  closed(b1);
+  assert.deepEqual(pres(), [true], "còn tab kia");
+  closed(b2);
+  assert.deepEqual(pres(), [true, false]);
+});
+
+test("xét đạn trúng theo chỗ người bắn nhìn thấy, ping cao hay thấp đều như nhau", () => {
+  for (const rtt of [0, 80, 250]) {
+    const a = player(), b = player();
+    a.rtt = rtt;
+    const room = ask(a, "create", { cfg: { map: "hills" } }).room;
+    ask(b, "join", { room });
+    ask(a, "start");
+    const r = a.room;
+    while (Date.now() < r.sky.startAt + 200) run(33);
+    const fire = x => { // địch vừa bay từ x=300 sang x=600 cách đây 180 ms, giờ đang ở 900: người bắn thấy ở 600
+      const p = r.planes[b.role], now = Date.now(), hp = p.hp;
+      Object.assign(p, { x: 900, y: 360, vx: 0, vy: 0, hist: [{ t: now - 390, x: 300, y: 360, a: 0 }, { t: now - 181, x: 300, y: 360, a: 0 }, { t: now - 180, x: 600, y: 360, a: 0 }, { t: now - 20, x: 600, y: 360, a: 0 }] });
+      Object.assign(r.planes[a.role], { x, y: 330, credit: 1.5, ammo: 50, hist: [] });
+      handle(a, { t: "f", n: 1, x, y: 330, a: Math.PI / 2, rd: r.sky.round });
+      r.bullets.splice(0, r.bullets.length - 1);
+      run(33);
+      return p.hp < hp;
+    };
+    assert.equal(fire(600), true, `ping ${rtt}: bắn đúng chỗ thấy thì trúng`);
+    assert.equal(fire(300), false, `ping ${rtt}: chỗ cũ hơn thì trượt`);
+    ask(a, "leave"); ask(b, "leave");
+  }
+});
+
+test("gói vị trí gửi đủ khoảng 20 lần mỗi giây dù nhịp máy chủ là 33 ms", () => {
+  const a = player(), b = player();
+  const room = ask(a, "create").room;
+  ask(b, "join", { room });
+  ask(a, "start");
+  run(1000);
+  const n0 = a.got.filter(m => m.t === "snap").length;
+  run(2000);
+  const n = a.got.filter(m => m.t === "snap").length - n0;
+  assert.ok(n >= 37 && n <= 42, `${n} gói trong 2 giây`);
+});
+
+test("tổ bay và hàng chờ: mọi cỡ tổ, huỷ tìm, người rời giữa lúc tìm, ghép đúng phe", () => {
+  const solo = mode => { const p = player(); ask(p, "party"); if (mode !== "team") assert.equal(ask(p, "pmode", { mode }).ok, true); return p; };
+  const party = (n, mode) => { const h = solo(mode), rest = Array.from({ length: n - 1 }, () => player()); for (const p of rest) assert.equal(ask(p, "pjoin", { code: h.party.id }).ok, true); return [h, ...rest]; };
+  const done = (...ps) => { for (const p of ps) { ask(p, "leave"); ask(p, "pleave"); } };
+  const sideOf = p => p.room.players[p.role].team;
+
+  // tổ 3 không đánh 2 đấu 2 được; thành viên không tự bấm tìm
+  const t3 = party(3, "team");
+  assert.equal(ask(t3[0], "queue").ok, false);
+  assert.equal(ask(t3[1], "queue").ok, false);
+  // thêm người thứ tư: vào trận ngay, người thứ năm không vào được
+  const p4 = player();
+  assert.equal(ask(p4, "pjoin", { code: t3[0].party.id }).ok, true);
+  assert.equal(ask(player(), "pjoin", { code: t3[0].party.id }).ok, false);
+  assert.equal(ask(t3[0], "queue").ok, true);
+  run(100);
+  const four = [...t3, p4];
+  assert.ok(four.every(p => p.room && p.room === p4.room), "cả tổ vào cùng một trận");
+  assert.equal(four.filter(p => sideOf(p) === "left").length, 2);
+  done(...four);
+
+  // tổ 2 + hai người lẻ: tổ luôn chung phe
+  const two = party(2, "team"), s1 = solo("team"), s2 = solo("team");
+  for (const p of [s1, two[0], s2]) assert.equal(ask(p, "queue").ok, true);
+  run(100);
+  assert.ok(two[0].room && two[0].room === s1.room && s1.room === s2.room);
+  assert.equal(sideOf(two[0]), sideOf(two[1]));
+  assert.notEqual(sideOf(two[0]), sideOf(s1));
+  done(...two, s1, s2);
+
+  // một người trong tổ rời lúc đang tìm: huỷ tìm cho cả tổ, không kẹt vé trong hàng
+  const q = party(2, "solo");
+  ask(q[0], "queue");
+  ask(q[1], "pleave");
+  assert.equal(q[0].party.ticket, null);
+  assert.equal(q[0].got.filter(m => m.t === "party").at(-1).party.queued, false);
+  ask(q[0], "queue"); ask(q[0], "unqueue");
+  const late = solo("solo");
+  ask(late, "queue");
+  run(46_000);
+  assert.equal(q[0].room, null, "đã huỷ tìm thì không bị kéo vào trận");
+  assert.equal(late.room, null, "một mình thì chưa đủ người");
+  ask(q[0], "queue");
+  run(100);
+  assert.ok(late.room && late.room === q[0].room, "chờ quá 45 giây, có 2 người là đánh");
+  done(q[0], q[1], late);
+
+  // rank: tổ 2 không đánh 1 đấu 1, tổ 3 không đánh 2 đấu 2; hai tổ 2 người gặp nhau
+  const r1 = party(2, "r1");
+  assert.equal(ask(r1[0], "queue").ok, false);
+  const r3 = party(3, "r2");
+  assert.equal(ask(r3[0], "queue").ok, false);
+  ask(r3[2], "pleave");
+  ask(r1[0], "pmode", { mode: "r2" });
+  assert.equal(ask(r3[0], "queue").ok, true);
+  assert.equal(ask(r1[0], "queue").ok, true);
+  run(200);
+  assert.ok(r1[0].room?.ranked === "r2" && r1[0].room === r3[1].room);
+  assert.equal(sideOf(r1[0]), sideOf(r1[1]));
+  assert.notEqual(sideOf(r1[0]), sideOf(r3[0]));
+  done(...r1, ...r3);
+
+  // rank 1 đấu 1: chênh điểm nhiều thì chờ rồi mới nới khoảng điểm
+  const lo = player(undefined, { rank: { r1: { rt: 1000, n: 20 } } }), hi = player(undefined, { rank: { r1: { rt: 1600, n: 20 } } });
+  for (const p of [lo, hi]) { ask(p, "party"); ask(p, "pmode", { mode: "r1" }); ask(p, "queue"); }
+  run(1000);
+  assert.equal(lo.room, null);
+  run(600_000);
+  assert.ok(lo.room && lo.room === hi.room, "chờ đủ lâu thì vẫn ghép");
+  done(lo, hi);
+});
+
 test("cộng thưởng thật vào MongoDB", { skip }, async t => {
   process.env.MONGODB_DB = `skywar_rooms_${process.pid}`;
   await connectDb(URI);

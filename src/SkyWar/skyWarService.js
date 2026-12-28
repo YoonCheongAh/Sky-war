@@ -72,6 +72,7 @@ export const inviteFriend = (to, kind) => request("invite", { to, kind }).then(m
 export const onChat = fn => on("chat", fn);
 export const onDm = fn => on("dm", fn);
 export const onInvite = fn => on("invite", fn);
+export const onPresence = fn => on("pres", fn);
 export const onSocial = fn => on("social", fn);
 export const onGuild = fn => on("guild", fn);
 
@@ -114,7 +115,7 @@ let leaveTimer = 0;
 export function leaveSkyRoom(roomId) {
   if (!roomId) return;
   clearTimeout(leaveTimer);
-  leaveTimer = setTimeout(() => request("leave"), 50);
+  leaveTimer = setTimeout(() => request("leave", { room: roomId }), 50);
 }
 export function holdSkyRoom() {
   clearTimeout(leaveTimer);
