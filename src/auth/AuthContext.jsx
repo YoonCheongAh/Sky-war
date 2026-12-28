@@ -173,6 +173,12 @@ export function AuthProvider({ children }) {
     return d.user;
   }, [token]);
 
+  /** Vòng nâng cấp: trả { spin, done }. Chưa cập nhật tài khoản ngay để kim quay xong mới lộ kết quả; màn gọi done() lúc đó */
+  const spinWheel = useCallback(async bet => {
+    const d = await apiCall("POST", "/hangar/spin", bet, token);
+    return { spin: d.spin, done: () => setUser(d.user) };
+  }, [token]);
+
   /** Lưu điểm chỉ số của một kiểu máy bay: alloc = [5 số theo PLANE_STATS] */
   const setPlaneAlloc = useCallback(async (kind, alloc) => {
     const d = await apiCall("POST", "/hangar/alloc", { kind, alloc }, token);
@@ -279,9 +285,9 @@ export function AuthProvider({ children }) {
     avatar: user?.avatar || DEFAULT_AVATAR,
     register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar, retry,
     newRecovery, clearRecovery, recover, renewRecovery, finishTutorial, listErrors,
-    levelHelper, equipHelpers, levelPlane, setPlaneAlloc, startExpedition, finishExpedition, social, setFrame, buyCos, wearCos, quest, guild, buyItem,
+    levelHelper, equipHelpers, levelPlane, spinWheel, setPlaneAlloc, startExpedition, finishExpedition, social, setFrame, buyCos, wearCos, quest, guild, buyItem,
   }), [newRecovery, clearRecovery, recover, renewRecovery, finishTutorial, listErrors, buyItem, quest, guild, social, setFrame, setPlaneAlloc, buyCos, wearCos, user, initializing, config, meError, retry, register, login, loginGoogle, setPassword, logout, refresh, listMatches, createPilot, changeAvatar,
-    levelHelper, equipHelpers, levelPlane, startExpedition, finishExpedition]);
+    levelHelper, equipHelpers, levelPlane, spinWheel, startExpedition, finishExpedition]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

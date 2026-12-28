@@ -74,7 +74,7 @@ export default function ShopScreen({ onExit, onBay, tab: tab0 = "helper" }) {
               <button key={x.id} className={`sw-hcard r-${x.rarity}${x.id === pick ? " sel" : ""}${l ? "" : " not"}`} aria-pressed={x.id === pick}
                 onClick={() => { setPick(x.id); setMsg(null); }}
                 aria-label={`${x.name}, ${RARITIES[x.rarity].name}, ${ROLES[x.role]}, ${l ? `cấp ${l}` : "chưa thuê"}${on ? ", đang mang theo" : ""}`}>
-                <HelperFace helper={x} owned={!!l} size={76} />
+                <HelperFace helper={x} lv={l} owned={!!l} size={76} />
                 <b>{x.name}</b>
                 <span className="sw-hcard-lv">{l ? `Cấp ${l}` : <><Coin size={3} /> {vn(helperCost(x.id, 0).gold)}</>}</span>
                 {on && <em className="sw-hcard-on">Mang theo</em>}
@@ -94,7 +94,7 @@ export default function ShopScreen({ onExit, onBay, tab: tab0 = "helper" }) {
                 const id = equip[i];
                 const x = id && helperOf(id);
                 return x
-                  ? <button key={i} className="sw-slot-box" onClick={() => setPick(id)} aria-label={`Ô ${i + 1}: ${x.name}, bay theo khi máy bay Lv${need}`} title={`Bay theo khi máy bay Lv${need}`}><HelperFace helper={x} size={56} /></button>
+                  ? <button key={i} className="sw-slot-box" onClick={() => setPick(id)} aria-label={`Ô ${i + 1}: ${x.name}, bay theo khi máy bay Lv${need}`} title={`Bay theo khi máy bay Lv${need}`}><HelperFace helper={x} lv={user?.helpers?.[id]} size={56} /></button>
                   : i >= slots
                     ? <span key={i} className="sw-slot-box empty ban" title={`Cấm lắp: cần một máy bay Lv${need}`} aria-label={`Ô ${i + 1} bị khoá: cần một máy bay Lv${need}`}><BanIcon size={36} /></span>
                     : <span key={i} className="sw-slot-box empty" title={`Bay theo khi máy bay Lv${need}`}>Lv{need}</span>;

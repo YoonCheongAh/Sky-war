@@ -1,33 +1,101 @@
 /* ─────────────────────────────────────────────
    Sky War: dáng và màu trợ thủ (drone), dữ liệu thuần để test chạy được không cần trình duyệt.
 
-   Mỗi vai trò một dáng (13×13 điểm ảnh, mũi hướng lên, đối xứng trái phải):
+   Mỗi vai trò một dáng (mũi hướng lên, đối xứng trái phải), mỗi dáng 3 đời theo cấp:
      attack  mũi nhọn + hai nòng súng      support  thân tròn có ống kính
      utility cánh rộng, thân mảnh          economy  quả cầu có vành
    Mỗi trợ thủ một bảng màu riêng (helper.color).
 ───────────────────────────────────────────── */
+import { helperOf } from "./skyWarHelpers.js";
+
 const INK = "#1d2133";
-// nửa trái 7 cột (cột thứ 7 là trục giữa), lật ra thành 13 cột
+/* Mỗi dáng có 3 đời theo cấp trợ thủ (droneTier): đời 1 13×13, đời 2 và 3 15×15 điểm ảnh.
+   Đời 2 thêm cánh phụ / giáp; đời 3 là dáng hoàn chỉnh, có lõi sáng nhịp (ký tự g). Vẽ nửa trái + trục giữa rồi lật. */
 const HALF = {
   attack: [
-    "......o", ".....ol", ".....ol", "....obl", "....oba", ".o..obb", "oko.obb",
-    "obooobb", "obbbbbd", ".oddbbd", "..oo.od", ".....oe", "......o",
+    [
+      "......o", ".....ol", ".....ol", "....obl", "....oba",
+      ".o..obb", "oko.obb", "obooobb", "obbbbbd", ".oddbbd",
+      "..oo.od", ".....oe", "......o",
+    ],
+    [
+      ".......o", "......ol", "......ol", ".....obl", "..o..oba",
+      ".oko.oba", ".okoobbb", ".obobbbb", "oblbbbbd", "olbbbbdb",
+      "obbbdobd", "obdo.odd", ".oo..odo", ".....oeo", "......o.",
+    ],
+    [
+      ".......o", "..o...ol", ".oao..ol", ".obo.obl", ".oblooba",
+      "oobblobg", "oabbbobg", "okbblbbg", "obblbbbd", "olbbbbdb",
+      "obdbddbd", "odo.oddb", ".o..odod", "....oeoe", ".....o.o",
+    ],
   ],
   support: [
-    "....ooo", "..oobbb", ".obblll", ".oblaaa", "obbaawa", "obbaaaa", "obbbaaa",
-    ".obbbbb", ".odbbbb", "..oddbd", "oko.ood", "oeo..oo", ".o.....",
+    [
+      "....ooo", "..oobbb", ".obblll", ".obdddd", "obbdaaw",
+      "obbdaaa", "obbbddd", ".obbbbb", ".odbbbb", "..oddbd",
+      "oko.ood", "oeo..oo", ".o.....",
+    ],
+    [
+      ".......o", ".....ooa", "...oobbb", "oo.obbll", "oboblldd",
+      "olobbdaa", "olobbdaw", "olobbdaa", "oboobbdd", "odobbbbb",
+      ".o.odbbb", "...obddb", "..okoodd", "..oeo.oo", "...o....",
+    ],
+    [
+      "...o...o", "..oao.oa", "..oboobb", ".ooobbll", "oblobldd",
+      "olbobdgg", "ollobdgw", "olbobdgg", "oblobldd", "odbobbbb",
+      ".odoobbb", "..obobdd", "..okoodd", "..oeo.oe", "...o...o",
+    ],
   ],
   utility: [
-    "......o", ".....ol", ".....ol", "o....ol", "lo..obl", "blooobb", "bbbbbbb",
-    "dbbbbab", ".ddddbd", "..oo.ob", ".....od", ".....oe", "......o",
+    [
+      "......o", ".....ol", ".....ol", "o....ol", "lo..obl",
+      "blooobb", "bbbbbbb", "dbbbbab", ".ddddbd", "..oo.ob",
+      ".....od", ".....oe", "......o",
+    ],
+    [
+      ".......o", "......ol", "......ol", "o.....ol", "lo...obl",
+      "bloooobl", "bbllbbba", "dbbbbbba", ".ddddbbd", "..ooobbd",
+      ".oblbbbd", "..oddobd", "...oo.od", "......oe", ".......o",
+    ],
+    [
+      "o......o", "ao....ol", "lo....ol", "blo..obl", "bblooobg",
+      "obblllbg", "obbblbbg", ".obbbbba", "oodbdbbd", "aooddobd",
+      "lbooobbd", "obblbbbd", ".oddoodb", "..oo.oeo", "......o.",
+    ],
   ],
   economy: [
-    "....ooo", "...obll", "..oblll", "..obbla", "oooobba", "laakbbb", "oooobbb",
-    "..obbbd", "..odbbd", "...oddd", "....ooo", ".....oe", "......o",
+    [
+      "....ooo", "...obll", "..oblll", "..obbla", "oooobba",
+      "laakbbb", "oooobbb", "..obbbd", "..odbbd", "...oddd",
+      "....ooo", ".....oe", "......o",
+    ],
+    [
+      ".......o", ".....oow", "....obll", "...oblll", "..obblla",
+      ".oobbbba", "ooooobbb", "laaakbbb", "oooookbb", ".odbbbbd",
+      "..obbbbd", "..oddbbd", "..oeoddd", "...o.ood", "......oo",
+    ],
+    [
+      "...o...o", "..oao.oa", "..oboobl", "...oblll", ".oobbllg",
+      "oaoobbgg", "llaaakbg", "ollaaaak", "ooolllkb", "obooookb",
+      "odobbbbd", ".ooddbbd", "..oeodbd", "...o.odd", "......oe",
+    ],
   ],
 };
-export const DRONE_ROWS = Object.fromEntries(Object.entries(HALF).map(([k, rows]) =>
-  [k, rows.map(r => r + [...r.slice(0, 6)].reverse().join(""))]));
+const mirror = rows => rows.map(r => r + [...r.slice(0, -1)].reverse().join(""));
+export const DRONE_ROWS = Object.fromEntries(Object.entries(HALF).map(([k, tiers]) => [k, tiers.map(mirror)]));
+
+/** Cấp trợ thủ → đời hình (1: Lv1–4, 2: Lv5–9, 3: Lv10) */
+export const DRONE_TIER_LV = [1, 5, 10];
+export const droneTier = lv => DRONE_TIER_LV.filter(l => (lv ?? 1) >= l).length || 1;
+
+const forms = {};
+/** Trợ thủ kèm đời hình. Luôn trả về cùng một đối tượng cho cùng (id, đời) vì stepDrones so sánh theo đối tượng */
+export function droneOf(id, lv) {
+  const h = helperOf(id);
+  if (!h) return null;
+  const tier = droneTier(lv);
+  return (forms[`${id}-${tier}`] ??= { ...h, tier });
+}
 
 const PALETTES = {
   green: ["#4cc36b", "#a8f0b0", "#2a7f45", "#ffffff"],
@@ -45,11 +113,11 @@ const PALETTES = {
   white: ["#e8ecf5", "#ffffff", "#8c93ab", "#2cc5f6"],
 };
 /** Bảng màu theo ký tự của một trợ thủ (dùng cho cả canvas và BitIcon) */
-export function droneColors(helper) {
+export function droneColors(helper, blink = false) {
   const [b, l, d, a] = PALETTES[helper?.color] ?? PALETTES.steel;
-  return { o: INK, b, l, d, a, w: "#ffffff", k: "#4e5468", e: "#ffbd20" };
+  return { o: INK, b, l, d, a, g: blink ? (a === "#ffffff" ? l : "#ffffff") : a, w: "#ffffff", k: "#4e5468", e: "#ffbd20" };
 }
-export const droneRows = helper => DRONE_ROWS[helper?.role] ?? DRONE_ROWS.attack;
+export const droneRows = helper => (DRONE_ROWS[helper?.role] ?? DRONE_ROWS.attack)[(helper?.tier ?? 1) - 1];
 
 
 /* ── Đội hình bay kèm (thuần, test được) ──

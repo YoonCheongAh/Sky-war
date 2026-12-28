@@ -5,7 +5,7 @@ import {
   HELPERS, HELPER_IDS, HELPER_MAX_LV, SLOT_LEVELS, RARITIES, ROLES, helperCost, helperTotalCost, effectValue, effectText, slotCount,
   cleanOwned, cleanEquip, loadoutOf, cleanLoadout, helperBonus, applyHelpers, rewardBonus,
 } from "../src/SkyWar/skyWarHelpers.js";
-import { DRONE_ROWS } from "../src/SkyWar/skyWarDroneShapes.js";
+import { DRONE_ROWS, droneOf, droneTier } from "../src/SkyWar/skyWarDroneShapes.js";
 import { normCfg } from "../src/SkyWar/skyWarConfig.js";
 import { shipCfg } from "../src/SkyWar/skyWarTeams.js";
 
@@ -76,14 +76,26 @@ test("áp lên chỉ số trận: cộng đúng, đạn vô hạn giữ nguyên,
   assert.deepEqual(rewardBonus([{ id: "treasure", lv: 10 }, { id: "scholar", lv: 1 }]), { gold: 23, exp: 5 });
 });
 
-test("drone: mọi dáng 13×13 và đối xứng trái phải", () => {
-  for (const [role, rows] of Object.entries(DRONE_ROWS)) {
-    assert.equal(rows.length, 13, role);
-    for (const r of rows) {
-      assert.equal(r.length, 13, `${role}: ${r}`);
-      assert.equal(r, [...r].reverse().join(""), `${role} đối xứng: ${r}`);
-    }
+test("drone: mỗi dáng 3 đời khác nhau (13, 15, 15 điểm ảnh), đối xứng trái phải", () => {
+  for (const [role, tiers] of Object.entries(DRONE_ROWS)) {
+    assert.equal(tiers.length, 3, role);
+    assert.notDeepEqual(tiers[1], tiers[2]);
+    tiers.forEach((rows, i) => {
+      const n = [13, 15, 15][i];
+      assert.equal(rows.length, n, role);
+      for (const r of rows) {
+        assert.equal(r.length, n, `${role}: ${r}`);
+        assert.equal(r, [...r].reverse().join(""), `${role} đối xứng: ${r}`);
+      }
+    });
   }
+});
+
+test("drone đổi dáng ở cấp 5 và 10; cùng đời thì cùng một đối tượng (stepDrones so sánh theo đối tượng)", () => {
+  assert.deepEqual([undefined, 1, 4, 5, 9, 10].map(droneTier), [1, 1, 1, 2, 2, 3]);
+  assert.equal(droneOf("medic", 5), droneOf("medic", 9));
+  assert.notEqual(droneOf("medic", 9), droneOf("medic", 10));
+  assert.equal(droneOf("constructor", 1), null);
 });
 
 test("hai trợ thủ cấp tối đa: thấy rõ khác biệt nhưng không quá 30%", () => {
@@ -137,7 +149,7 @@ test("drone bay kèm: hai bên máy bay, không chạm thân, không lên vùng 
 
 test("drone ở 4 góc màn: luôn trong phần màn nhìn thấy, không chạm thân, không đè nhau, không nhảy cóc", async () => {
   const { stepDrones, droneBand, DRONE_GAP } = await import("../src/SkyWar/skyWarDroneShapes.js");
-  const W = 1280, H = 720, R = 13, VIS = { x0: 24, x1: W - 24, y0: 30, y1: H - 30 }; // màn trận cắt tối đa 24 / 30px
+  const W = 1280, H = 720, R = 15, VIS = { x0: 24, x1: W - 24, y0: 30, y1: H - 30 }; // màn trận cắt tối đa 24 / 30px
   // khoảng dọc: sát mép dưới drone lên ngang thân, sát mép trên xuống dưới (nhãn đã nằm dưới), không lên vùng nhãn
   assert.deepEqual(droneBand(360), [-4, 30]);
   const [blo, bhi] = droneBand(700);

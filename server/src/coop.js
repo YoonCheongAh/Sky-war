@@ -19,7 +19,7 @@ import { onlineRoles, assignShips, spawnOf } from "../../src/SkyWar/skyWarTeams.
 import { normCfg } from "../../src/SkyWar/skyWarConfig.js";
 import {
   stageOf, expeditionCfg, foeStats, coopWaves, WAVE_GAP_MS, FOE_BULLET_LIFE, FOE_MISSILE_LIFE, DROP_TYPES, DROP_MS,
-  dropsItem, rollFoeLoot, COOP_MAX, canPlay, expSpots,
+  dropsItem, rollFoeLoot, noLoot, addLoot, lootFields, COOP_MAX, canPlay, expSpots,
 } from "../../src/SkyWar/skyWarExpedition.js";
 import { makeFoe, makeTurrets, waveAlive, stepFoe, foeCanTake, foeTakeItem, foeAbsorb, foeHidden, foeShielded, pickTarget, takeSummons, hatchFrom } from "../../src/SkyWar/skyWarBots.js";
 import { grantCoop } from "./progress.js";
@@ -60,7 +60,7 @@ export function coopSky(room, now, round = 1) {
 }
 
 export function coopStart(room) {
-  room.co = { foes: [], wave: -1, clearAt: null, foeId: 0, kills: 0, loot: { s: 0, h: 0 }, from: room.sky.startAt, done: false, dropId: 0 };
+  room.co = { foes: [], wave: -1, clearAt: null, foeId: 0, kills: 0, loot: noLoot(), from: room.sky.startAt, done: false, dropId: 0 };
 }
 
 /** Chỗ quái sắp bay vào, gửi cho trình duyệt vẽ mũi tên cảnh báo: [x, y, góc, tinh anh, trùm] */
@@ -116,10 +116,9 @@ export function hitFoe(room, d, amt, by, now, crash = false) {
   const sky = room.sky;
   co.kills += 1;
   // lính trùm gọi ra không rơi mảnh
-  const L = d.summoned ? { s: 0, h: 0 } : rollFoeLoot(d.f.code);
-  co.loot.s += L.s;
-  co.loot.h += L.h;
-  room.broadcast({ t: "fkill", k: d.key, x: r1(d.x), y: r1(d.y), s: L.s, h: L.h, by, rd: sky.round });
+  const L = d.summoned ? noLoot() : rollFoeLoot(d.f.code);
+  addLoot(co.loot, L);
+  room.broadcast({ t: "fkill", k: d.key, x: r1(d.x), y: r1(d.y), ...L, by, rd: sky.round });
   if (dropsItem(d.f)) {
     const it = {
       key: `fd${co.dropId++}`, x: Math.max(40, Math.min(W - 40, d.x)), y: Math.max(40, Math.min(H - 40, d.y)),
@@ -164,7 +163,7 @@ function finish(room, won, now) {
   sky.phase = "matchEnd";
   sky.matchWinner = won ? "left" : null;
   sky.endAt = now;
-  sky.exp = { ...sky.exp, result: { won, ms: Math.max(0, now - co.from), kills: co.kills, scrap: co.loot.s, shards: co.loot.h, rewards: {} } };
+  sky.exp = { ...sky.exp, result: { won, ms: Math.max(0, now - co.from), kills: co.kills, ...lootFields(co.loot), rewards: {} } };
   room.metaDirty = true;
   if (!won) return;
   // mỗi người nhận thưởng theo tiến độ của mình (đã qua ải → mức chơi lại)
@@ -172,7 +171,7 @@ function finish(room, won, now) {
   for (const role of Object.keys(sky.teams)) {
     const p = room.players[role];
     if (!p?.uid) continue;
-    grantCoop(p.uid, { stage: room.exped, loot: { scrap: co.loot.s, shards: co.loot.h }, ship: sky.ships?.[role] ?? p.ship ?? 4 }, now)
+    grantCoop(p.uid, { stage: room.exped, loot: lootFields(co.loot), ship: sky.ships?.[role] ?? p.ship ?? 4 }, now)
       .then(({ reward, cleared }) => {
         p.cleared = cleared;
         for (const c of room.conns.values()) if (c.user?.id === p.uid) c.user.cleared = cleared;
@@ -282,6 +281,6 @@ export function foesSnap(room, now) {
   return {
     f: co.foes.filter(d => d.alive).map(d => [d.id, d.f.code, r1(d.x), r1(d.y), r3(d.a), Math.round(d.hp), d.maxHp, d.ship,
       (foeShielded(d, now) ? 1 : 0) | (foeHidden(d, now) ? 2 : 0) | (d.phase === "in" ? 4 : 0) | (d.charge > 0 ? 8 : 0) | (d.warm ? 16 : 0)]),
-    x: { sc: co.loot.s, sh: co.loot.h, kl: co.kills },
+    x: { lo: co.loot, kl: co.kills },
   };
 }

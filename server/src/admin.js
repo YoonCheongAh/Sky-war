@@ -7,7 +7,7 @@
 
    Mỗi lần admin đăng nhập hoặc tải lại tài khoản (GET /me), máy chủ nạp lại:
      cấp phi công tối đa, mọi ải đã qua, mọi trợ thủ cấp tối đa, 3 kiểu máy bay cấp tối đa,
-     mọi trang phục, vàng / mảnh sắt / mảnh trợ thủ đầy kho (tiêu bớt thì lần sau nạp lại).
+     mọi trang phục, vàng / mảnh sắt / mảnh trợ thủ / đồ Vòng nâng cấp đầy kho (tiêu bớt thì lần sau nạp lại).
    Tài khoản lưu cờ admin: true (để bảng xếp hạng bỏ qua, khung chân dung mở hết);
    bị gỡ khỏi ADMIN_USERS thì cờ bị xoá ở lần tải tài khoản kế tiếp, đồ đã nạp vẫn giữ.
 ───────────────────────────────────────────── */
@@ -18,7 +18,7 @@ import { KINDS } from "../../src/SkyWar/skyWarTeams.js";
 import { COS_IDS } from "../../src/SkyWar/skyWarCosmetics.js";
 import { STAGES } from "../../src/SkyWar/skyWarExpedition.js";
 
-export const ADMIN_STOCK = { gold: 9_999_999, scrap: 99_999, shards: 9_999 };
+export const ADMIN_STOCK = { gold: 9_999_999, scrap: 99_999, shards: 9_999, cores: 999, chips: 99, safes: 99 };
 
 const adminList = () => String(process.env.ADMIN_USERS ?? "")
   .split(",").map(s => s.trim().toLowerCase()).filter(Boolean);

@@ -2,11 +2,13 @@
    Kèm hình mảnh sắt / mảnh trợ thủ cho giao diện. */
 import ItemIcon from "../ItemIcon";
 import { BitIcon } from "../SkyWarArt";
-import { droneRows, droneColors } from "../skyWarDroneArt";
-import { SCRAP_ROWS, SCRAP_COLORS, SHARD_ROWS, SHARD_COLORS } from "../skyWarLootArt";
+import { droneRows, droneColors, droneOf } from "../skyWarDroneArt";
+import { SCRAP_ROWS, SCRAP_COLORS, SHARD_ROWS, SHARD_COLORS, LOOT_ART } from "../skyWarLootArt";
 
 export const Scrap = ({ size = 2 }) => <BitIcon rows={SCRAP_ROWS} colors={SCRAP_COLORS} size={size} />;
 export const Shard = ({ size = 2 }) => <BitIcon rows={SHARD_ROWS} colors={SHARD_COLORS} size={size} />;
+/** Hình một loại đồ rơi theo khoá bảng rơi: s sắt, h mảnh trợ thủ, c lõi, l chip may mắn, f thẻ bảo hiểm */
+export const LootIcon = ({ k, size = 2 }) => <BitIcon rows={LOOT_ART[k].rows} colors={LOOT_ART[k].colors} size={size} />;
 const COIN = [".###.", "#yyw#", "#yyy#", "#yyy#", ".###."];
 const Coin = ({ size = 3 }) => <BitIcon rows={COIN} size={size} colors={{ "#": "#b07a0c", y: "#ffbd20", w: "#fff3c4" }} />;
 const vn = n => n.toLocaleString("vi-VN");
@@ -42,12 +44,13 @@ export function StatIcon({ icon, scale = 1.5 }) {
   return ic ? <BitIcon rows={ic.rows} colors={ic.colors} size={Math.round(scale * 3)} /> : null;
 }
 
-/** Hình trợ thủ (drone). owned = false → tối màu (chưa thuê) */
-export function HelperFace({ helper, owned = true, size = 72 }) {
-  const px = Math.max(2, Math.floor((size * 0.72) / 13)); // 13 điểm ảnh, lấp ~3/4 khung
+/** Hình trợ thủ (drone), dáng theo cấp lv. owned = false → tối màu (chưa thuê) */
+export function HelperFace({ helper, lv = 1, owned = true, size = 72 }) {
+  const px = Math.max(2, Math.floor((size * 0.72) / 13)); // đời 1 lấp ~3/4 khung, đời 2–3 to hơn một chút
+  const form = droneOf(helper.id, lv) ?? helper;
   return (
     <span className={`sw-hface r-${helper.rarity}${owned ? "" : " locked"}`} style={{ width: size, height: size }} role="img" aria-label={helper.name}>
-      <span className="sw-hface-drone"><BitIcon rows={droneRows(helper)} colors={droneColors(helper)} size={px} /></span>
+      <span className="sw-hface-drone"><BitIcon rows={droneRows(form)} colors={droneColors(form)} size={px} /></span>
       <span className="sw-hface-ic" aria-hidden="true"><StatIcon icon={helper.icon} scale={1} /></span>
     </span>
   );

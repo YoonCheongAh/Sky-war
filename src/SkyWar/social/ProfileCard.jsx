@@ -98,7 +98,7 @@ export default function ProfileCard({ id }) {
               <div className="sw-prof-helpers">
                 {p.helpers.length ? p.helpers.map(h => {
                   const x = helperOf(h.id);
-                  return x && <span key={h.id} title={`${x.name} cấp ${h.lv}`}><HelperFace helper={x} size={44} /><small className="sw-num">Lv{h.lv}</small></span>;
+                  return x && <span key={h.id} title={`${x.name} cấp ${h.lv}`}><HelperFace helper={x} lv={h.lv} size={44} /><small className="sw-num">Lv{h.lv}</small></span>;
                 }) : <em>Chưa mang trợ thủ</em>}
               </div>
             </div>

@@ -8,6 +8,7 @@
      scrap    số mảnh sắt                       nâng cấp máy bay
     alloc    [[5 số] × 3 kiểu]                 điểm chỉ số đã cộng của từng kiểu máy bay (xem skyWarHangar.js)
      shards   số mảnh trợ thủ                   nâng cấp trợ thủ
+     cores / chips / safes                     Lõi năng lượng, Chip may mắn, Thẻ bảo hiểm cho Vòng nâng cấp (skyWarWheel.js)
      cosOwn   [id]                             trang phục / vệt bay đã mua (skyWarCosmetics.js)
      cos      { s: [3 id|null], t: id|null }   đang mặc: sơn của từng kiểu máy bay, vệt bay dùng chung
      exped    { cleared, day, n }              số ải đã qua; ngày (giờ VN) và số lượt thưởng lặp lại đã nhận hôm đó
@@ -22,7 +23,7 @@
    Vàng và mảnh chỉ trừ/cộng bằng một lệnh cập nhật có điều kiện (đủ vàng, đúng cấp, đúng vé)
    nên bấm hai lần, mở hai tab hay gửi lại yêu cầu cũng không bị trừ hay cộng hai lần.
 ───────────────────────────────────────────── */
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { users } from "./db.js";
 import { AuthError, getUser } from "./auth.js";
@@ -41,8 +42,10 @@ import { pilotProblem, pilotKey } from "./auth.js";
 import { connsOf } from "./presence.js";
 import { gearOf, equipCap, activeHelpers, cleanPlanes, cleanAlloc, allocOk, planeUpCost, PLANE_MAX_LV } from "../../src/SkyWar/skyWarHangar.js";
 import {
-  stageOf, stageLabel, canPlay, stageReward, withBonus, stageMinMs, RUN_MAX_MS, REPLAY_CAP, vnDay, rollLoot, lootTotal,
+  stageOf, stageLabel, canPlay, stageReward, withBonus, stageMinMs, RUN_MAX_MS, REPLAY_CAP, vnDay, rollLoot, lootTotal, lootFields,
 } from "../../src/SkyWar/skyWarExpedition.js";
+
+import { wheelBet, wheelWin, wheelBack, wheelBlock, BOOSTS } from "../../src/SkyWar/skyWarWheel.js";
 
 const vn = v => v.toLocaleString("vi-VN");
 
@@ -152,6 +155,42 @@ export async function levelPlane(uid, { kind } = {}) {
   return withQuests(uid, res, { up: 1 });
 }
 
+/* ── Vòng nâng cấp ── */
+
+/** Quay: type "plane" (id 0..2) | "helper" (mã), from = cấp người chơi đang thấy, to = cấp đích, put = { gold, mat, cores } đổ vào, boost = "chips" | "safes" | null,
+ *  at = góc bắt đầu vùng trúng (0..359), odds = tỉ lệ người chơi đang thấy (khác số máy chủ tính, vd. trang bản cũ, thì không quay).
+ *  Trừ đồ, gieo kết quả và lên cấp trong cùng một lệnh ghi → { user, spin: { roll, odds, win, back } } */
+export async function spinWheel(uid, { type, id, from, to, put, boost, odds, at = 0 } = {}, rnd = () => randomInt(1e12) / 1e12) {
+  const b = BOOSTS.includes(boost) ? boost : null;
+  const u = await mustUser(uid);
+  const planes = cleanPlanes(u.planes);
+  const plane = type === "plane";
+  const lv = plane ? planes[id] : cleanOwned(u.helpers)[id];
+  const bet = wheelBet(type, id, lv, to, put, b);
+  if (!bet || !Number.isInteger(at) || at < 0 || at > 359) throw new AuthError(400, "Lượt quay không hợp lệ.");
+  if (lv !== from) throw new AuthError(409, "Cấp vừa thay đổi ở nơi khác, chọn lại nhé.");
+  const block = wheelBlock(u, bet, b);
+  if (block) throw new AuthError(400, block);
+  if (!(Math.abs(bet.odds - odds) < 1e-9)) throw new AuthError(409, "Tỉ lệ vừa thay đổi, tải lại trang rồi quay nhé.");
+  const { pay } = bet;
+
+  const roll = rnd();
+  const win = wheelWin(roll, bet.odds, at);
+  const back = !win && b === "safes" ? wheelBack(pay) : { gold: 0, mat: 0 };
+  const cond = { _id: u._id, };
+  if (pay.gold) cond.gold = { $gte: pay.gold };
+  if (pay.mat) cond[bet.matKey] = { $gte: pay.mat };
+  if (pay.cores) cond.cores = { $gte: pay.cores };
+  if (b) cond[b] = { $gte: 1 };
+  const key = plane ? "planes" : `helpers.${id}`;
+  cond[key] = plane ? u.planes ?? { $exists: false } : lv;
+  const upd = { $inc: { gold: back.gold - pay.gold, [bet.matKey]: back.mat - pay.mat, cores: -pay.cores, ...(b ? { [b]: -1 } : {}) } };
+  if (win) upd.$set = { [key]: plane ? planes.map((v, i) => (i === id ? to : v)) : to };
+  const res = await col().findOneAndUpdate(cond, upd, { returnDocument: "after" });
+  if (!res) throw new AuthError(409, "Tài khoản vừa thay đổi ở nơi khác, thử lại nhé.");
+  return { user: win ? await withQuests(uid, res, { up: 1 }) : res, spin: { roll, at, odds: bet.odds, win, back } };
+}
+
 /* ── Trang phục ── */
 
 /** Mua một trang phục / vệt bay (chỉ vàng, mua một lần); trang phục của trùm phải qua ải trùm đó trước */
@@ -249,12 +288,12 @@ function payout(u, n, now, ship, lootSum) {
   const bonus = withBonus(base, rewardBonus(activeHelpers(gearOf(u), ship)));
   const mul = expMul(u, now);
   const reward = { ...bonus, exp: bonus.exp * mul, ...(mul > 1 && bonus.exp ? { x2: true } : {}) };
-  const loot = capped ? { scrap: 0, shards: 0 } : lootSum;
+  const loot = capped ? lootFields() : lootSum;
   const skin = capped ? null : rollSkin(n, u.cosOwn);
   const lv = addExp(u.level ?? 1, u.exp ?? 0, reward.exp);
   const exped = { cleared: Math.max(cleared, n), day: today, n: used + (first || capped ? 0 : 1) };
   return {
-    update: { $inc: { gold: reward.gold, scrap: loot.scrap, shards: loot.shards }, $set: { level: lv.level, exp: lv.exp, exped }, ...(skin ? { $addToSet: { cosOwn: skin } } : {}) },
+    update: { $inc: { gold: reward.gold, ...loot }, $set: { level: lv.level, exp: lv.exp, exped }, ...(skin ? { $addToSet: { cosOwn: skin } } : {}) },
     reward: { ...reward, ...loot, ...(skin ? { skin } : {}), first, capped, up: lv.up, level: lv.level, left: Math.max(0, REPLAY_CAP - exped.n) },
     cleared: exped.cleared,
   };
@@ -266,7 +305,7 @@ export async function grantCoop(uid, { stage, loot, ship }, now = Date.now()) {
   const c = col();
   const pay = await retry(uid, async u => {
     if (!canPlay(u.exped?.cleared ?? 0, n)) throw new AuthError(403, "Ải này chưa mở với tài khoản này.");
-    const pay = payout(u, n, now, ship, { scrap: loot?.scrap ?? 0, shards: loot?.shards ?? 0 });
+    const pay = payout(u, n, now, ship, { ...lootFields(), ...loot });
     // so khớp exped cũ: hai lần cộng đồng thời (hiếm) không đè lên nhau
     const res = await c.findOneAndUpdate({ _id: u._id, ...lvCond(u), exped: u.exped ?? { $exists: false } }, pay.update, { returnDocument: "after" });
     return res && pay;

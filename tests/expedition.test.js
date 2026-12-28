@@ -169,9 +169,9 @@ test("bảng rơi nhận qua mạng: sai độ dài thì bỏ, số lạ thì v�
   const len = stageFoes(1).length;
   const raw = Array.from({ length: len }, (_, i) => (i ? { s: 2, h: 1 } : { s: -5, h: "x" }));
   const c = cleanLoot(raw, 1);
-  assert.deepEqual(c[0], { s: 0, h: 0 });
-  assert.deepEqual(lootTotal(c), { scrap: 2 * (len - 1), shards: len - 1 });
-  assert.deepEqual(lootTotal(undefined), { scrap: 0, shards: 0 });
+  assert.deepEqual(c[0], { s: 0, h: 0, c: 0, l: 0, f: 0 });
+  assert.deepEqual(lootTotal(c), { scrap: 2 * (len - 1), shards: len - 1, cores: 0, chips: 0, safes: 0 });
+  assert.deepEqual(lootTotal(undefined), { scrap: 0, shards: 0, cores: 0, chips: 0, safes: 0 });
 });
 
 test("vé ải đủ lâu để tạm dừng giữa chừng", () => {

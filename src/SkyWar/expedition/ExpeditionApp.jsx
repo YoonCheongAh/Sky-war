@@ -28,6 +28,7 @@ import { FoeLibrary, WaveInfo, BookIcon, InfoIcon } from "./FoeBook";
 import { createExpRoom, joinSkyRoom, leaveSkyRoom } from "../skyWarService";
 import CoopRoom from "./CoopRoom";
 import SocialLayer from "../social/SocialLayer";
+import { WheelDropRow, WheelGot } from "./WheelLoot";
 import { QuestGain } from "../MatchMvp";
 import { StageDot, StageFlag } from "./MapMarks";
 import { FoeIcon, Skull, EliteBadge, StageThreat } from "./FoeIcon";
@@ -225,13 +226,13 @@ function StageDetail({ n, cleared, user, ship, onShip, onGo, onBay, onCos, onWav
       </div>
       {!capped && (
         <ul className="sw-exloot" aria-label="Quái rơi">
-          <li className="scrap" title="Phổ thông: quái nào cũng rơi. Dùng nâng máy bay ở Xưởng.">
-            <Scrap size={3} /><span>Mảnh sắt</span><em>Phổ thông</em><b className="sw-num">{loot.scrap.lo}–{loot.scrap.hi}</b>
+          <li className="scrap" aria-label={`Mảnh sắt: ${loot.scrap.lo}–${loot.scrap.hi}`} title="Mảnh sắt, phổ thông: quái nào cũng rơi. Dùng nâng máy bay ở Xưởng.">
+            <Scrap size={3} /><b className="sw-num">{loot.scrap.lo}–{loot.scrap.hi}</b>
           </li>
-          <li className="shard" title="Hiếm. Dùng nâng cấp trợ thủ ở Cửa hàng.">
-            <Shard size={3} /><span>Mảnh trợ thủ</span><em>Hiếm</em>
-            <b className="sw-num">{loot.shards.sure ? `${loot.shards.sure}${loot.shards.chance ? ` + ${loot.shards.chance}%` : ""}` : `${loot.shards.chance}%`}</b>
+          <li className="shard" aria-label={`Mảnh trợ thủ: ${loot.shards.sure ? `${loot.shards.sure}+` : `${loot.shards.chance}%`}`} title="Mảnh trợ thủ, hiếm. Dùng nâng cấp trợ thủ ở Cửa hàng.">
+            <Shard size={3} /><b className="sw-num">{loot.shards.sure ? `${loot.shards.sure}+` : `${loot.shards.chance}%`}</b>
           </li>
+          <WheelDropRow loot={loot} />
           <SkinDropRow n={n} user={user} />
         </ul>
       )}
@@ -247,7 +248,7 @@ function StageDetail({ n, cleared, user, ship, onShip, onGo, onBay, onCos, onWav
         {SLOT_LEVELS.map((need, i) => {
           const h = gear.h[i];
           if (planeLv < need) return <span key={i} className="sw-exgear-lock">Ô {i + 1}: máy bay Lv{need}</span>;
-          return h ? <HelperFace key={i} helper={helperOf(h.id)} size={40} /> : <span key={i} className="sw-exgear-lock">Ô {i + 1} trống</span>;
+          return h ? <HelperFace key={i} helper={helperOf(h.id)} lv={h.lv} size={40} /> : <span key={i} className="sw-exgear-lock">Ô {i + 1} trống</span>;
         })}
         <button type="button" className="sw-btn sw-btn-sm sw-exgear-edit" onClick={onBay} title="Lắp, tháo, đổi chỗ drone (giống tab Trợ thủ ở Xưởng)">Chỉnh drone</button>
       </div>
@@ -278,6 +279,7 @@ function ResultCard({ n, result, onNext, onRetry, onMap }) {
                   <b className="sw-exreward-exp"><span className="sw-num">+{vn(reward.exp)}</span> EXP</b>
                   {reward.scrap > 0 && <b className="sw-exgot-loot"><Scrap size={3} /> <span className="sw-num">+{reward.scrap}</span></b>}
                   {reward.shards > 0 && <b className="sw-exgot-loot shard"><Shard size={3} /> <span className="sw-num">+{reward.shards}</span></b>}
+                  <WheelGot r={reward} />
                   {reward.up > 0 && <strong>Lên cấp {reward.level}!</strong>}
                 </>
               ))}

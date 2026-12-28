@@ -21,7 +21,7 @@ export const FONT_STYLES = `
 .sw-lv,.sw-exp span,.sw-res b,.sw-mine-bar b,.sw-ammo-n,.sw-eff-n,.sw-strip .sw-pips b,.sw-ammo-max,.sw-zone b,.sw-count,.sw-num,.sw-gain,
 .sw-room-rules b,.sw-ld-pct b,.sw-stats td,.sw-stats-wins,.sw-acc-stat b,
 /* câu có chữ số (luật, giờ chờ): chữ cái tự rơi về Pixelify */
-.sw-party-note,.sw-party-modebtn span,.sw-hg-slot,.sw-hg-left,.sw-slot-note,.sw-queue-n,.sw-queue-rw small,.sw-dtest-note,.sw-dtest-detail li b{font-family:var(--font-num);}
+.sw-spin-note,.sw-spin-core,.sw-spin-boost small,.sw-spin-gain,.sw-spin-sure,.sw-party-note,.sw-party-modebtn span,.sw-hg-slot,.sw-hg-left,.sw-slot-note,.sw-queue-n,.sw-queue-rw small,.sw-dtest-note,.sw-dtest-detail li b{font-family:var(--font-num);}
 
 /* Logo & mã phòng (Latin không dấu) */
 .sw-logo,.sw-code strong,.sw-room-code strong,.sw-map-q{font-family:var(--font-code);}

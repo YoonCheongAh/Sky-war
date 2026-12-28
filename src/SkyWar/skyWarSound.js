@@ -112,6 +112,9 @@ export const sfx = {
     tone({ type: "square", from: 880, to: 110, dur: 0.45, vol: 0.05 });
     [262, 392, 523, 784].forEach((f, i) => tone({ type: "square", from: f, dur: 0.09, vol: 0.05, delay: 0.6 + i * 0.09 }));
   },
+  /* Vòng nâng cấp: tiếng khía mỗi lần kim lướt qua, tiếng xịt */
+  wheelTick: () => tone({ type: "square", from: 1500, to: 900, dur: 0.025, vol: 0.035 }),
+  wheelLose: () => [330, 262, 196].forEach((f, i) => tone({ type: "triangle", from: f, to: f * 0.85, dur: 0.18, vol: 0.09, delay: i * 0.14 })),
   star: () => [784, 1175, 1568].forEach((f, i) => tone({ type: "triangle", from: f, dur: 0.14, vol: 0.1, delay: i * 0.07 })),
   /* màn tải: súng ba máy bay, rồng phun lửa, rồng trúng đạn, rồng nổ, mây dạt ra */
   loadShoot: () => tone({ from: 760, to: 280, dur: 0.05, vol: 0.016 }),

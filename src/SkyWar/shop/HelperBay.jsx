@@ -119,7 +119,7 @@ export default function HelperBay({ ship: shipProp }) {
       <div key={i} className={`sw-wing-slot${sel === i ? " sel" : ""}`}>
         <button type="button" className={`sw-wing-slotbox${x ? "" : " empty"}`} aria-pressed={sel === i} onClick={() => { setSel(i); if (id) setFocus(id); }}
           aria-label={x ? `Ô ${i + 1}: ${x.name} cấp ${owned[id]}. Bấm để chọn ô này` : `Ô ${i + 1} đang trống. Bấm để chọn ô này`}>
-          {x ? <HelperFace helper={x} size={84} /> : <span>Trống</span>}
+          {x ? <HelperFace helper={x} lv={owned[id]} size={84} /> : <span>Trống</span>}
         </button>
         <b>Ô {i + 1} <small>· cánh {SIDES[i]}</small></b>
         <span className="sw-wing-need">Bay theo từ máy bay <span className="sw-num">Lv{SLOT_LEVELS[i]}</span></span>
@@ -174,7 +174,7 @@ export default function HelperBay({ ship: shipProp }) {
               <button type="button" className={`sw-wing-card r-${x.rarity}${l ? "" : " not"}${at >= 0 ? " on" : ""}`} disabled={busy}
                 onClick={() => put(x.id)}
                 aria-label={`${x.name}, ${RARITIES[x.rarity].name}, ${l ? `cấp ${l}` : "chưa thuê"}${at >= 0 ? `, đang ở ô ${at + 1}` : ""}`}>
-                <HelperFace helper={x} owned={!!l} size={60} />
+                <HelperFace helper={x} lv={l} owned={!!l} size={60} />
                 <span className="sw-wing-info">
                   <b>{x.name}</b>
                   <small>{ROLES[x.role]} · {l ? <span className="sw-num">Cấp {l}</span> : "Chưa thuê"}</small>

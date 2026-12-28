@@ -125,14 +125,21 @@ test("đổi mật khẩu thì vé cũ hết dùng được; đường dẫn h�
   assert.equal(big.status, 413);
 });
 
+/** Nối thẳng cơ sở dữ liệu để gọi hàm phát thưởng / quay (qua API thì bị chặn vì bấm dồn). Dùng chung, đóng khi hết test */
+let direct = null;
+async function openDb() {
+  process.env.MONGODB_DB = DB;
+  const { connectDb } = await import("../server/src/db.js");
+  return (direct ??= await connectDb(URI));
+}
+after(() => direct?.client.close());
+
 test("Rồng lửa: chưa hạ trùm chương 2 thì không mua được; thắng trùm có lúc rơi thẳng, rơi rồi không rơi nữa", { skip }, async () => {
   const reg = await call("POST", "/auth/register", { username: "rong", password: "matkhau-rong" });
   const { ObjectId } = need("mongodb");
-  process.env.MONGODB_DB = DB; // gọi thẳng hàm phát thưởng (qua API thì bị chặn vì bấm dồn)
-  const { connectDb } = await import("../server/src/db.js");
   const { finishRun, grantCoop } = await import("../server/src/progress.js");
-  const db = await connectDb(URI);
-  try {
+  const db = await openDb();
+  {
     const col = db.collection("users"), uid = reg.user.id, me = { _id: new ObjectId(uid) };
     const own = async () => (await col.findOne(me)).cosOwn ?? [];
     const at = (cleared, n = 0) => ({ cleared, day: new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), n });
@@ -166,5 +173,56 @@ test("Rồng lửa: chưa hạ trùm chương 2 thì không mua được; thắn
     const buy = await call("POST", "/cos/buy", { id: "dragon" }, reg.token);
     assert.equal(buy.status, 200, buy.error);
     assert.deepEqual(await own(), ["dragon"]);
-  } finally { await db.client.close(); }
+  }
+});
+
+test("Vòng nâng cấp: trúng thì lên thẳng cấp đích, xịt chỉ mất phần cược, bấm cùng lúc không quay hai lần bằng một phần đồ", { skip }, async () => {
+  const reg = await call("POST", "/auth/register", { username: "vongquay", password: "matkhau-quay" });
+  const { ObjectId } = need("mongodb");
+  const { spinWheel } = await import("../server/src/progress.js");
+  const db = await openDb();
+  {
+    const col = db.collection("users"), uid = reg.user.id, me = { _id: new ObjectId(uid) };
+    const stock = { gold: 5000, scrap: 500, shards: 50, cores: 9, chips: 1, safes: 1 };
+    await col.updateOne(me, { $set: { ...stock, helpers: { medic: 2 } } });
+    const { wheelBet, wheelFill } = await import("../src/SkyWar/skyWarWheel.js");
+    /** Lượt quay như trình duyệt gửi: put bỏ trống = mức gợi ý theo số đang có */
+    const ask = async (type, id, from, to, { put, boost = null, at = 0 } = {}) => {
+      const p = put ?? wheelFill(type, id, from, to, await col.findOne(me));
+      return { type, id, from, to, put: p, boost, at, odds: wheelBet(type, id, from, to, p, boost)?.odds };
+    };
+    const win = await spinWheel(uid, await ask("plane", 1, 1, 10, { at: 350 }), () => 0.01); // 1 → 10, vùng trúng vắt qua đỉnh
+    assert.equal(win.spin.win, true);
+    assert.deepEqual(win.user.planes, [1, 10, 1]);
+    assert.equal(win.user.cores, 4);
+    assert.ok(win.user.gold < 5000 && win.user.scrap < 500);
+    await col.updateOne(me, { $set: stock });
+    const lose = await spinWheel(uid, await ask("helper", "medic", 2, 4, { boost: "safes" }), () => 0.6);
+    assert.equal(lose.spin.win, false);
+    assert.equal(lose.user.helpers.medic, 2, "xịt không tụt cấp");
+    assert.equal(lose.user.safes, 0);
+    assert.ok(lose.spin.back.gold > 0 && lose.user.gold < 5000);
+    // chỉ đổ 7 vàng, không mảnh, không lõi: vẫn quay được, trừ đúng 7 vàng
+    await col.updateOne(me, { $set: { ...stock, scrap: 0, cores: 0 } });
+    const tiny = await spinWheel(uid, await ask("plane", 0, 1, 7, { put: { gold: 7, mat: 0, cores: 0 } }), () => 0.5);
+    assert.deepEqual([tiny.spin.win, tiny.user.gold, tiny.user.scrap, tiny.user.cores], [false, 4993, 0, 0]);
+    await col.updateOne(me, { $set: stock });
+    await assert.rejects(ask("helper", "medic", 1, 4).then(b => spinWheel(uid, b)), /Cấp vừa thay đổi/);
+    await assert.rejects(ask("helper", "ace", 1, 4).then(b => spinWheel(uid, b)), /không hợp lệ/, "chưa thuê thì không quay được");
+    await assert.rejects(ask("plane", 0, 1, 2).then(b => spinWheel(uid, { ...b, odds: 99 })), /Tỉ lệ vừa thay đổi/);
+    await assert.rejects(ask("plane", 0, 1, 2).then(b => spinWheel(uid, { ...b, at: 400 })), /không hợp lệ/);
+    await assert.rejects(ask("plane", 0, 1, 2, { put: { gold: 0, mat: 0, cores: 1 } }).then(b => spinWheel(uid, b)), /ít nhất/);
+    await col.updateOne(me, { $set: { safes: 0 } });
+    await assert.rejects(ask("helper", "medic", 2, 3, { boost: "safes" }).then(b => spinWheel(uid, b)), /Thẻ bảo hiểm/);
+    // một lõi, năm lượt cùng lúc: chỉ một lượt được quay
+    await col.updateOne(me, { $set: { ...stock, cores: 1 } });
+    const one = await ask("plane", 0, 1, 2);
+    const five = await Promise.allSettled(Array.from({ length: 5 }, () => spinWheel(uid, one, () => 0.99)));
+    assert.equal(five.filter(r => r.status === "fulfilled").length, 1);
+    assert.equal((await col.findOne(me)).cores, 0);
+    await new Promise(r => setTimeout(r, 1000));
+    const api = await call("POST", "/hangar/spin", one, reg.token);
+    assert.equal(api.status, 400);
+    assert.match(api.error, /Lõi/);
+  }
 });

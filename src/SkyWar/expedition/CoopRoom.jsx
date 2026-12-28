@@ -14,6 +14,7 @@ import { SEA } from "../hub/hubMap";
 import SkyWarGame from "../SkyWarGame";
 import PixelSprite from "../PixelSprite";
 import Modal from "../hub/Modal";
+import { WheelDropRow, WheelGot } from "./WheelLoot";
 import CosmeticBay, { ShipLook, SkinDropRow, SkinGot } from "../shop/CosmeticBay";
 import UserAvatar from "../../components/UserAvatar";
 import { TrophyIcon } from "../SkyWarArt";
@@ -66,7 +67,7 @@ function Seat({ p, ship, me, host, roomId, onInvite }) {
         <span>{KINDS[Math.floor(ship / 4)]?.name} <b className="sw-num">Lv{lv}</b></span>
       </div>
       <div className="sw-coop-helpers" aria-label="Trợ thủ bay theo">
-        {helpers.length ? helpers.map(h => <HelperFace key={h.id} helper={helperOf(h.id)} size={36} />) : <small>Chưa có trợ thủ bay theo</small>}
+        {helpers.length ? helpers.map(h => <HelperFace key={h.id} helper={helperOf(h.id)} lv={h.lv} size={36} />) : <small>Chưa có trợ thủ bay theo</small>}
       </div>
       <small className="sw-coop-cl">Đã qua <span className="sw-num">{p.cl ?? 0}</span>/{STAGES.length} ải</small>
     </div>
@@ -106,6 +107,7 @@ function CoopResult({ sky, players, myRole, isHost, onLeave, roomId }) {
                   <b className="sw-exreward-exp"><span className="sw-num">+{vn(mine.exp)}</span> EXP</b>
                   {mine.scrap > 0 && <b className="sw-exgot-loot"><Scrap size={3} /> <span className="sw-num">+{mine.scrap}</span></b>}
                   {mine.shards > 0 && <b className="sw-exgot-loot shard"><Shard size={3} /> <span className="sw-num">+{mine.shards}</span></b>}
+                  <WheelGot r={mine} />
                   {mine.up > 0 && <strong>Lên cấp {mine.level}!</strong>}
                 </>
               )}
@@ -239,8 +241,9 @@ export default function CoopRoom({ roomId, myRole, onExit }) {
               <b className="sw-exreward-exp"><span className="sw-num">+{vn(reward.exp)}</span> EXP</b>
             </div>
             <ul className="sw-exloot" aria-label="Quái rơi">
-              <li className="scrap"><Scrap size={3} /><span>Mảnh sắt</span><em>Phổ thông</em><b className="sw-num">{loot.scrap.lo}+</b></li>
-              <li className="shard"><Shard size={3} /><span>Mảnh trợ thủ</span><em>Hiếm</em><b className="sw-num">{loot.shards.sure ? `${loot.shards.sure}+` : `${loot.shards.chance}%`}</b></li>
+              <li className="scrap" title="Mảnh sắt: nâng máy bay" aria-label={`Mảnh sắt: ${loot.scrap.lo}+`}><Scrap size={3} /><b className="sw-num">{loot.scrap.lo}+</b></li>
+              <li className="shard" title="Mảnh trợ thủ: nâng trợ thủ" aria-label="Mảnh trợ thủ"><Shard size={3} /><b className="sw-num">{loot.shards.sure ? `${loot.shards.sure}+` : `${loot.shards.chance}%`}</b></li>
+              <WheelDropRow loot={loot} />
               <SkinDropRow n={n} user={user} />
             </ul>
           </section>

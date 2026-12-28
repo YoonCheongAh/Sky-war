@@ -186,18 +186,27 @@ export const withBonus = (reward, bonus) => ({
 /* ── Chiến lợi phẩm: hai loại riêng ──
    Mảnh sắt (nâng máy bay): phổ thông, quái nào cũng rơi.
    Mảnh trợ thủ (nâng trợ thủ): hiếm, quái thường 3%, tinh anh 8%, trùm chắc chắn 1 mảnh.
+   Đồ cho Vòng nâng cấp (skyWarWheel.js): Lõi năng lượng (quái nào cũng có thể rơi, trùm chắc chắn 1),
+   Chip may mắn và Thẻ bảo hiểm (chỉ tinh anh / trùm).
    Máy chủ gieo sẵn bảng rơi lúc cấp vé (mỗi quái một ô, theo thứ tự các đợt; lính trùm gọi ra không rơi gì).
    Trình duyệt chỉ hiện mảnh rơi theo bảng đó; qua ải mới được cộng, thua hay bỏ ải thì mất.
    Hết lượt thưởng trong ngày thì không rơi gì. */
 export const LOOT = {
-  grunt: { scrap: [2, 3], shard: 0.03 },
-  elite: { scrap: [5, 8], shard: 0.08 },
-  boss: { scrap: [20, 30], shard: 1 },
+  grunt: { scrap: [2, 3], shard: 0.03, core: 0.03, chip: 0, safe: 0 },
+  elite: { scrap: [5, 8], shard: 0.08, core: 0.15, chip: 0.025, safe: 0.025 },
+  boss: { scrap: [20, 30], shard: 1, core: 1, chip: 0.125, safe: 0.125 },
 };
+/* Các loại đồ rơi: khoá trong bảng rơi / gói mạng → trường trong tài khoản */
+export const LOOT_KEYS = { s: "scrap", h: "shards", c: "cores", l: "chips", f: "safes" };
+export const noLoot = () => ({ s: 0, h: 0, c: 0, l: 0, f: 0 });
+/** Cộng một ô rơi vào tổng (sửa tại chỗ) */
+export function addLoot(sum, x) { for (const k of Object.keys(LOOT_KEYS)) sum[k] += x?.[k] ?? 0; return sum; }
+/** { s, h, c… } → { scrap, shards, cores… } */
+export const lootFields = x => Object.fromEntries(Object.entries(LOOT_KEYS).map(([k, f]) => [f, x?.[k] ?? 0]));
 const tierOf = f => (f.boss ? "boss" : f.elite ? "elite" : "grunt");
 /** Danh sách mã quái của ải theo thứ tự xuất hiện */
 export const stageFoes = (n, k = 1) => coopWaves(n, k).join("").split("");
-/** Gieo bảng rơi: [{ s: mảnh sắt, h: mảnh trợ thủ }] mỗi quái một ô (k: số người khi đánh cùng nhau) */
+/** Gieo bảng rơi: [{ s: mảnh sắt, h: mảnh trợ thủ, c: lõi, l: chip may mắn, f: thẻ bảo hiểm }] mỗi quái một ô (k: số người khi đánh cùng nhau) */
 export function rollLoot(n, rnd = Math.random, k = 1) {
   return stageFoes(n, k).map(code => rollFoeLoot(code, rnd));
 }
@@ -206,30 +215,31 @@ export function rollFoeLoot(code, rnd = Math.random) {
   const t = LOOT[tierOf(FOES[code] ?? FOES.b)];
   const [lo, hi] = t.scrap;
   const s = lo + Math.floor(rnd() * (hi - lo + 1));
-  const h = rnd() < t.shard ? 1 : 0;
-  return { s, h };
+  const one = p => (rnd() < p ? 1 : 0);
+  return { s, h: one(t.shard), c: one(t.core), l: one(t.chip), f: one(t.safe) };
 }
-/** Dự kiến rơi của một ải (hiện cho người chơi): mảnh sắt { lo, hi }, mảnh trợ thủ: số chắc chắn + xác suất có thêm */
+/** Dự kiến rơi của một ải (hiện cho người chơi): mảnh sắt { lo, hi }; mảnh trợ thủ, lõi: số chắc chắn + xác suất có thêm; extra: xác suất có Chip / Thẻ */
 export function lootPreview(n) {
-  let lo = 0, hi = 0, sure = 0, none = 1;
+  let lo = 0, hi = 0;
+  const odds = { shard: [0, 1], core: [0, 1], chip: [0, 1], safe: [0, 1] }; // [chắc chắn, xác suất không rơi]
   for (const code of stageFoes(n)) {
     const t = LOOT[tierOf(FOES[code])];
     lo += t.scrap[0];
     hi += t.scrap[1];
-    if (t.shard >= 1) sure += 1; else none *= 1 - t.shard;
+    for (const [k, o] of Object.entries(odds)) if (t[k] >= 1) o[0] += 1; else o[1] *= 1 - t[k];
   }
-  return { scrap: { lo, hi }, shards: { sure, chance: Math.round((1 - none) * 100) } };
+  const see = ([sure, none]) => ({ sure, chance: Math.round((1 - none) * 100) });
+  return { scrap: { lo, hi }, shards: see(odds.shard), cores: see(odds.core), extra: Math.round((1 - odds.chip[1] * odds.safe[1]) * 100) };
 }
 /** Chuẩn hoá bảng rơi nhận từ máy chủ (đúng số quái của ải) */
 export function cleanLoot(plan, n) {
   const len = stageFoes(n).length;
   if (!Array.isArray(plan) || plan.length !== len) return [];
   const int = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : 0);
-  return plan.map(x => ({ s: int(x?.s, 99), h: int(x?.h, 9) }));
+  return plan.map(x => ({ s: int(x?.s, 99), h: int(x?.h, 9), c: int(x?.c, 9), l: int(x?.l, 9), f: int(x?.f, 9) }));
 }
-/** Tổng một bảng rơi: { scrap, shards } */
-export const lootTotal = plan => (Array.isArray(plan) ? plan : []).reduce(
-  (t, x) => ({ scrap: t.scrap + (x?.s ?? 0), shards: t.shards + (x?.h ?? 0) }), { scrap: 0, shards: 0 });
+/** Tổng một bảng rơi: { scrap, shards, cores, chips, safes } */
+export const lootTotal = plan => lootFields((Array.isArray(plan) ? plan : []).reduce(addLoot, noLoot()));
 
 /* ── Chống báo thắng giả ──
    Thời gian ngắn nhất có thể qua ải: đếm ngược + mỗi đợt 2 giây bay vào + hạ hết máu quái với

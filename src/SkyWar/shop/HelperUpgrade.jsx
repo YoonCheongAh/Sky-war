@@ -40,7 +40,7 @@ export default function HelperUpgrade({ id, busy, run, compact = false, headingI
   return (
     <section className={`sw-panel sw-hdetail r-${h.rarity}${compact ? " compact" : ""}`} aria-labelledby={headingId}>
       <div className="sw-hdetail-top">
-        <HelperFace helper={h} owned={!!lv} size={compact ? 64 : 96} />
+        <HelperFace helper={h} lv={lv} owned={!!lv} size={compact ? 64 : 96} />
         <div>
           <h2 id={headingId}>{h.name}</h2>
           <span className="sw-rarity">{RARITIES[h.rarity].name} · {ROLES[h.role]}</span>

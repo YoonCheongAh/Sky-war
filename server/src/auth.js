@@ -122,6 +122,7 @@ export function publicUser(u) {
     // ải viễn chinh đã qua + lượt thưởng lặp lại còn lại hôm nay
     helpers: cleanOwned(u.helpers), equip: cleanEquip(u.equip, u.helpers),
     planes: cleanPlanes(u.planes), alloc: cleanAlloc(u.alloc, u.planes), scrap: u.scrap ?? 0, shards: u.shards ?? 0,
+    cores: u.cores ?? 0, chips: u.chips ?? 0, safes: u.safes ?? 0, // đồ cho Vòng nâng cấp
     cosOwn: cleanCosOwn(u.cosOwn), cos: cosOfUser(u), // trang phục đã mua / đang mặc
     pvpLeft: Math.max(0, PVP_CAP - (u.pvp?.day === vnDay() ? u.pvp?.n ?? 0 : 0)),
     rank: { r1: rankRec(u.rank?.r1), r2: rankRec(u.rank?.r2) }, frame: u.frame ?? null,

@@ -17,13 +17,13 @@ export const THEME_STYLES = `
   /* nhấn */
   --acc:#ffbd20;--acc-hi:#ffce52;--acc-lt:#ffe39a;--acc-dk:#d08f00;
   --ok:#b6d53c;--ok-lt:#d6ec7c;--ok-dk:#92b115;--warn:#ffe066;
-  --sea-map:#3f9bcf;--neon-pink:#ff5fc8;
+  --sea-map:#3f9bcf;--neon-pink:#ff5fc8;--neon-cyan:#5ff0ff;
   --bad:#8e2a15;--bad-hi:#fc683b;--bad-lt:#ffb09a;--err:#a5321a;
   --zone:#4b2080;--zone-mid:#b06bff;--zone-lt:#e9c8ff;
   --sky:#8bd3e6;--sky2:#64bcd9;--exp:#7fd0ff;
   --scrim:rgba(26,30,46,.88);
   /* độ hiếm trợ thủ */
-  --r-common:#b9c2d6;--r-rare:#5fbcff;--r-epic:#c58bff;--gold:#ffbd20;
+  --r-common:#b9c2d6;--r-rare:#5fbcff;--r-epic:#c58bff;--gold:#ffbd20;--core:#5ff0d0;
   /* font theo vai trò (tự host, khai báo ở index.html):
      --font-ui    Pixelify Sans VN: mọi chữ giao diện, câu chữ tiếng Việt
      --font-title Handjet 800: tiêu đề, nhãn in hoa, chữ lớn (có dấu tiếng Việt)

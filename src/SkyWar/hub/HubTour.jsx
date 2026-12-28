@@ -11,6 +11,7 @@ export const TOUR = [
   { id: "shop", text: "Thuê trợ thủ: drone nhỏ bay kèm giúp bạn mạnh hơn. Ở đây còn bán trang phục và thẻ nhân đôi EXP." },
   { id: "workshop", text: "Nâng cấp máy bay bằng vàng và mảnh sắt, rồi tự cộng điểm vào chỉ số bạn thích. Lắp trợ thủ cũng ở đây." },
   { id: "expedition", text: "Đánh quái và trùm qua từng ải, một mình hoặc cùng 2 bạn. Đây là nơi nhặt mảnh sắt và mảnh trợ thủ." },
+  { id: "wheel", text: "Đổ vàng, mảnh và lõi vào vòng quay để lên thẳng cấp cao. Đổ càng nhiều tỉ lệ càng cao, xịt thì mất phần đã đổ nhưng không tụt cấp." },
   { id: "quests", text: "Mỗi ngày có 3 nhiệm vụ. Nhận thưởng đủ cả ba thì mở thêm được rương." },
   { id: "arena", text: "Đấu với người thật: 2 đấu 2 hoặc đấu đơn, đi một mình hay rủ bạn vào tổ bay đều được." },
   { id: "guild", text: "Vào bang để trò chuyện và cùng nhau kiếm điểm tuần. Đủ Lv10 thì tự lập bang được." },

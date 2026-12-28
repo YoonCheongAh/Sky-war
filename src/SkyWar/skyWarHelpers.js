@@ -87,7 +87,7 @@ export const HELPERS = [
     ] },
 ];
 export const HELPER_IDS = HELPERS.map(h => h.id);
-const BY_ID = Object.fromEntries(HELPERS.map(h => [h.id, h]));
+const BY_ID = Object.assign(Object.create(null), Object.fromEntries(HELPERS.map(h => [h.id, h]))); // không có "constructor"… thừa kế
 export const helperOf = id => BY_ID[id] ?? null;
 
 const round10 = v => Math.round(v / 10) * 10;

@@ -12,6 +12,7 @@ export const BUILDINGS = [
   { id: "podium", name: "Bảng xếp hạng", hint: "Ai đang đứng đầu", x: 640, y: 462, plaza: 30 },
   { id: "hangar", name: "Phòng tập", hint: "Bay một mình, bắn mục tiêu", x: 382, y: 560, plaza: 38, screen: "practice" },
   { id: "workshop", name: "Xưởng máy bay", hint: "Nâng máy bay, lắp trợ thủ, thay trang phục", x: 880, y: 548, plaza: 38, screen: "hangar" },
+  { id: "wheel", name: "Vòng nâng cấp", hint: "Đổ vàng và mảnh, quay vòng để lên thẳng cấp bạn chọn", x: 960, y: 350, plaza: 28, screen: "wheel" },
   { id: "shop", name: "Cửa hàng", hint: "Trợ thủ, trang phục, vật phẩm", x: 640, y: 232, plaza: 26, screen: "shop" },
   { id: "guild", name: "Bang hội", hint: "Lập bang, cùng nhau leo bảng điểm tuần", x: 256, y: 392, plaza: 28, screen: "guild" },
   { id: "quests", name: "Nhiệm vụ", hint: "3 nhiệm vụ mỗi ngày + rương thưởng", x: 640, y: 620, plaza: 22 },
@@ -54,13 +55,14 @@ export const HUB_MAP = {
     road([640, 236], [[640, 330]]),
     road([256, 398], [[360, 420]]),
     road([640, 626]),
+    road([960, 356], [[880, 420]]),
     road([1132, 414], [[900, 420], [1010, 412]]), // qua cầu gỗ sang đảo nhỏ
   ],
   decor: [
     ...BUILDINGS.map(b => ["plaza", b.x, b.y - 6, b.plaza]),
     ["helipad", 640, 410, 34], // quảng trường giữa đảo, có bãi đáp chữ H
     ["lighthouse", 176, 470],
-    ["house", 330, 250], ["house", 372, 236, "blue"], ["house", 960, 214], ["house", 1000, 236, "blue"],
+    ["house", 330, 250], ["house", 372, 236, "blue"], ["house", 736, 214], ["house", 874, 366, "blue"],
     ["mill", 1006, 640], ["field", 1070, 620, "wheat"], ["field", 230, 620, "green"],
     ...PROPS.map(([, x, y, r]) => ["plaza", x, y, r]),
   ],

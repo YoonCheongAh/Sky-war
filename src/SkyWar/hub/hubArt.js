@@ -285,6 +285,47 @@ const ART = {
     return { c, fx: cx, fy: yb };
   },
 
+  /* Vòng nâng cấp: nhà thép xanh, vòng quay lớn trên mái, ống neon xanh / hồng chạy quanh */
+  wheel() {
+    const { c, P, ell } = painter(80, 84);
+    const cx = 38, yb = 78, half = 27, H = 24, D = 6;
+    const CY = "#5ff0ff", PK = "#ff5fc8";
+    for (let i = 1; i <= D; i++) P(cx + half - 1 + i, yb - H - i, 1, H, "#2f3753");
+    for (let i = 0; i <= D; i++) P(cx - half + i, yb - H - i - 1, half * 2, 1, i === D ? "#8f9cc6" : "#6b779f");
+    P(cx - half, yb - H, half * 2, H, "#4a5377");
+    for (let y = yb - H + 5; y < yb; y += 5) P(cx - half, y, half * 2, 1, "#414a6c");
+    // neon viền mái và hai cột
+    P(cx - half + 1, yb - H + 1, half * 2 - 2, 1, CY);
+    for (const x of [-half + 2, half - 3]) P(cx + x, yb - H + 3, 1, H - 4, PK);
+    // cửa sổ có mũi tên lên cấp
+    for (const x of [-21, 15]) {
+      P(cx + x, yb - 17, 7, 11, "#252b40");
+      for (const y of [-15, -11]) { P(cx + x + 3, yb + y, 1, 1, CY); P(cx + x + 2, yb + y + 1, 3, 1, CY); P(cx + x + 1, yb + y + 2, 5, 1, CY); }
+    }
+    // cửa cuốn, khung neon
+    P(cx - 10, yb - 15, 20, 15, "#252b40");
+    P(cx - 9, yb - 14, 18, 1, PK);
+    P(cx - 9, yb - 14, 1, 14, PK);
+    P(cx + 8, yb - 14, 1, 14, PK);
+    P(cx - 6, yb - 11, 12, 11, "#7fd0ff");
+    P(cx - 1, yb - 11, 2, 11, "#3a4261");
+    // vòng quay trên mái
+    const wy = yb - H - D - 17;
+    P(cx - 6, wy + 12, 12, 6, "#5a6488");
+    ell(cx, wy, 17, 17, "#3a4261");
+    ell(cx, wy, 13, 13, (u, v) => {
+      const r = Math.hypot(u, v);
+      if (r < 0.3) return "#ffffff";
+      const k = (Math.atan2(v, u) / Math.PI) * 180 + 180;
+      return r < 0.55 ? "#252b40" : k > 40 && k < 160 ? "#ffbd20" : Math.floor(k / 20) % 2 ? "#4a5377" : "#30374f";
+    });
+    P(cx - 2, wy - 20, 5, 3, "#ffffff");
+    P(cx - 1, wy - 17, 3, 2, "#ffffff");
+    P(cx, wy - 15, 1, 2, "#ffffff");
+    const neon = Array.from({ length: 30 }, (_, i) => { const a = (i / 30) * Math.PI * 2; return [Math.round(cx - 0.5 + Math.cos(a) * 15), Math.round(wy - 0.5 + Math.sin(a) * 15)]; });
+    return { c, fx: cx, fy: yb, neon };
+  },
+
   guild() {
     const { c, P, cylinder, cone } = painter(80, 80);
     const cx = 40, yb = 74;
@@ -465,6 +506,11 @@ export function drawHub(g, t, hover, { calm = false } = {}) {
     const hot = b.id === hover;
     const img = hot ? b.hover : b.base, pad = hot ? 3 : 1;
     g.drawImage(img, b.x - (b.art.fx + pad) * 2, b.y - (b.art.fy + pad) * 2 + (hot ? -2 : 0), img.width * 2, img.height * 2);
+    if (b.art.neon) b.art.neon.forEach((p, i) => { // ống neon hai màu chạy quanh vòng quay
+      const [x, y] = at(p);
+      g.fillStyle = Math.floor((i + (calm ? 0 : Math.floor(t * 6))) / 5) % 2 ? "#5ff0ff" : "#ff5fc8";
+      g.fillRect(x, y - (hot ? 2 : 0), 2, 2);
+    });
     if (b.art.smoke) drawSmoke(g, ...at(b.art.smoke), t);
     if (b.art.mast) {
       const [mx, my] = at(b.art.mast);

@@ -18,6 +18,7 @@
      GET   /me/matches      20 trận gần nhất (cần vé)
      POST  /shop/helper     { id }                             thuê hoặc nâng cấp một trợ thủ (cần vé)
      POST  /hangar/plane    { kind }                           nâng cấp một kiểu máy bay (cần vé)
+     POST  /hangar/spin     { type, id, from, to, put, boost, odds, at }      Vòng nâng cấp → { user, spin: { roll, odds, win, back } }
      POST  /hangar/alloc    { kind, alloc: [5 số] }            cộng / đặt lại điểm chỉ số của một kiểu (cần vé)
      POST  /me/equip        { ids }                            chọn trợ thủ mang theo (cần vé)
      POST  /cos/buy         { id }                             mua trang phục / vệt bay (cần vé)
@@ -46,7 +47,7 @@ import { AuthError, register, login, loginGoogle, setPassword, recover, renewRec
 import { ObjectId } from "mongodb";
 import { top, profile, setFrame, friends, addFriend, acceptFriend, dropFriend, history } from "./social.js";
 import { cleanError, saveError, recentErrors, logError } from "./errors.js";
-import { finishTutorial, buyItem, levelHelper, setEquip, levelPlane, setAlloc, startRun, finishRun, buyCos, setCos, claimQuest, openQuestChest, swapDaily } from "./progress.js";
+import { finishTutorial, buyItem, levelHelper, setEquip, levelPlane, setAlloc, spinWheel, startRun, finishRun, buyCos, setCos, claimQuest, openQuestChest, swapDaily } from "./progress.js";
 import { guildView, listGuilds, topGuilds, createGuild, applyGuild, unapplyGuild, reviewApp, leaveGuild, kickMember, setGuildRole, editGuild } from "./guild.js";
 
 const BODY_MAX = 8 * 1024;
@@ -205,12 +206,13 @@ export function makeApi({ origins = [], stats = () => ({}) } = {}) {
       if (path === "/pilot/check" && method === "GET") {
         return send(res, 200, await checkPilot(url.searchParams.get("name") ?? "")), true;
       }
-      if (method === "POST" && (path === "/shop/helper" || path === "/hangar/plane" || path === "/hangar/alloc" || path === "/me/equip" || path === "/cos/buy" || path === "/cos/wear" || path === "/shop/item" || path === "/exped/start" || path === "/exped/finish")) {
+      if (method === "POST" && (path === "/shop/helper" || path === "/hangar/plane" || path === "/hangar/alloc" || path === "/hangar/spin" || path === "/me/equip" || path === "/cos/buy" || path === "/cos/wear" || path === "/shop/item" || path === "/exped/start" || path === "/exped/finish")) {
         const uid = await needUid(req);
         if (busy(uid)) throw new AuthError(429, "Bấm chậm lại một chút nhé.");
         const body = await readBody(req);
         if (path === "/shop/helper") return send(res, 200, { user: publicUser(await levelHelper(uid, body)) }), true;
         if (path === "/hangar/plane") return send(res, 200, { user: publicUser(await levelPlane(uid, body)) }), true;
+        if (path === "/hangar/spin") { const d = await spinWheel(uid, body); return send(res, 200, { user: publicUser(d.user), spin: d.spin }), true; }
         if (path === "/hangar/alloc") return send(res, 200, { user: publicUser(await setAlloc(uid, body)) }), true;
         if (path === "/me/equip") return send(res, 200, { user: publicUser(await setEquip(uid, body)) }), true;
         if (path === "/cos/buy") return send(res, 200, { user: publicUser(await buyCos(uid, body)) }), true;

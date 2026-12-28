@@ -29,7 +29,7 @@ export default function DroneTester({ picks, onPicks, onReset }) {
           return (
             <button key={i} role="tab" aria-selected={slot === i} className={`sw-dtest-slot${slot === i ? " on" : ""}`} onClick={() => setSlot(i)}>
               <span>Ô {i + 1} · {i ? "cánh phải" : "cánh trái"}</span>
-              {hh ? <><HelperFace helper={hh} size={40} /><b>{hh.name} <span className="sw-num">Lv{p.lv}</span></b></> : <em>Trống</em>}
+              {hh ? <><HelperFace helper={hh} lv={p.lv} size={40} /><b>{hh.name} <span className="sw-num">Lv{p.lv}</span></b></> : <em>Trống</em>}
             </button>
           );
         })}

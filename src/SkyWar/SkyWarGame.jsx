@@ -33,10 +33,9 @@ function lookWear(sky, players, role) {
   if (!v) COS_LOOK.set(k, v = { ...look, ...c, aura });
   return v;
 }
-import { helperOf } from "./skyWarHelpers";
-import { stepDrones, drawDrones, drawDroneShadows } from "./skyWarDroneArt";
-import { drawLootPops, SCRAP_ROWS, SCRAP_COLORS, SHARD_ROWS, SHARD_COLORS } from "./skyWarLootArt";
-import { stageOf, stageLabel, foeStats, expeditionCfg, WAVE_GAP_MS, FOE_BULLET_LIFE, FOE_MISSILE_LIFE, DROP_TYPES, DROP_MS, dropsItem, expSpots } from "./skyWarExpedition";
+import { stepDrones, drawDrones, drawDroneShadows, droneOf } from "./skyWarDroneArt";
+import { drawLootPops, pushLootPops, LOOT_ART } from "./skyWarLootArt";
+import { stageOf, stageLabel, foeStats, expeditionCfg, noLoot, addLoot, WAVE_GAP_MS, FOE_BULLET_LIFE, FOE_MISSILE_LIFE, DROP_TYPES, DROP_MS, dropsItem, expSpots } from "./skyWarExpedition";
 import { makeFoe, makeTurrets, waveAlive, stepFoe, foeCanTake, foeTakeItem, foeAbsorb, foeShielded, foeHidden, takeSummons, hatchFrom, boomKids } from "./skyWarBots";
 import { drawFoe, drawMounts, drawTurret, drawFoeShadow, drawFoeBullet, drawIncoming, incomingOf, ELITE_COLORS, FOE_COLORS } from "./skyWarFoeArt";
 import { getMap, resolveMap } from "./skyWarMaps";
@@ -449,8 +448,8 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       fireSeq: 0, missileAt: 0, // số lần bóp cò đã gửi (máy chủ trả lại số đã xử lý để tính đạn còn lại); lúc vừa phóng tên lửa
       lastHit: {}, killN: 0, killT: -9, // mới: lần cuối mình bắn trúng từng người → báo "HẠ GỤC!" khi họ rơi ngay sau đó
       // ải viễn chinh: đợt hiện tại (−1 = chưa vào), lúc đợt trước bị quét sạch, số quái đã hạ, mã quái kế tiếp
-      // lootIdx: ô kế tiếp trong bảng rơi; scrap/shards: mảnh nhặt được (chỉ cộng khi qua ải); pops: chữ "+N" đang bay
-      exp: { wave: -1, clearAt: null, kills: 0, foeId: 0, done: false, from: 0, lootIdx: 0, scrap: 0, shards: 0, pops: [] },
+      // lootIdx: ô kế tiếp trong bảng rơi; loot: đồ nhặt được theo loại (chỉ cộng khi qua ải); pops: chữ "+N" đang bay
+      exp: { wave: -1, clearAt: null, kills: 0, foeId: 0, done: false, from: 0, lootIdx: 0, loot: noLoot(), pops: [] },
       tut: lesson ? newTut() : null, tutHits: 0, // bài học bay: bước đang học, số lần trúng tên lửa
       drones: {}, // trợ thủ bay kèm từng máy bay: { role: [{ h, x, y, a }] }
     };
@@ -845,12 +844,9 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         if (!d.f) return;
         s.exp.kills += 1;
         const L = d.li >= 0 ? lootRef.current[d.li] : null;
-        if (L && (L.s || L.h)) {
-          s.exp.scrap += L.s;
-          s.exp.shards += L.h;
-          if (L.s) s.exp.pops.push({ x: d.x, y: d.y, at: now, kind: "scrap", n: L.s });
-          if (L.h) s.exp.pops.push({ x: d.x, y: d.y - 34, at: now, kind: "shard", n: L.h });
-          if (L.h) sfx.star();
+        if (L) {
+          addLoot(s.exp.loot, L);
+          if (pushLootPops(s.exp.pops, L, d.x, d.y, now)) sfx.star();
         }
         // tinh anh luôn rơi đồ, quái thường thỉnh thoảng
         if (dropsItem(d.f)) dropAt(d.x, d.y, DROP_TYPES[Math.floor(Math.random() * DROP_TYPES.length)]);
@@ -970,8 +966,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
         s.exp.from = sky.startAt;
         if (net2) {
           s.exp.kills = net2.x?.kl ?? 0;
-          s.exp.scrap = net2.x?.sc ?? 0;
-          s.exp.shards = net2.x?.sh ?? 0;
+          s.exp.loot = net2.x?.lo ?? s.exp.loot;
           const seenIds = new Set();
           for (const [id, code, x, y, a, hp, maxHp, ship, flags] of net2.f) {
             seenIds.add(id);
@@ -1011,8 +1006,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           shakeAt(k.x, k.y, d?.f?.boss ? 14 : 6);
           sfx.explode();
           if (k.by === myRole) { s.kills += 1; killFx(); }
-          if (k.s) s.exp.pops.push({ x: k.x, y: k.y, at: now, kind: "scrap", n: k.s });
-          if (k.h) { s.exp.pops.push({ x: k.x, y: k.y - 34, at: now, kind: "shard", n: k.h }); sfx.star(); }
+          if (pushLootPops(s.exp.pops, k, k.x, k.y, now)) sfx.star();
           if (d) d.alive = false;
         }
         s.targets = s.targets.filter(d => d.alive);
@@ -1320,7 +1314,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
       // trợ thủ bay kèm: chỉ những ô máy bay đang lái đã mở
       const owners = [];
       const addOwner = (role, p) => {
-        const hs = activeHelpers(players?.[role]?.gear, shipIn(sky, players, role)).map(x => helperOf(x.id)).filter(Boolean);
+        const hs = activeHelpers(players?.[role]?.gear, shipIn(sky, players, role)).map(x => droneOf(x.id, x.lv)).filter(Boolean);
         if (hs.length) owners.push({ key: role, p, helpers: hs });
       };
       for (const [role, d] of Object.entries(s.disp)) if (d.alive) addOwner(role, d);
@@ -1421,7 +1415,7 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           exp: stage || coop ? (() => {
             const boss = s.targets.find(d => d.f?.boss && d.alive);
             return {
-              wave: Math.max(0, s.exp.wave) + 1, waves: coop ? sky.exp.waves : stage.waves.length, left: s.targets.filter(d => d.alive && !d.f?.fixed).length, kills: s.exp.kills, scrap: s.exp.scrap, shards: s.exp.shards,
+              wave: Math.max(0, s.exp.wave) + 1, waves: coop ? sky.exp.waves : stage.waves.length, left: s.targets.filter(d => d.alive && !d.f?.fixed).length, kills: s.exp.kills, loot: { ...s.exp.loot },
               waveNews: s.exp.wave >= 0 && now - (s.exp.waveAt ?? 0) < 2200 ? s.exp.wave + 1 : 0,
               boss: boss ? { name: boss.f.name, hp: Math.max(0, Math.round(boss.hp)), max: boss.maxHp } : null,
               elapsed: s.exp.from && now >= s.exp.from ? (s.exp.stopAt ?? now) - s.exp.from : 0, // xong ải thì đồng hồ đứng
@@ -1589,16 +1583,11 @@ export default function SkyWarGame({ roomId, myRole, meta: onlineMeta, onLeave, 
           {expN > 0 && hud.exp && sky?.phase === "fight" && !countdown && (
             <span className="sw-zone wait" role="status" aria-label={`Còn ${hud.exp.left} máy bay địch`}>Địch <b>{hud.exp.left}</b></span>
           )}
-          {expN > 0 && hud.exp?.scrap > 0 && (
-            <span className="sw-zone wait sw-loot" aria-label={`Đã nhặt ${hud.exp.scrap} mảnh sắt (qua ải mới được giữ)`} title="Mảnh sắt nhặt được, qua ải mới được giữ">
-              <BitIcon rows={SCRAP_ROWS} colors={SCRAP_COLORS} size={2} /><b>{hud.exp.scrap}</b>
+          {expN > 0 && Object.entries(LOOT_ART).map(([k, a]) => hud.exp?.loot?.[k] > 0 && (
+            <span key={k} className={`sw-zone wait sw-loot k-${k}`} aria-label={`Đã nhặt ${hud.exp.loot[k]} ${a.name} (qua ải mới được giữ)`} title={`${a.name} nhặt được, qua ải mới được giữ`}>
+              <BitIcon rows={a.rows} colors={a.colors} size={2} /><b>{hud.exp.loot[k]}</b>
             </span>
-          )}
-          {expN > 0 && hud.exp?.shards > 0 && (
-            <span className="sw-zone wait sw-loot shard" aria-label={`Đã nhặt ${hud.exp.shards} mảnh trợ thủ (qua ải mới được giữ)`} title="Mảnh trợ thủ nhặt được, qua ải mới được giữ">
-              <BitIcon rows={SHARD_ROWS} colors={SHARD_COLORS} size={2} /><b>{hud.exp.shards}</b>
-            </span>
-          )}
+          ))}
           {sky?.phase === "fight" && !countdown && zone && (
             <span className={`sw-zone ${zone.phase}`} role="timer" aria-label={zone.phase === "closed" ? "Bo đã đóng" : `${zone.phase === "shrink" ? "Bo đóng hết sau" : "Bo thu sau"} ${mmss(zone.left)}`}>
               {zone.phase === "closed" ? "Bo đóng" : <>{zone.phase === "shrink" ? "Bo thu" : "Bo"} <b>{mmss(zone.left)}</b></>}
