@@ -2,7 +2,10 @@
 #  - Render gói miễn phí ngủ sau 15 phút không có ai → người vào đầu phải chờ gần 1 phút cho máy dậy.
 #  - MongoDB Atlas (gói miễn phí) không bị tạm dừng vì lâu không dùng.
 # Gói free có 750 giờ/tháng, chạy suốt ngày đêm hết ~744 giờ: chỉ đủ nếu Render chỉ có MỘT dịch vụ free.
-# GitHub có thể chạy lịch trễ vài phút lúc đông, nên đặt 10 phút cho dư so với 15.
+# GitHub KHÔNG giữ đúng lịch: đo ngày 27-29/12/2026 thì các lần chạy cách nhau 4-10 tiếng, nên file này
+# chỉ đủ để Atlas không tạm dừng. Muốn máy chủ thức suốt thì đặt thêm một dịch vụ hẹn giờ bên ngoài
+# (cron-job.org, UptimeRobot) gọi cùng địa chỉ này 10 phút một lần.
+# Vì vậy lúc GitHub gọi thì máy chủ thường đang ngủ, Render trả 502 tới khi nó dậy: chờ tối đa 10 phút.
 # /health chạm vào cơ sở dữ liệu. Đặt địa chỉ ở Settings → Secrets and variables → Actions → Variables:
 #   SKYWAR_HEALTH_URL = https://<tên-dịch-vụ>.onrender.com/health
 # Lưu ý: GitHub tự tắt lịch chạy nếu repo 60 ngày không có commit nào; khi đó vào tab Actions bật lại.
@@ -10,21 +13,25 @@ name: keepalive
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "3-59/10 * * * *" # lệch khỏi đầu giờ, lúc GitHub đông nhất
   workflow_dispatch:
 
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 13
     steps:
       - name: Gọi /health (Render ngủ thì chờ nó dậy)
         env:
           URL: ${{ vars.SKYWAR_HEALTH_URL }}
         run: |
           if [ -z "$URL" ]; then echo "Chưa đặt biến SKYWAR_HEALTH_URL"; exit 1; fi
-          for i in 1 2 3 4 5 6; do
-            body=$(curl -fsS --max-time 60 "$URL") && echo "$body" && echo "$body" | grep -q '"db":true' && exit 0
-            echo "Lần $i chưa được, thử lại sau 20 giây"; sleep 20
+          start=$SECONDS
+          while [ $((SECONDS - start)) -lt 600 ]; do
+            out=$(curl -sS --max-time 60 -w '\n%{http_code}' "$URL") || true
+            echo "Sau $((SECONDS - start)) giây: ${out##*$'\n'} $(echo "$out" | head -n 1 | cut -c1-120)"
+            if echo "$out" | grep -q '"db":true'; then exit 0; fi
+            sleep 15
           done
+          echo "Chờ 10 phút mà máy chủ hoặc cơ sở dữ liệu vẫn chưa trả lời: xem nhật ký trên Render"
           exit 1
